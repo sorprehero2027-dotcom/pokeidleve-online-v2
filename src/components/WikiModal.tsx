@@ -1,0 +1,356 @@
+import React, { useState } from 'react';
+import {
+  BookOpen,
+  Compass,
+  Crown,
+  Flame,
+  Gift,
+  Shield,
+  Sparkles,
+  Swords,
+  X,
+} from 'lucide-react';
+import {
+  BALL_CONFIG,
+  ELEMENT_COLORS,
+  POKEMON_LIST,
+  RARITY_CONFIG,
+} from '../data/worldData';
+import {
+  TM_CATALOG,
+  TM_RARITY_META,
+  WORLD_BOSS_ROTATION_SLUGS_INFO,
+} from './wikiHelpers';
+import { LoadedGameAssets } from '../engine/spriteLoader';
+
+interface WikiModalProps {
+  assets: LoadedGameAssets;
+  onClose: () => void;
+}
+
+type WikiTab =
+  | 'inicio'
+  | 'combate'
+  | 'captura'
+  | 'ivs_fusion'
+  | 'mts_items'
+  | 'mundo_boss';
+
+export const WikiModal: React.FC<WikiModalProps> = ({ assets, onClose }) => {
+  const [tab, setTab] = useState<WikiTab>('inicio');
+
+  const tabs: { id: WikiTab; label: string; icon: React.ReactNode }[] = [
+    { id: 'inicio', label: 'Primeros Pasos', icon: <BookOpen className="w-3.5 h-3.5" /> },
+    { id: 'combate', label: 'Tipos y Movimientos', icon: <Swords className="w-3.5 h-3.5" /> },
+    { id: 'captura', label: 'Captura y Rarezas', icon: <Sparkles className="w-3.5 h-3.5" /> },
+    { id: 'ivs_fusion', label: 'IVs, Migración y Caramelos', icon: <Shield className="w-3.5 h-3.5" /> },
+    { id: 'mts_items', label: 'MTs y Objetos', icon: <Flame className="w-3.5 h-3.5" /> },
+    { id: 'mundo_boss', label: 'Atlas y Boss Mundial', icon: <Crown className="w-3.5 h-3.5" /> },
+  ];
+
+  const legendaryTms = TM_CATALOG.filter((t) => t.rarity === 'LEGENDARIO');
+
+  return (
+    <div className="fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4">
+      <div className="modal-frame w-full max-w-[1040px] max-h-[88vh] rounded-2xl overflow-hidden flex flex-col">
+        {/* Header */}
+        <div className="h-16 px-5 bg-gradient-to-r from-[#071c39] via-[#0c2d58] to-[#071c39] border-b border-cyan-400/40 flex items-center justify-between shrink-0">
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 rounded-xl bg-cyan-950 border-2 border-cyan-400 flex items-center justify-center text-cyan-300 shrink-0 shadow-[0_0_12px_rgba(34,211,238,0.3)]">
+              <BookOpen className="w-5 h-5" />
+            </div>
+            <div>
+              <h2 className="font-display font-extrabold text-base sm:text-lg text-white leading-tight">
+                WIKI OFICIAL · POKEIDLEVE (Beta Oficial V1.0)
+              </h2>
+              <p className="text-[11px] text-cyan-200/85">
+                Guía completa de mecánicas, tasas de captura, Migración de IV, MTs Legendarias y Boss Mundial
+              </p>
+            </div>
+          </div>
+
+          <button
+            type="button"
+            onClick={onClose}
+            className="w-8 h-8 rounded-lg bg-rose-600 hover:bg-rose-500 border border-rose-300/60 flex items-center justify-center text-white cursor-pointer"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+
+        {/* Navigation Tabs */}
+        <div className="px-5 py-2.5 bg-[#051122] border-b border-cyan-500/25 flex flex-wrap items-center gap-2 shrink-0">
+          {tabs.map((t) => (
+            <button
+              key={t.id}
+              type="button"
+              onClick={() => setTab(t.id)}
+              className={`px-3 py-1.5 rounded-lg border text-xs font-bold flex items-center gap-1.5 whitespace-nowrap cursor-pointer transition-all ${
+                tab === t.id
+                  ? 'bg-cyan-500 text-slate-950 border-cyan-300 shadow-[0_0_12px_rgba(34,211,238,0.35)]'
+                  : 'bg-slate-900 text-slate-300 border-slate-700 hover:border-cyan-400'
+              }`}
+            >
+              {t.icon}
+              <span>{t.label}</span>
+            </button>
+          ))}
+        </div>
+
+        {/* Body */}
+        <div className="flex-1 overflow-y-auto p-5 bg-[#061529] space-y-4 text-xs text-slate-200">
+          {tab === 'inicio' && (
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div className="p-4 rounded-xl bg-[#0a2140] border border-cyan-500/35 space-y-2.5">
+                <div className="flex items-center gap-2.5">
+                  <img src={assets.dockIconUrls.hunt} alt="Caza" className="w-8 h-8 object-contain" />
+                  <h3 className="font-display font-extrabold text-sm text-cyan-300">
+                    Cómo Jugar y Progresar
+                  </h3>
+                </div>
+                <ul className="space-y-1.5 text-slate-300 leading-relaxed">
+                  <li>
+                    <span className="text-amber-300 font-bold">1. Villa Brisa (Ciudad Segura):</span> Aquí curas gratis con la Enfermera Joy, compras en la Tienda, accedes al Market, Misiones y Ligas.
+                  </li>
+                  <li>
+                    <span className="text-emerald-300 font-bold">2. Zonas de Caza y Atlas:</span> Abre el menú <span className="text-white font-bold">Caza</span> (o el mapa) para viajar entre Kanto (Nv. 1–116), Johto (requiere Entrenador Nv. 120) y 11 Santuarios Legendarios (requiere Llave Maestra).
+                  </li>
+                  <li>
+                    <span className="text-sky-300 font-bold">3. Combate Automático (Idle) y Manual:</span> Tu Pokémon activo ataca cuerpo a cuerpo y lanza habilidades en la barra 1–4. Activa el <span className="text-white font-bold">Helper</span> para cazar, curar y capturar automáticamente.
+                  </li>
+                  <li>
+                    <span className="text-pink-300 font-bold">4. Monedas del Juego:</span>{' '}
+                    <span className="inline-flex items-center gap-1 align-middle text-amber-300 font-bold">
+                      <img src={assets.goldCoinUrl} alt="Oro" className="w-3.5 h-3.5 object-contain inline" />
+                      Oro
+                    </span>{' '}
+                    se obtiene derrotando Pokémon y en misiones; las <span className="text-pink-300 font-bold">Gemas Rosadas</span> en Pases, Arena y eventos especiales.
+                  </li>
+                </ul>
+              </div>
+
+              <div className="p-4 rounded-xl bg-[#0a2140] border border-amber-400/35 space-y-2.5">
+                <div className="flex items-center gap-2.5">
+                  <img src={assets.dockIconUrls.sub_missions} alt="Misiones" className="w-8 h-8 object-contain" />
+                  <h3 className="font-display font-extrabold text-sm text-amber-300">
+                    Misiones, Medallas e Info. De Hunt
+                  </h3>
+                </div>
+                <ul className="space-y-1.5 text-slate-300 leading-relaxed">
+                  <li>
+                    <span className="text-amber-300 font-bold">Misiones Diarias y Ruta Guiada:</span> Sigue la cadena guiada en <span className="text-white font-bold">Competir → Misiones</span> para conseguir Oro, Súper Pociones, Poké Balls y <span className="text-amber-200 font-bold">Llaves Maestras</span>.
+                  </li>
+                  <li>
+                    <span className="text-cyan-300 font-bold">Info. De Hunt:</span> En la derecha de tu pantalla ves en tiempo real cuánto Oro, EXP Pokémon, EXP Entrenador y qué Drops obtienes por sesión y por hora. Usa <span className="text-white font-bold">Transp.</span> para ajustarlo.
+                  </li>
+                  <li>
+                    <span className="text-emerald-300 font-bold">Estaciones y Clima Dinámicos:</span> El reloj en el minimapa indica la estación y clima activos, otorgando bonificaciones elementales de daño, Shiny y Drop.
+                  </li>
+                </ul>
+              </div>
+            </div>
+          )}
+
+          {tab === 'combate' && (
+            <div className="space-y-4">
+              <div className="p-4 rounded-xl bg-[#0a2140] border border-cyan-500/35 space-y-2.5">
+                <h3 className="font-display font-extrabold text-sm text-cyan-300">
+                  Selector de 4 Movimientos en la Ficha Pokémon
+                </h3>
+                <p className="text-slate-300 leading-relaxed">
+                  Cada Pokémon puede desbloquear hasta 6 ataques propios por nivel y equipar hasta 4 <span className="text-amber-300 font-bold">MTs</span>. Desde la <span className="text-white font-bold">Ficha del Pokémon</span> puedes elegir y enumerar del <span className="font-mono-num font-bold text-cyan-200">1 al 4</span> exactamente qué combinación de movimientos base y MTs irá automáticamente a tu barra de combate.
+                </p>
+              </div>
+
+              <div className="p-4 rounded-xl bg-[#0a2140] border border-cyan-500/35 space-y-2.5">
+                <h3 className="font-display font-extrabold text-sm text-cyan-300">
+                  Los 18 Elementos y Tabla Elemental
+                </h3>
+                <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-6 gap-2">
+                  {(Object.keys(ELEMENT_COLORS) as (keyof typeof ELEMENT_COLORS)[]).map((el) => (
+                    <div
+                      key={el}
+                      className={`p-2 rounded-lg border flex items-center gap-2 bg-slate-950/80 ${ELEMENT_COLORS[el].border}`}
+                    >
+                      <img src={assets.skillIconUrls[el]} alt={el} className="w-6 h-6 rounded object-cover" />
+                      <span className={`font-bold text-[11px] ${ELEMENT_COLORS[el].text}`}>{el}</span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </div>
+          )}
+
+          {tab === 'captura' && (
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div className="p-4 rounded-xl bg-[#0a2140] border border-cyan-500/35 space-y-2.5">
+                <h3 className="font-display font-extrabold text-sm text-cyan-300">
+                  Tipos de Poké Ball y Efectividad
+                </h3>
+                <div className="space-y-2">
+                  {(['poke', 'great', 'ultra', 'premier', 'master'] as const).map((bk) => {
+                    const cfg = BALL_CONFIG[bk];
+                    return (
+                      <div key={bk} className="p-2 rounded-lg bg-slate-950/75 border border-slate-700/80 flex items-center gap-3">
+                        <img src={assets.itemUrls[bk]} alt={cfg.label} className="w-8 h-8 object-contain pixelated" />
+                        <div className="flex-1 min-w-0">
+                          <div className="font-bold text-white text-xs">{cfg.label}</div>
+                          <div className="text-[11px] text-slate-400">
+                            {bk === 'master'
+                              ? 'Captura 100% garantizada sin fallos.'
+                              : bk === 'premier'
+                                ? 'Alta tasa de captura y otorga aura Rainbow al atrapar.'
+                                : `Multiplicador de captura ${cfg.rateLabel}.`}
+                          </div>
+                        </div>
+                        <span className="font-mono-num text-xs font-extrabold text-amber-300">{cfg.rateLabel}</span>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <div className="p-4 rounded-xl bg-[#0a2140] border border-amber-400/35 space-y-2.5">
+                <h3 className="font-display font-extrabold text-sm text-amber-300">
+                  Rarezas y Brillo Shiny / Rainbow
+                </h3>
+                <div className="space-y-2">
+                  {(['NORMAL', 'RARO', 'ÉPICO', 'LEGENDARIO', 'SHINY'] as const).map((r) => {
+                    const meta = RARITY_CONFIG[r];
+                    return (
+                      <div key={r} className="p-2 rounded-lg bg-slate-950/75 border border-slate-700/80 flex items-center justify-between gap-2">
+                        <span className={`px-2 py-0.5 rounded border text-[11px] ${meta.badgeClass}`}>
+                          {meta.label}
+                        </span>
+                        <span className="font-mono-num text-xs font-bold text-emerald-300">
+                          +{meta.bonusPct}% Bonus Stats Base
+                        </span>
+                      </div>
+                    );
+                  })}
+                  <p className="text-[11px] text-slate-300 pt-1 leading-relaxed">
+                    Consejo: Debilitar la vida del Pokémon salvaje por debajo del 35% PS aumenta drásticamente tus probabilidades de atraparlo al lanzar la Poké Ball.
+                  </p>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {tab === 'ivs_fusion' && (
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div className="p-4 rounded-xl bg-[#0a2140] border border-cyan-500/35 space-y-2.5">
+                <div className="flex items-center gap-2.5">
+                  <img src={assets.dockIconUrls.sub_fusion} alt="Migración de IV" className="w-8 h-8 object-contain" />
+                  <h3 className="font-display font-extrabold text-sm text-cyan-300">
+                    Migración de IV (Fusión de Genética)
+                  </h3>
+                </div>
+                <p className="text-slate-300 leading-relaxed">
+                  Abre <span className="text-white font-bold">Pokémon → Migración de IV</span> para mejorar los IVs (hasta un máximo de <span className="font-mono-num text-amber-300 font-bold">31</span> por stat) de tu compañero principal:
+                </p>
+                <ul className="space-y-1 text-slate-300">
+                  <li>• Coloca <span className="text-white font-bold">2 Pokémon de sacrificio</span> de la <span className="text-cyan-300 font-bold">misma rareza</span> que el receptor.</li>
+                  <li>• Al menos un stat de sacrificio debe superar al IV actual del receptor en esa categoría.</li>
+                  <li>• Puedes elegir hasta <span className="text-amber-300 font-bold">2 stats de IV</span> para transferir la suma de mejoras en una sola migración.</li>
+                </ul>
+              </div>
+
+              <div className="p-4 rounded-xl bg-[#0a2140] border border-fuchsia-400/35 space-y-2.5">
+                <h3 className="font-display font-extrabold text-sm text-fuchsia-300">
+                  Caramelos Elementales, Esencias y Evoluciones
+                </h3>
+                <ul className="space-y-1.5 text-slate-300 leading-relaxed">
+                  <li>
+                    <span className="text-fuchsia-300 font-bold">Caramelos (3 Stats × 50 pts = 150 máx.):</span> Cada Pokémon puede reforzar hasta <span className="text-white font-bold">3 atributos distintos con 50 puntos cada uno</span> usando Caramelos de su elemento.
+                  </li>
+                  <li>
+                    <span className="text-emerald-300 font-bold">Esencias Elementales (+10% máx.):</span> Suben +1% de poder elemental permanente hasta +10% y otorgan +350 EXP.
+                  </li>
+                  <li>
+                    <span className="text-amber-300 font-bold">Piedras de Evolución y Piedra Shiny:</span> Las evoluciones requieren Nivel + Piedra elemental correspondiente (y 1 Piedra Shiny adicional si el Pokémon es Shiny).
+                  </li>
+                </ul>
+              </div>
+            </div>
+          )}
+
+          {tab === 'mts_items' && (
+            <div className="space-y-4">
+              <div className="p-4 rounded-xl bg-[#0a2140] border border-amber-400/45 space-y-3">
+                <div className="flex items-center justify-between flex-wrap gap-2">
+                  <h3 className="font-display font-extrabold text-sm text-amber-300 flex items-center gap-2">
+                    <Sparkles className="w-4 h-4" />
+                    MTs LEGENDARIAS EXCLUSIVAS DE CAZA ({legendaryTms.length})
+                  </h3>
+                  <span className="text-[11px] text-amber-200 font-semibold">
+                    No se venden en Tienda Oficial · Drop exclusivo al cazar
+                  </span>
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2">
+                  {legendaryTms.map((tm) => (
+                    <div
+                      key={tm.id}
+                      className="p-2 rounded-lg bg-slate-950/85 border border-amber-400/40 flex items-center gap-2.5"
+                    >
+                      <img
+                        src={assets.tmIconUrls[tm.id] ?? assets.skillIconUrls[tm.element]}
+                        alt={tm.name}
+                        className="w-9 h-9 rounded-lg object-cover shrink-0"
+                      />
+                      <div className="min-w-0 flex-1">
+                        <div className="font-bold text-white text-[11px] truncate">
+                          {tm.code} · {tm.name}
+                        </div>
+                        <div className="text-[10px] text-amber-300 font-mono-num">
+                          {tm.element} · Poder {tm.power} · {TM_RARITY_META[tm.rarity].label}
+                        </div>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </div>
+          )}
+
+          {tab === 'mundo_boss' && (
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div className="p-4 rounded-xl bg-[#0a2140] border border-amber-400/50 space-y-2.5">
+                <div className="flex items-center gap-2.5">
+                  <img src={assets.bossEventIconUrl} alt="Boss Mundial" className="w-9 h-9 object-contain rounded-full border border-amber-400/70" />
+                  <h3 className="font-display font-extrabold text-sm text-amber-300">
+                    Evento Mundial · Boss Legendario Shiny (2 veces al día)
+                  </h3>
+                </div>
+                <ul className="space-y-1.5 text-slate-300 leading-relaxed">
+                  <li>• Ocurre <span className="text-amber-300 font-bold">2 veces cada día (12:00 y 20:00)</span> y rota en orden por todos los Legendarios ({WORLD_BOSS_ROTATION_SLUGS_INFO.length} especies) antes de repetirse.</li>
+                  <li>• El Boss aparece siempre <span className="text-yellow-200 font-bold">Shiny y Legendario</span>, con vida y poder colosales.</li>
+                  <li>• A falta de <span className="text-white font-bold">5 min</span> aparece un aviso en pantalla; a falta de <span className="text-amber-300 font-bold">1 min</span> parpadea el ícono del Evento bajo Info. De Hunt.</li>
+                  <li>• Todos los entrenadores en la zona atacan en automático al Boss. <span className="text-emerald-300 font-bold">El Top #1 de Daño</span> recibe el intento de captura Legendaria al derrotarlo, y tras 2.5 s todos regresan a Villa Brisa.</li>
+                </ul>
+              </div>
+
+              <div className="p-4 rounded-xl bg-[#0a2140] border border-cyan-500/35 space-y-2.5">
+                <div className="flex items-center gap-2.5">
+                  <Compass className="w-6 h-6 text-cyan-300" />
+                  <h3 className="font-display font-extrabold text-sm text-cyan-300">
+                    Regiones y Estadísticas del Atlas
+                  </h3>
+                </div>
+                <ul className="space-y-1.5 text-slate-300 leading-relaxed">
+                  <li>• <span className="text-white font-bold">Total de Especies:</span> {POKEMON_LIST.length} Pokémon entre Kanto (Gen 1) y Johto (Gen 2).</li>
+                  <li>• <span className="text-cyan-300 font-bold">Kanto (K1 – K22):</span> Desde la Pradera Inicial (Nv. 1–8) hasta la Cumbre Final K22 con Charizard, Aerodactyl y Dragonite (Nv. 88–99).</li>
+                  <li>• <span className="text-emerald-300 font-bold">Johto (J1 – J10 · Nv. 120–220):</span> Abierto automáticamente al alcanzar Entrenador Nivel 120, culminando en la Cumbre Titán J10 (Tyranitar, Skarmory y Donphan).</li>
+                  <li>• <span className="text-amber-300 font-bold">Santuarios Legendarios:</span> Requieren Entrenador Nv. 120 + 1 <span className="inline-flex items-center gap-1"><img src={assets.masterKeyUrl} alt="Llave" className="w-3.5 h-3.5 inline" />Llave Maestra</span> (respawn 24h).</li>
+                </ul>
+                <div className="p-2.5 rounded-lg bg-slate-950/75 border border-slate-700/80 flex items-center gap-2 text-[11px] text-amber-200">
+                  <Gift className="w-4 h-4 shrink-0 text-amber-300" />
+                  <span>Tip: Puedes personalizar el Banner animado de tu HUD y nuevos atuendos (Astronauta / Capucha Pikachu) desde tu Perfil de Entrenador.</span>
+                </div>
+              </div>
+            </div>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+};

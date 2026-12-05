@@ -1,0 +1,6 @@
+{
+  "name": "Wildcrest Idle",
+  "description": "Mundo 2D desplazable e idle RPG de exploración, santuarios y recolección de criaturas originales.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

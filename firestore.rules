@@ -1,0 +1,226 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global Safety Net: Deny all reads and writes by default
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Hardened Security Primitives ---
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isVerifiedUser() && request.auth.uid == userId;
+    }
+
+    function isAdmin() {
+      return isVerifiedUser() && (
+        request.auth.token.email == 'sorprehero2027@gmail.com' ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    // --- Validation Blueprints ---
+    function isValidUserProfile(data) {
+      return data.keys().hasAll(['uid', 'username', 'email', 'gender', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'username', 'email', 'gender', 'createdAt', 'updatedAt'])
+        && isValidId(data.uid)
+        && data.uid == request.auth.uid
+        && data.username is string
+        && data.username.size() >= 2
+        && data.username.size() <= 24
+        && data.email is string
+        && data.email.size() >= 3
+        && data.email.size() <= 254
+        && (data.gender == 'male' || data.gender == 'female')
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidTrainerSave(data) {
+      return data.keys().hasAll([
+          'ownerUid',
+          'serverId',
+          'playerName',
+          'playerLevel',
+          'gold',
+          'gems',
+          'savePayload',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerUid',
+          'serverId',
+          'playerName',
+          'playerLevel',
+          'gold',
+          'gems',
+          'savePayload',
+          'createdAt',
+          'updatedAt'
+        ])
+        && isValidId(data.ownerUid)
+        && data.ownerUid == request.auth.uid
+        && data.serverId == 'official_beta'
+        && data.playerName is string
+        && data.playerName.size() >= 1
+        && data.playerName.size() <= 24
+        && data.playerLevel is int
+        && data.playerLevel >= 1
+        && data.playerLevel <= 999
+        && data.gold is int
+        && data.gold >= 0
+        && data.gems is int
+        && data.gems >= 0
+        && data.savePayload is map
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidPublicProfile(data) {
+      return data.keys().hasAll([
+          'uid',
+          'playerName',
+          'playerLevel',
+          'trainerRankScore',
+          'heroGender',
+          'heroOutfit',
+          'heroAura',
+          'heroBanner',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'uid',
+          'playerName',
+          'playerLevel',
+          'trainerRankScore',
+          'heroGender',
+          'heroOutfit',
+          'heroAura',
+          'heroBanner',
+          'clanTag',
+          'vipTier',
+          'updatedAt'
+        ])
+        && isValidId(data.uid)
+        && data.uid == request.auth.uid
+        && data.playerName is string
+        && data.playerName.size() >= 1
+        && data.playerName.size() <= 24
+        && data.playerLevel is int
+        && data.playerLevel >= 1
+        && data.playerLevel <= 999
+        && data.trainerRankScore is int
+        && data.trainerRankScore >= 0
+        && (data.heroGender == 'male' || data.heroGender == 'female')
+        && data.heroOutfit is string
+        && data.heroOutfit.size() <= 48
+        && data.heroAura is string
+        && data.heroAura.size() <= 48
+        && data.heroBanner is string
+        && data.heroBanner.size() <= 48
+        && (!('clanTag' in data) || (data.clanTag is string && data.clanTag.size() <= 12))
+        && (!('vipTier' in data) || (data.vipTier is string && data.vipTier.size() <= 24))
+        && data.updatedAt is timestamp;
+    }
+
+    // --- Collection Rules ---
+
+    // 1. Private User Profile (PII isolated to owner or admin)
+    match /users/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow create: if isValidId(userId)
+        && isOwner(userId)
+        && isValidUserProfile(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(userId)
+        && isValidUserProfile(incoming())
+        && (isOwner(userId) || isAdmin())
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['username', 'email', 'gender', 'updatedAt']);
+
+      // 2. Trainer Cloud Saves (Master Gate verifies parent user doc exists & matches UID)
+      match /saves/{saveId} {
+        allow get: if isValidId(userId)
+          && isValidId(saveId)
+          && (isOwner(userId) || isAdmin())
+          && exists(/databases/$(database)/documents/users/$(userId));
+        allow create: if isValidId(userId)
+          && isValidId(saveId)
+          && isOwner(userId)
+          && isValidTrainerSave(incoming())
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && get(/databases/$(database)/documents/users/$(userId)).data.uid == request.auth.uid;
+        allow update: if isValidId(userId)
+          && isValidId(saveId)
+          && isValidTrainerSave(incoming())
+          && (isOwner(userId) || isAdmin())
+          && incoming().ownerUid == existing().ownerUid
+          && incoming().serverId == existing().serverId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && get(/databases/$(database)/documents/users/$(userId)).data.uid == request.auth.uid
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'playerName',
+            'playerLevel',
+            'gold',
+            'gems',
+            'savePayload',
+            'updatedAt'
+          ]);
+        allow delete: if isValidId(userId) && isValidId(saveId) && (isOwner(userId) || isAdmin());
+      }
+    }
+
+    // 3. Public Non-PII Trainer Profiles (Ranking & Public Cards)
+    match /public_profiles/{userId} {
+      allow get: if isValidId(userId) && isVerifiedUser();
+      allow list: if isVerifiedUser() && resource.data.uid is string;
+      allow create: if isValidId(userId)
+        && isOwner(userId)
+        && isValidPublicProfile(incoming())
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(userId)
+        && isValidPublicProfile(incoming())
+        && (isOwner(userId) || isAdmin())
+        && incoming().uid == existing().uid
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'playerName',
+          'playerLevel',
+          'trainerRankScore',
+          'heroGender',
+          'heroOutfit',
+          'heroAura',
+          'heroBanner',
+          'clanTag',
+          'vipTier',
+          'updatedAt'
+        ]);
+    }
+  }
+}
