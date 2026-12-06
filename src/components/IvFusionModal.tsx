@@ -207,9 +207,9 @@ export const IvFusionModal: React.FC<IvFusionModalProps> = ({
           <img
             src={ASSET_URLS.atlasBannerMeadow}
             alt="Migración de IV"
-            className="absolute inset-0 w-full h-full object-cover opacity-40"
+            className="absolute inset-0 w-full h-full object-cover opacity-45"
           />
-          <div className="absolute inset-0 bg-gradient-to-r from-[#061830] via-[#061830]/92 to-[#130c2e]/80" />
+          <div className="absolute inset-0 bg-gradient-to-r from-[#061830] via-[#061830]/90 to-transparent" />
           <div className="relative z-10 flex items-center gap-3">
             <div className="w-11 h-11 rounded-full bg-slate-950/90 border-2 border-cyan-400 flex items-center justify-center p-1 overflow-hidden shrink-0 shadow-[0_0_16px_rgba(34,211,238,0.45)]">
               <img

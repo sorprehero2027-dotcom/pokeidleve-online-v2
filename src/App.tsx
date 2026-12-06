@@ -40,6 +40,7 @@ import { ProfessionsModal } from './components/ProfessionsModal';
 import { WikiModal } from './components/WikiModal';
 import { WorldBossModal } from './components/WorldBossModal';
 import { WorldCanvas } from './components/WorldCanvas';
+import { isBlockedForPokemon } from './data/worldCollision';
 import {
   ActiveBoostState,
   ArenaState,
@@ -217,7 +218,6 @@ import {
   MIN_BACKGROUND_CATCHUP_SECONDS,
   MIN_OFFLINE_AFK_CLAIM_SECONDS,
   simulateBackgroundHuntElapsed,
-  stepBackgroundAutoHunt,
 } from './engine/backgroundHuntEngine';
 import {
   auth,
@@ -1034,61 +1034,6 @@ function loadSavedState(
   }
 }
 
-function isBlockedForPokemon(zone: HuntZoneDef, x: number, y: number): boolean {
-  if (
-    x < 280 ||
-    x > zone.worldWidth - 280 ||
-    y < 260 ||
-    y > zone.worldHeight - 250
-  ) {
-    return true;
-  }
-  for (const rv of zone.rivers) {
-    if (
-      x > rv.x - 75 &&
-      x < rv.x + rv.w + 75 &&
-      y > rv.y - 75 &&
-      y < rv.y + rv.h + 75
-    ) {
-      return true;
-    }
-  }
-  for (const sh of zone.walkableShallows ?? []) {
-    if (sh.kind === 'thicket') {
-      if (
-        x > sh.x - 45 &&
-        x < sh.x + sh.w + 45 &&
-        y > sh.y - 45 &&
-        y < sh.y + sh.h + 45
-      ) {
-        return true;
-      }
-    }
-  }
-  for (const st of zone.stamps ?? []) {
-    const r = st.walkable ? 75 : 95;
-    if (Math.hypot(x - st.x, y - st.y) < r) {
-      return true;
-    }
-  }
-  for (const t of zone.trees) {
-    if (Math.abs(x - t.x) < 95 && y > t.y - 145 && y < t.y + 42) {
-      return true;
-    }
-  }
-  for (const b of zone.bushes) {
-    if (Math.abs(x - b.x) < 75 && y > b.y - 75 && y < b.y + 38) {
-      return true;
-    }
-  }
-  for (const p of zone.props) {
-    if (Math.abs(x - p.x) < 85 && y > p.y - 95 && y < p.y + 45) {
-      return true;
-    }
-  }
-  return false;
-}
-
 function pickRandomHuntSpawn(zone: HuntZoneDef): { x: number; y: number } {
   if (zone.isSafeHub) {
     return { x: zone.spawnX, y: zone.spawnY };
@@ -1187,35 +1132,46 @@ function createWildMonsterEntity(
   const cluster = clusters[index % clusters.length];
   let x = cluster.x;
   let y = cluster.y;
+  let placed = false;
 
-  for (let attempt = 0; attempt < 40; attempt++) {
+  for (let attempt = 0; attempt < 48; attempt++) {
     const ang = Math.random() * Math.PI * 2;
-    const dist = 70 + Math.random() * 195;
+    const dist = 70 + Math.random() * 210;
     const candX = cluster.x + Math.cos(ang) * dist;
     const candY = cluster.y + Math.sin(ang) * dist;
-    const minGap = attempt < 28 ? 96 : 64;
+    const minGap = attempt < 30 ? 96 : 64;
     const spaced = occupiedCoords.every(
       (other) => Math.hypot(candX - other.x, candY - other.y) >= minGap
     );
     if (!isBlockedForPokemon(zone, candX, candY) && spaced) {
       x = Math.round(candX);
       y = Math.round(candY);
+      placed = true;
       break;
     }
-    if (attempt === 39) {
-      for (let scan = 0; scan < 18; scan++) {
-        const fbX = 320 + Math.random() * (zone.worldWidth - 640);
-        const fbY = 300 + Math.random() * (zone.worldHeight - 580);
-        const fbSpaced = occupiedCoords.every(
-          (other) => Math.hypot(fbX - other.x, fbY - other.y) >= 64
-        );
-        if (!isBlockedForPokemon(zone, fbX, fbY) && fbSpaced) {
-          x = Math.round(fbX);
-          y = Math.round(fbY);
-          break;
-        }
+  }
+
+  if (!placed) {
+    for (let scan = 0; scan < 72; scan++) {
+      const fbX = 320 + Math.random() * (zone.worldWidth - 640);
+      const fbY = 300 + Math.random() * (zone.worldHeight - 580);
+      const minGap = scan < 40 ? 64 : 28;
+      const fbSpaced = occupiedCoords.every(
+        (other) => Math.hypot(fbX - other.x, fbY - other.y) >= minGap
+      );
+      if (!isBlockedForPokemon(zone, fbX, fbY) && fbSpaced) {
+        x = Math.round(fbX);
+        y = Math.round(fbY);
+        placed = true;
+        break;
       }
     }
+  }
+
+  if (!placed) {
+    const fallback = pickRandomHuntSpawn(zone);
+    x = fallback.x;
+    y = fallback.y;
   }
 
   // Balanced rarity distribution: Normal 52%, Raro 26%, Épico 14.5%, Legendario 7.5% (+0.5%)
@@ -2026,6 +1982,8 @@ export default function App() {
   const [backgroundHuntSummary, setBackgroundHuntSummary] =
     useState<BackgroundHuntSummary | null>(null);
   const lastActiveHuntFrameRef = useRef<number>(Date.now());
+  const backgroundHuntLeftAtRef = useRef<number | null>(null);
+  const onHuntFrameGapRef = useRef<(gapSec: number) => void>(() => {});
   const offlineAfkClaimedRef = useRef<boolean>(false);
   const pendingLocalAfkCheckpointRef = useRef<AfkHuntCheckpoint | null>(null);
   const lastHuntZoneIdRef = useRef<string | null>(
@@ -2434,7 +2392,7 @@ export default function App() {
           ? {
               zoneId: currentZoneId,
               autoHuntActive: true,
-              lastActiveAt: Date.now(),
+              lastActiveAt: backgroundHuntLeftAtRef.current ?? Date.now(),
             }
           : undefined,
     };
@@ -8974,6 +8932,7 @@ export default function App() {
       });
 
       setBackgroundHuntSummary(simResult.summary);
+      lastCloudSaveAtRef.current = 0;
       const labelMode =
         mode === 'offline_afk' ? 'Caza AFK Offline' : 'Caza en Segundo Plano';
       pushChatRef.current(
@@ -8986,174 +8945,13 @@ export default function App() {
     []
   );
 
-  // 1. Web Worker background stepping while browser tab is hidden (bypasses paused requestAnimationFrame)
+  // Reset active frame anchor cleanly when switching zones or toggling Auto-Hunt
   useEffect(() => {
-    if (
-      showIntro ||
-      !hasCreatedCharacter ||
-      !helper.enabled ||
-      !helper.autoHunt ||
-      currentZone.isSafeHub ||
-      currentZone.id === 'world_boss_arena' ||
-      isCompeteBattleActive ||
-      typeof Worker === 'undefined'
-    ) {
-      return;
-    }
+    lastActiveHuntFrameRef.current = Date.now();
+    backgroundHuntLeftAtRef.current = null;
+  }, [currentZoneId, helper.enabled, helper.autoHunt, showIntro, hasCreatedCharacter]);
 
-    const workerCode = `
-      let tid = setInterval(() => {
-        postMessage(Date.now());
-      }, 450);
-      onmessage = (e) => {
-        if (e.data === 'stop') {
-          clearInterval(tid);
-          close();
-        }
-      };
-    `;
-    let worker: Worker | null = null;
-    let blobUrl = '';
-    try {
-      const blob = new Blob([workerCode], { type: 'application/javascript' });
-      blobUrl = URL.createObjectURL(blob);
-      worker = new Worker(blobUrl);
-    } catch {
-      return;
-    }
-
-    worker.onmessage = () => {
-      if (typeof document === 'undefined' || !document.hidden) return;
-      const z = currentZoneRef.current;
-      const active = activeCreatureRef.current;
-      const hCfg = helperRef.current;
-      if (
-        !active ||
-        active.hp <= 0 ||
-        z.isSafeHub ||
-        z.id === 'world_boss_arena' ||
-        !hCfg.enabled ||
-        !hCfg.autoHunt ||
-        isCompeteBattleActiveRef.current
-      ) {
-        return;
-      }
-
-      const now = Date.now();
-      const deltaMs = now - lastActiveHuntFrameRef.current;
-      // Only step live if the browser didn't freeze the worker; larger gaps are cleanly caught up via visibilitychange
-      if (deltaMs <= 0 || deltaMs > 2600) {
-        return;
-      }
-      lastActiveHuntFrameRef.current = now;
-
-      const useNormalCap = Boolean(hCfg.autoCaptureNormal);
-      const useShinyCap = Boolean(hCfg.autoCaptureShiny);
-      const useLegacyCap = !useNormalCap && !useShinyCap && Boolean(hCfg.autoCapture);
-      const inv = inventoryRef.current;
-      const totalBalls =
-        inv.balls.poke +
-        inv.balls.great +
-        inv.balls.ultra +
-        inv.balls.premier +
-        inv.balls.master;
-      const canAutoCap =
-        isVipActiveRef.current && (useNormalCap || useShinyCap || useLegacyCap) && totalBalls > 0;
-
-      const step = stepBackgroundAutoHunt({
-        dtSec: deltaMs / 1000,
-        zone: z,
-        activeCreature: active,
-        activeVel: activeEquippedVelRef.current,
-        wildMonsters: wildMonstersRef.current,
-        heroPos: heroPosRef.current,
-        companionPos: companionPosRef.current,
-        currentTargetUid: targetMonsterIdRef.current,
-        nowEpoch: now,
-        isAutoCaptureEligible: canAutoCap
-          ? (m) => {
-              const isWildShiny = Boolean(m.isShiny || m.rarity === 'SHINY');
-              if (useNormalCap && !isWildShiny) {
-                return matchesWildAutoCaptureFilter(
-                  m,
-                  hCfg.normalFilter ?? hCfg.autoCaptureFilter
-                );
-              }
-              if (useShinyCap && isWildShiny) {
-                return (m.geneticsPct ?? 50) >= (hCfg.shinyMinIvPct ?? 0);
-              }
-              if (useLegacyCap) {
-                return matchesWildAutoCaptureFilter(m, hCfg.autoCaptureFilter);
-              }
-              return false;
-            }
-          : undefined,
-      });
-
-      heroPosRef.current.x = step.heroX;
-      heroPosRef.current.y = step.heroY;
-      companionPosRef.current.x = step.compX;
-      companionPosRef.current.y = step.compY;
-      companionPosRef.current.facingLeft = step.compFacingLeft;
-      heroMotionRef.current = {
-        facing: step.facing,
-        isMoving: true,
-      };
-      if (step.targetUid && step.targetUid !== targetMonsterIdRef.current) {
-        setTargetMonsterId(step.targetUid);
-      }
-
-      if (step.pendingCaptureUid && canAutoCap) {
-        const capTarget = wildMonstersRef.current.find(
-          (m) => m.uid === step.pendingCaptureUid
-        );
-        if (capTarget) {
-          const isShiny = Boolean(capTarget.isShiny || capTarget.rarity === 'SHINY');
-          const chosenBall: BallKind = isShiny
-            ? hCfg.shinyBall ?? 'ultra'
-            : hCfg.normalBall ?? hCfg.selectedBall;
-          if (!isShiny || (inv.balls[chosenBall] ?? 0) > 0) {
-            handleThrowBallRef.current(capTarget.uid, true, chosenBall, isShiny);
-            return;
-          }
-        }
-      }
-
-      const nowPerf = performance.now();
-      if (nowPerf - lastHeroManualMoveAtRef.current >= 400) {
-        const activeSp = POKEMON_BY_SLUG[active.speciesSlug];
-        const maxSkills = activeSp ? getCreatureCombatSkills(active, activeSp).length : 4;
-        const readyIdx = skillCooldownsRef.current
-          .slice(0, maxSkills)
-          .findIndex(
-            (cd, idx) => cd === 0 && (skillReadyAtRef.current[idx] ?? 0) <= nowPerf
-          );
-        if (readyIdx !== -1) {
-          handleCastSkillRef.current(readyIdx, true);
-        }
-      }
-    };
-
-    return () => {
-      try {
-        worker?.postMessage('stop');
-        worker?.terminate();
-      } catch {
-        // ignore
-      }
-      if (blobUrl) URL.revokeObjectURL(blobUrl);
-    };
-  }, [
-    showIntro,
-    hasCreatedCharacter,
-    helper.enabled,
-    helper.autoHunt,
-    currentZone.isSafeHub,
-    currentZone.id,
-    isCompeteBattleActive,
-  ]);
-
-  // 2. Visibility catch-up (handles browser background throttling) + server AFK heartbeat
+  // 1 & 2. Unified Background / Tab-Switch / Window-Occlusion Catch-up + Server AFK Heartbeat
   useEffect(() => {
     if (showIntro || !hasCreatedCharacter || !currentAccount || !selectedServer) {
       return;
@@ -9174,39 +8972,83 @@ export default function App() {
       );
     };
 
-    const onVisibilityOrPageHide = (ev: Event) => {
-      const z = currentZoneRef.current;
-      const huntingNow = isActivelyHuntingNow();
-      if (ev.type === 'pagehide' || document.hidden) {
-        persistSaveSnapshot();
-        syncServerAfkCheckpoint(huntingNow, z.id, ev.type === 'pagehide');
-        return;
-      }
-
+    const tryCatchUpFromBackground = (explicitGapSec?: number) => {
+      if (typeof document !== 'undefined' && document.hidden) return;
       const now = Date.now();
-      const gapSec = Math.floor((now - lastActiveHuntFrameRef.current) / 1000);
+      const leftAt = backgroundHuntLeftAtRef.current ?? lastActiveHuntFrameRef.current;
+      const computedGapSec =
+        typeof explicitGapSec === 'number'
+          ? explicitGapSec
+          : Math.floor((now - leftAt) / 1000);
+      backgroundHuntLeftAtRef.current = null;
       lastActiveHuntFrameRef.current = now;
-      if (huntingNow && gapSec >= MIN_BACKGROUND_CATCHUP_SECONDS) {
+
+      const huntingNow = isActivelyHuntingNow();
+      if (huntingNow && computedGapSec >= MIN_BACKGROUND_CATCHUP_SECONDS) {
         runBackgroundHuntCatchup(
-          Math.min(MAX_AFK_HUNT_SECONDS, gapSec),
+          Math.min(MAX_AFK_HUNT_SECONDS, computedGapSec),
           'background_tab'
         );
       }
-      syncServerAfkCheckpoint(huntingNow, z.id, false);
+      syncServerAfkCheckpoint(huntingNow, currentZoneRef.current.id, false);
     };
 
-    document.addEventListener('visibilitychange', onVisibilityOrPageHide);
-    window.addEventListener('pagehide', onVisibilityOrPageHide);
+    onHuntFrameGapRef.current = (gapSec: number) => {
+      tryCatchUpFromBackground(gapSec);
+    };
 
-    // Periodic 15s server checkpoint heartbeat
-    syncServerAfkCheckpoint(isActivelyHuntingNow(), currentZoneRef.current.id, false);
+    const onVisibilityChange = () => {
+      const z = currentZoneRef.current;
+      const huntingNow = isActivelyHuntingNow();
+      if (document.hidden) {
+        if (huntingNow && backgroundHuntLeftAtRef.current === null) {
+          backgroundHuntLeftAtRef.current = lastActiveHuntFrameRef.current || Date.now();
+          persistSaveSnapshot();
+          syncServerAfkCheckpoint(true, z.id, false);
+        }
+        return;
+      }
+      tryCatchUpFromBackground();
+    };
+
+    const onWindowFocus = () => {
+      tryCatchUpFromBackground();
+    };
+
+    const onPageHide = () => {
+      const z = currentZoneRef.current;
+      const huntingNow = isActivelyHuntingNow();
+      const wasAlreadyHidden = backgroundHuntLeftAtRef.current !== null;
+      if (huntingNow && !wasAlreadyHidden) {
+        backgroundHuntLeftAtRef.current = lastActiveHuntFrameRef.current || Date.now();
+      }
+      persistSaveSnapshot();
+      // Preserve existing hidden timestamp on server if tab was already hidden before closing
+      if (huntingNow && !wasAlreadyHidden) {
+        syncServerAfkCheckpoint(true, z.id, true);
+      } else if (!huntingNow) {
+        syncServerAfkCheckpoint(false, z.id, true);
+      }
+    };
+
+    document.addEventListener('visibilitychange', onVisibilityChange);
+    window.addEventListener('focus', onWindowFocus);
+    window.addEventListener('pagehide', onPageHide);
+
+    // Periodic 15s server checkpoint heartbeat ONLY while tab is visible/active
+    if (!document.hidden) {
+      syncServerAfkCheckpoint(isActivelyHuntingNow(), currentZoneRef.current.id, false);
+    }
     const hbTimer = window.setInterval(() => {
+      if (document.hidden || backgroundHuntLeftAtRef.current !== null) return;
       syncServerAfkCheckpoint(isActivelyHuntingNow(), currentZoneRef.current.id, false);
     }, 15_000);
 
     return () => {
-      document.removeEventListener('visibilitychange', onVisibilityOrPageHide);
-      window.removeEventListener('pagehide', onVisibilityOrPageHide);
+      onHuntFrameGapRef.current = () => {};
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+      window.removeEventListener('focus', onWindowFocus);
+      window.removeEventListener('pagehide', onPageHide);
       window.clearInterval(hbTimer);
     };
   }, [
@@ -9219,7 +9061,7 @@ export default function App() {
     runBackgroundHuntCatchup,
   ]);
 
-  // 3. One-time server-verified Offline AFK hunt claim when entering the world
+  // 3. One-time server-verified Offline AFK hunt claim when entering the world (with Cloud/Local fallback for Render restarts)
   useEffect(() => {
     if (
       showIntro ||
@@ -9233,10 +9075,22 @@ export default function App() {
 
     offlineAfkClaimedRef.current = true;
     lastActiveHuntFrameRef.current = Date.now();
+    backgroundHuntLeftAtRef.current = null;
     const fallbackCheckpoint = pendingLocalAfkCheckpointRef.current;
     pendingLocalAfkCheckpointRef.current = null;
     const accountKey = getAccountCheckpointKey();
     if (!accountKey) return;
+
+    const tryClaimFromLocalOrCloudFallback = () => {
+      if (!fallbackCheckpoint || !fallbackCheckpoint.autoHuntActive) return;
+      const elapsedSec = Math.min(
+        MAX_AFK_HUNT_SECONDS,
+        Math.floor((Date.now() - fallbackCheckpoint.lastActiveAt) / 1000)
+      );
+      if (elapsedSec >= MIN_OFFLINE_AFK_CLAIM_SECONDS) {
+        runBackgroundHuntCatchup(elapsedSec, 'offline_afk', fallbackCheckpoint.zoneId);
+      }
+    };
 
     let cancelled = false;
     fetch('/api/afk/claim', {
@@ -9250,6 +9104,7 @@ export default function App() {
           claimed?: boolean;
           elapsedSec?: number;
           zoneId?: string;
+          reason?: string;
         };
       })
       .then((data) => {
@@ -9265,18 +9120,16 @@ export default function App() {
             'offline_afk',
             data.zoneId
           );
+          return;
+        }
+        // If server restarted (e.g. Render ephemeral storage) and returned inactive, recover from Cloud/Local checkpoint
+        if (!data?.claimed && data?.reason !== 'too_short') {
+          tryClaimFromLocalOrCloudFallback();
         }
       })
       .catch(() => {
-        // Fallback for static deployments without /api/afk/claim backend
-        if (cancelled || !fallbackCheckpoint || !fallbackCheckpoint.autoHuntActive) return;
-        const elapsedSec = Math.min(
-          MAX_AFK_HUNT_SECONDS,
-          Math.floor((Date.now() - fallbackCheckpoint.lastActiveAt) / 1000)
-        );
-        if (elapsedSec >= MIN_OFFLINE_AFK_CLAIM_SECONDS) {
-          runBackgroundHuntCatchup(elapsedSec, 'offline_afk', fallbackCheckpoint.zoneId);
-        }
+        if (cancelled) return;
+        tryClaimFromLocalOrCloudFallback();
       });
 
     return () => {
@@ -9849,11 +9702,17 @@ export default function App() {
       const now = Date.now();
       const z = currentZoneRef.current;
 
-      setSkillCooldowns((prev) =>
-        prev.map((cd) =>
-          cd > 0 ? Math.max(0, Number((cd - 0.2).toFixed(1))) : 0
-        )
-      );
+      const nowPerfCooldown = performance.now();
+      setSkillCooldowns((prev) => {
+        let changed = false;
+        const next = prev.map((cd, idx) => {
+          const remMs = (skillReadyAtRef.current[idx] ?? 0) - nowPerfCooldown;
+          const targetCd = remMs > 0 ? Math.max(0.1, Number((remMs / 1000).toFixed(1))) : 0;
+          if (targetCd !== cd) changed = true;
+          return targetCd;
+        });
+        return changed ? next : prev;
+      });
 
       setCreatures((prev) => {
         const hasExpired = prev.some(
@@ -9961,6 +9820,20 @@ export default function App() {
             ? { statusEffect: null, statusUntil: undefined }
             : {};
           const cleanDebuff = debuffExpired ? { debuffUntil: undefined } : {};
+          if (isBlockedForPokemon(z, m.x, m.y)) {
+            const safeSpot = pickRandomHuntSpawn(z);
+            return {
+              ...m,
+              ...cleanStatus,
+              ...cleanDebuff,
+              x: safeSpot.x,
+              y: safeSpot.y,
+              homeX: safeSpot.x,
+              homeY: safeSpot.y,
+              vx: 0,
+              vy: 0,
+            };
+          }
           if (isBlockedForPokemon(z, candX, candY)) {
             return { ...m, ...cleanStatus, ...cleanDebuff, vx: -vx * 0.6, vy: -vy * 0.6 };
           }
@@ -10678,9 +10551,15 @@ export default function App() {
     )
       return;
     const timer = setInterval(() => {
+      const now = Date.now();
+      if (
+        (typeof document !== 'undefined' && document.hidden) ||
+        now - lastActiveHuntFrameRef.current > 1500
+      ) {
+        return;
+      }
       const hCfg = helperRef.current;
       const inv = inventoryRef.current;
-      const now = Date.now();
       const totalBalls =
         inv.balls.poke +
         inv.balls.great +
@@ -11008,6 +10887,7 @@ export default function App() {
         }
         heroMotionRef={heroMotionRef}
         lastActiveHuntFrameRef={lastActiveHuntFrameRef}
+        onHuntFrameGap={(gapSec) => onHuntFrameGapRef.current(gapSec)}
       />
 
       <HudOverlay

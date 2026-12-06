@@ -16,6 +16,7 @@ import {
   WildMonsterEntity,
   WorldBossRaiderEntity,
 } from '../data/gameTypes';
+import { GROUND_POOL_STAMPS } from '../data/worldCollision';
 import { POKEMON_BY_SLUG, RARITY_CONFIG } from '../data/worldData';
 import { drawBallThrowVfx, drawCombatVfx, drawTrainerPowerAura } from '../engine/combatVfx';
 import {
@@ -71,6 +72,7 @@ export interface WorldCanvasProps {
   ballThrowEffects?: BallThrowEffect[];
   worldBossRaiders?: WorldBossRaiderEntity[];
   lastActiveHuntFrameRef?: React.MutableRefObject<number>;
+  onHuntFrameGap?: (gapSec: number) => void;
 }
 
 function getEffectiveZoom(cw: number, ch: number, z: HuntZoneDef, userZoom: number): number {
@@ -261,6 +263,7 @@ export const WorldCanvas: React.FC<WorldCanvasProps> = ({
   ballThrowEffects = [],
   worldBossRaiders = [],
   lastActiveHuntFrameRef,
+  onHuntFrameGap,
 }) => {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const outlineCanvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -326,6 +329,7 @@ export const WorldCanvas: React.FC<WorldCanvasProps> = ({
     ballThrowEffects,
     worldBossRaiders,
     lastActiveHuntFrameRef,
+    onHuntFrameGap,
   });
   propsRef.current = {
     assets,
@@ -360,6 +364,7 @@ export const WorldCanvas: React.FC<WorldCanvasProps> = ({
     ballThrowEffects,
     worldBossRaiders,
     lastActiveHuntFrameRef,
+    onHuntFrameGap,
   };
   const remoteInterpRef = useRef<Map<string, { x: number; y: number; walkCycle: number }>>(new Map());
 
@@ -800,7 +805,8 @@ export const WorldCanvas: React.FC<WorldCanvasProps> = ({
     let lastTime = performance.now();
 
     const loop = (now: number) => {
-      const dt = Math.min(0.05, (now - lastTime) / 1000);
+      const rawDtMs = now - lastTime;
+      const dt = Math.min(0.05, rawDtMs / 1000);
       lastTime = now;
 
       const canvas = canvasRef.current;
@@ -1184,9 +1190,15 @@ export const WorldCanvas: React.FC<WorldCanvasProps> = ({
           propsRef.current.lastActiveHuntFrameRef &&
           typeof document !== 'undefined' &&
           !document.hidden &&
+          rawDtMs < 450 &&
           z.id !== 'world_boss_arena'
         ) {
+          const prevFrameEpoch = propsRef.current.lastActiveHuntFrameRef.current;
+          const gapMs = nowEpoch - prevFrameEpoch;
           propsRef.current.lastActiveHuntFrameRef.current = nowEpoch;
+          if (gapMs >= 4000 && propsRef.current.onHuntFrameGap) {
+            propsRef.current.onHuntFrameGap(Math.floor(gapMs / 1000));
+          }
         }
       }
 
@@ -1456,13 +1468,60 @@ export const WorldCanvas: React.FC<WorldCanvasProps> = ({
         ctx.stroke();
       }
 
+      // Ground-level Ponds & Magma Pools (always rendered underneath characters & creatures)
+      for (const st of z.stamps ?? []) {
+        if (st.walkable || !GROUND_POOL_STAMPS.has(st.kind)) continue;
+        if (st.x < visLeft || st.x > visRight || st.y < visTop || st.y > visBottom) continue;
+        const img = a.stamps[st.kind];
+        if (!img) continue;
+        const sc = st.scale ?? 0.64;
+        const dw = img.width * sc;
+        const dh = img.height * sc;
+        if (st.kind === 'lava_pool') {
+          const lavaPulse = 0.2 + Math.sin(now * 0.005 + st.x) * 0.08;
+          ctx.fillStyle = `rgba(249, 115, 22, ${lavaPulse})`;
+          ctx.beginPath();
+          ctx.ellipse(st.x, st.y - dh * 0.35, dw * 0.56, dh * 0.38, 0, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.drawImage(img, st.x - dw / 2, st.y - dh, dw, dh);
+      }
+
       // Y-Sorted Drawables (with Frustum Culling)
       type Renderable = { y: number; draw: () => void };
       const drawables: Renderable[] = [];
 
-      // Solid Biome Stamps
+      const isAnyEntityBehind = (
+        anchorX: number,
+        anchorY: number,
+        width: number,
+        height: number
+      ): boolean => {
+        const halfW = width * 0.5;
+        const topY = anchorY - height - 18;
+        const hx = heroPosRef.current.x;
+        const hy = heroPosRef.current.y;
+        if (anchorY > hy && hy > topY && Math.abs(hx - anchorX) < halfW) {
+          return true;
+        }
+        const cx = companionPosRef.current.x;
+        const cy = companionPosRef.current.y;
+        if (anchorY > cy && cy > topY && Math.abs(cx - anchorX) < halfW) {
+          return true;
+        }
+        for (const m of monsters) {
+          if (m.respawnAt > 0) continue;
+          if (m.hp <= 0 && !((m.captureUntil ?? 0) > nowEpoch && !m.captureAttempted)) continue;
+          if (anchorY > m.y && m.y > topY && Math.abs(m.x - anchorX) < halfW) {
+            return true;
+          }
+        }
+        return false;
+      };
+
+      // Solid 3D Biome Stamps (rocks, spires, monoliths, arches, crystals, boulders)
       for (const st of z.stamps ?? []) {
-        if (st.walkable) continue;
+        if (st.walkable || GROUND_POOL_STAMPS.has(st.kind)) continue;
         if (st.x < visLeft || st.x > visRight || st.y < visTop || st.y > visBottom) continue;
         const img = a.stamps[st.kind];
         if (!img) continue;
@@ -1472,19 +1531,10 @@ export const WorldCanvas: React.FC<WorldCanvasProps> = ({
         drawables.push({
           y: st.y,
           draw: () => {
-            const hx = heroPosRef.current.x;
-            const hy = heroPosRef.current.y;
-            const occludesHero =
-              st.y > hy && hy > st.y - dh && Math.abs(hx - st.x) < dw * 0.48;
+            const occludes = isAnyEntityBehind(st.x, st.y, dw, dh);
             ctx.save();
-            if (occludesHero) ctx.globalAlpha = 0.5;
-            if (st.kind === 'lava_pool') {
-              const lavaPulse = 0.2 + Math.sin(now * 0.005 + st.x) * 0.08;
-              ctx.fillStyle = `rgba(249, 115, 22, ${lavaPulse})`;
-              ctx.beginPath();
-              ctx.ellipse(st.x, st.y - dh * 0.35, dw * 0.56, dh * 0.38, 0, 0, Math.PI * 2);
-              ctx.fill();
-            } else if (
+            if (occludes) ctx.globalAlpha = 0.45;
+            if (
               st.kind === 'obsidian_spire' ||
               st.kind === 'frost_boulder' ||
               st.kind === 'ice_obelisk' ||
@@ -1532,12 +1582,9 @@ export const WorldCanvas: React.FC<WorldCanvasProps> = ({
         drawables.push({
           y: t.y,
           draw: () => {
-            const hx = heroPosRef.current.x;
-            const hy = heroPosRef.current.y;
-            const occludesHero =
-              t.y > hy && hy > t.y - dh && Math.abs(hx - t.x) < dw * 0.48;
+            const occludes = isAnyEntityBehind(t.x, t.y, dw, dh);
             ctx.save();
-            if (occludesHero) ctx.globalAlpha = 0.52;
+            if (occludes) ctx.globalAlpha = 0.5;
             ctx.fillStyle = 'rgba(0,0,0,0.26)';
             ctx.beginPath();
             ctx.ellipse(t.x, t.y - 2, dw * 0.28, 10 * sc, 0, 0, Math.PI * 2);

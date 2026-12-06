@@ -1285,13 +1285,13 @@ function makeVolcanicLayout(chestId: string, _chestLabel: string): ReturnType<ty
     borderStyle: 'volcanic',
     patrolPoints: [
       { x: 680, y: 960 },
-      { x: 1620, y: 560 },
-      { x: 1680, y: 1080 },
+      { x: 1470, y: 630 },
+      { x: 1750, y: 960 },
     ],
     spawnClusters: [
       { x: 680, y: 960 },
-      { x: 1620, y: 560 },
-      { x: 1680, y: 1080 },
+      { x: 1470, y: 630 },
+      { x: 1750, y: 960 },
     ],
     // Enclosed magma fissure within the volcanic crater
     rivers: [{ waterFile: 'water14', x: 1130, y: 260, w: 160, h: 1160, kind: 'lava' }],
@@ -1735,22 +1735,22 @@ function makePsychicLayout(
       ? [
           { x: 680, y: 560 },
           { x: 1670, y: 1120 },
-          { x: 1660, y: 540 },
+          { x: 1520, y: 620 },
         ]
       : [
           { x: 690, y: 970 },
-          { x: 1650, y: 540 },
+          { x: 1520, y: 620 },
           { x: 1680, y: 1120 },
         ],
     spawnClusters: isStage2
       ? [
           { x: 680, y: 560 },
           { x: 1670, y: 1120 },
-          { x: 1660, y: 540 },
+          { x: 1520, y: 620 },
         ]
       : [
           { x: 690, y: 970 },
-          { x: 1650, y: 540 },
+          { x: 1520, y: 620 },
           { x: 1680, y: 1120 },
         ],
     rivers: [{ waterFile: 'water14', x: 1120, y: 265, w: 155, h: 1150, kind: 'water' }],
