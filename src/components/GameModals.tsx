@@ -118,6 +118,7 @@ import {
 } from '../data/worldData';
 import { drawTrainerPowerAura } from '../engine/combatVfx';
 import { LoadedGameAssets, resolveSkillIconUrl } from '../engine/spriteLoader';
+import { CloudPublicTrainer } from '../lib/cloudSave';
 import { PinkGemIcon } from './PinkGemIcon';
 import { VipBadge } from './VipBadge';
 
@@ -1573,13 +1574,17 @@ export const GeneralGameModal: React.FC<{
   onRemoveFriend?: (friendId: string) => void;
   onSendFriendMessage?: (friendId: string, text: string) => void;
   knownUsernames?: string[];
+  cloudTrainers?: CloudPublicTrainer[];
+  cloudTrainersLoading?: boolean;
+  onRefreshCloudTrainers?: () => void;
+  isCloudSession?: boolean;
   worldBossState?: WorldBossEventState;
   onAdminSendGiftMail?: (payload: {
     recipient: string;
     gold: number;
     gems: number;
     message: string;
-  }) => { ok: boolean; note: string };
+  }) => { ok: boolean; note: string } | Promise<{ ok: boolean; note: string }>;
   onAdminStartWorldBoss?: (options?: { includeNpcs?: boolean; enterZone?: boolean }) => void;
   onClose: () => void;
 }> = ({
@@ -1623,6 +1628,10 @@ export const GeneralGameModal: React.FC<{
   onRemoveFriend,
   onSendFriendMessage,
   knownUsernames = [],
+  cloudTrainers = [],
+  cloudTrainersLoading = false,
+  onRefreshCloudTrainers,
+  isCloudSession = false,
   worldBossState,
   onAdminSendGiftMail,
   onAdminStartWorldBoss,
@@ -1647,6 +1656,7 @@ export const GeneralGameModal: React.FC<{
     '¡Regalo oficial enviado por el Administrador!'
   );
   const [adminGiftStatus, setAdminGiftStatus] = useState<{ ok: boolean; note: string } | null>(null);
+  const [adminGiftSending, setAdminGiftSending] = useState(false);
   const [adminBossIncludeNpcs, setAdminBossIncludeNpcs] = useState<boolean>(
     worldBossState?.includeNpcs ?? true
   );
@@ -3855,15 +3865,59 @@ export const GeneralGameModal: React.FC<{
                 {/* 2. Send Mail Gift to Any Trainer */}
                 {onAdminSendGiftMail && (
                   <div className="p-3 rounded-xl bg-slate-950/75 border border-pink-400/35 space-y-2.5">
-                    <div className="text-xs font-extrabold text-pink-200 flex items-center gap-1.5">
-                      <Gift className="w-3.5 h-3.5 text-pink-300 shrink-0" />
-                      <span>Enviar Regalo por Correo (Oro y Diamantes Rosas)</span>
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="text-xs font-extrabold text-pink-200 flex items-center gap-1.5">
+                        <Gift className="w-3.5 h-3.5 text-pink-300 shrink-0" />
+                        <span>Enviar Regalo por Correo (Oro y Diamantes Rosas)</span>
+                      </div>
+                      {isCloudSession && onRefreshCloudTrainers && (
+                        <button
+                          type="button"
+                          onClick={onRefreshCloudTrainers}
+                          disabled={cloudTrainersLoading}
+                          className="px-2 py-0.5 rounded bg-slate-900 border border-cyan-500/40 hover:border-cyan-300 text-[10px] font-bold text-cyan-200 flex items-center gap-1 cursor-pointer disabled:opacity-50"
+                        >
+                          <RotateCcw className={`w-3 h-3 ${cloudTrainersLoading ? 'animate-spin' : ''}`} />
+                          <span>{cloudTrainersLoading ? 'Buscando...' : 'Actualizar jugadores'}</span>
+                        </button>
+                      )}
                     </div>
+
+                    {!isCloudSession && (
+                      <div className="px-2.5 py-1.5 rounded-lg bg-amber-950/55 border border-amber-400/45 text-[10.5px] text-amber-200">
+                        Estás en modo local. Para enviar regalos a compañeros desde otros dispositivos, entra con{' '}
+                        <strong>Continuar con Google</strong> (sorprehero2027@gmail.com).
+                      </div>
+                    )}
+
+                    {cloudTrainers.length > 0 && (
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span className="text-[10px] text-emerald-300 font-semibold">
+                          Jugadores en la nube ({cloudTrainers.length}):
+                        </span>
+                        {cloudTrainers.map((ct) => (
+                          <button
+                            key={ct.uid}
+                            type="button"
+                            onClick={() => setAdminGiftRecipient(ct.playerName)}
+                            title={`UID: ${ct.uid}`}
+                            className={`px-2 py-0.5 rounded border text-[10px] font-bold cursor-pointer transition-colors ${
+                              adminGiftRecipient.trim().toLowerCase() === ct.playerName.trim().toLowerCase() ||
+                              adminGiftRecipient.trim() === ct.uid
+                                ? 'bg-pink-500 text-slate-950 border-pink-200'
+                                : 'bg-slate-900 text-emerald-100 border-emerald-500/35 hover:border-pink-400'
+                            }`}
+                          >
+                            {ct.playerName} · Nv.{ct.playerLevel}
+                          </button>
+                        ))}
+                      </div>
+                    )}
 
                     {knownUsernames.length > 0 && (
                       <div className="flex flex-wrap items-center gap-1.5">
                         <span className="text-[10px] text-slate-400 font-semibold">
-                          Cuentas registradas:
+                          Cuentas locales:
                         </span>
                         {knownUsernames.map((uname) => (
                           <button
@@ -3884,12 +3938,12 @@ export const GeneralGameModal: React.FC<{
 
                     <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
                       <label className="text-[10.5px] font-bold text-slate-300 space-y-1">
-                        <span>Nombre o ID del Entrenador</span>
+                        <span>Nombre o UID del Entrenador</span>
                         <input
                           type="text"
                           value={adminGiftRecipient}
                           onChange={(e) => setAdminGiftRecipient(e.target.value)}
-                          placeholder="Ej: usuario123"
+                          placeholder="Ej: nombre en juego"
                           className="w-full px-2.5 py-1.5 rounded-lg bg-slate-900 border border-slate-700 focus:border-pink-400 text-xs text-white outline-none"
                         />
                       </label>
@@ -3926,23 +3980,31 @@ export const GeneralGameModal: React.FC<{
                       />
                       <button
                         type="button"
-                        onClick={() => {
-                          const res = onAdminSendGiftMail({
-                            recipient: adminGiftRecipient,
-                            gold: Math.max(0, Math.floor(Number(adminGiftGold) || 0)),
-                            gems: Math.max(0, Math.floor(Number(adminGiftGems) || 0)),
-                            message: adminGiftMessage,
-                          });
-                          setAdminGiftStatus(res);
-                          if (res.ok) {
-                            setAdminGiftGold('0');
-                            setAdminGiftGems('0');
+                        disabled={adminGiftSending}
+                        onClick={async () => {
+                          if (adminGiftSending) return;
+                          setAdminGiftSending(true);
+                          setAdminGiftStatus(null);
+                          try {
+                            const res = await onAdminSendGiftMail({
+                              recipient: adminGiftRecipient,
+                              gold: Math.max(0, Math.floor(Number(adminGiftGold) || 0)),
+                              gems: Math.max(0, Math.floor(Number(adminGiftGems) || 0)),
+                              message: adminGiftMessage,
+                            });
+                            setAdminGiftStatus(res);
+                            if (res.ok) {
+                              setAdminGiftGold('0');
+                              setAdminGiftGems('0');
+                            }
+                          } finally {
+                            setAdminGiftSending(false);
                           }
                         }}
-                        className="px-4 py-1.5 rounded-lg bg-pink-500 hover:bg-pink-400 text-slate-950 font-extrabold text-xs flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0"
+                        className="px-4 py-1.5 rounded-lg bg-pink-500 hover:bg-pink-400 disabled:opacity-60 text-slate-950 font-extrabold text-xs flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0"
                       >
                         <Send className="w-3.5 h-3.5" />
-                        <span>Enviar Regalo</span>
+                        <span>{adminGiftSending ? 'Enviando...' : 'Enviar Regalo'}</span>
                       </button>
                     </div>
 

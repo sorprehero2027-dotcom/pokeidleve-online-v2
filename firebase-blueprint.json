@@ -140,6 +140,69 @@
         }
       },
       "required": ["uid", "playerName", "playerLevel", "trainerRankScore", "heroGender", "heroOutfit", "heroAura", "heroBanner", "updatedAt"]
+    },
+    "AdminGift": {
+      "title": "AdminGift",
+      "description": "Cloud-delivered official administrator gift queued or live-synced for a trainer mailbox.",
+      "type": "object",
+      "properties": {
+        "giftId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "senderUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "senderName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 32
+        },
+        "recipientUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "recipientName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 24
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "body": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 240
+        },
+        "gold": {
+          "type": "integer"
+        },
+        "gems": {
+          "type": "integer"
+        },
+        "claimed": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "claimedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["giftId", "senderUid", "senderName", "recipientUid", "recipientName", "title", "body", "gold", "gems", "claimed", "createdAt"]
     }
   },
   "firestore": {
@@ -150,6 +213,10 @@
     "/users/{userId}/saves/{saveId}": {
       "schema": { "$ref": "#/entities/TrainerSave" },
       "description": "Cloud-persisted trainer RPG save state per server."
+    },
+    "/users/{userId}/gifts/{giftId}": {
+      "schema": { "$ref": "#/entities/AdminGift" },
+      "description": "Cloud-delivered official administrator gifts queued or live-synced for a trainer account."
     },
     "/public_profiles/{userId}": {
       "schema": { "$ref": "#/entities/PublicTrainerProfile" },

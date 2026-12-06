@@ -225,9 +225,15 @@ import {
   signOutFirebase,
 } from './lib/firebase';
 import {
+  CloudAdminGiftRecord,
+  CloudPublicTrainer,
   ensureCloudUserProfile,
+  fetchCloudTrainersForGift,
   loadCloudTrainerSave,
+  markCloudAdminGiftClaimed,
   saveCloudTrainerSave,
+  sendCloudAdminGift,
+  subscribeUnclaimedCloudGifts,
 } from './lib/cloudSave';
 
 const LEGACY_SAVE_KEY = 'pokeidleve_save_v1';
@@ -1565,6 +1571,10 @@ export default function App() {
   const hydratingCloudUidRef = useRef<string | null>(null);
   const cloudSaveInFlightRef = useRef(false);
   const lastCloudSaveAtRef = useRef(0);
+  const [pendingCloudGifts, setPendingCloudGifts] = useState<CloudAdminGiftRecord[]>([]);
+  const processedCloudGiftIdsRef = useRef<Set<string>>(new Set());
+  const [cloudGiftTrainers, setCloudGiftTrainers] = useState<CloudPublicTrainer[]>([]);
+  const [cloudTrainersLoading, setCloudTrainersLoading] = useState(false);
 
   const initialSave = useMemo(() => {
     const list = loadStoredAccounts();
@@ -1843,6 +1853,8 @@ export default function App() {
       initialSave?.creatures ?? INITIAL_CREATURES
     )
   );
+  const mailboxRef = useRef(mailbox);
+  mailboxRef.current = mailbox;
   const [guildState, setGuildState] = useState<GuildState>(
     initialSave?.guildState ?? DEFAULT_GUILD_STATE
   );
@@ -2442,6 +2454,8 @@ export default function App() {
     activeProfession,
     professionCraftJob,
   ]);
+  const buildSavePayloadRef = useRef(buildSavePayload);
+  buildSavePayloadRef.current = buildSavePayload;
 
   const applySavedStateToApp = useCallback((data: SavedGameState) => {
     const z = HUNT_ZONES.find((hz) => hz.id === data.currentZoneId) ?? HUNT_ZONES[0];
@@ -2721,6 +2735,132 @@ export default function App() {
     }
   }, [hydrateCloudSession]);
 
+  // Live + offline-persistent cloud admin gift listener for Google-authenticated trainers
+  useEffect(() => {
+    if (!cloudUid) {
+      setPendingCloudGifts([]);
+      return;
+    }
+    return subscribeUnclaimedCloudGifts(cloudUid, (gifts) => {
+      setPendingCloudGifts(gifts);
+    });
+  }, [cloudUid]);
+
+  // Deliver newly received cloud gifts into mailbox, persist save FIRST, then mark claimed in Firestore
+  useEffect(() => {
+    if (!cloudUid || pendingCloudGifts.length === 0) return;
+    const targetUid = cloudUid;
+    const unseen = pendingCloudGifts.filter(
+      (g) => !processedCloudGiftIdsRef.current.has(g.giftId)
+    );
+    if (unseen.length === 0) return;
+
+    unseen.forEach((g) => processedCloudGiftIdsRef.current.add(g.giftId));
+
+    const existingIds = new Set(mailboxRef.current.map((m) => m.id));
+    const toAdd = unseen.filter((g) => !existingIds.has(g.giftId));
+
+    const newMails: MailMessage[] = toAdd.map((g) => ({
+      id: g.giftId,
+      title: g.title || 'Regalo Oficial de Administración',
+      sender: g.senderName || 'dmencia24 · Admin',
+      timestamp: new Date(g.createdAtMs || Date.now()).toLocaleTimeString('es-ES', {
+        hour: '2-digit',
+        minute: '2-digit',
+      }),
+      body: g.body,
+      read: false,
+      kind: 'reward',
+      rewardClaimed: false,
+      reward: {
+        ...(g.gold > 0 ? { gold: g.gold } : {}),
+        ...(g.gems > 0 ? { gems: g.gems } : {}),
+      },
+    }));
+
+    let nextMailboxSnapshot = mailboxRef.current;
+    if (newMails.length > 0) {
+      nextMailboxSnapshot = [...mailboxRef.current, ...newMails];
+      mailboxRef.current = nextMailboxSnapshot;
+      setMailbox((prev) => {
+        const prevIds = new Set(prev.map((m) => m.id));
+        const filtered = newMails.filter((m) => !prevIds.has(m.id));
+        return filtered.length > 0 ? [...prev, ...filtered] : prev;
+      });
+      soundEngine.playRewardSfx();
+      const summaryLines = toAdd
+        .map((g) => {
+          const parts: string[] = [];
+          if (g.gems > 0) parts.push(`${g.gems} Gemas Rosas`);
+          if (g.gold > 0) parts.push(`${g.gold.toLocaleString('es-ES')} Oro`);
+          return parts.join(' y ');
+        })
+        .filter(Boolean)
+        .join(' · ');
+      pushChat(
+        'Buzón',
+        'Botín',
+        `🎁 ¡Has recibido un regalo oficial de Administración en tu Buzón (${summaryLines || 'Recompensa'})!`
+      );
+    }
+
+    void (async () => {
+      let safeToAck = newMails.length === 0;
+      if (newMails.length > 0) {
+        const payload = {
+          ...buildSavePayloadRef.current(),
+          mailbox: nextMailboxSnapshot,
+        };
+        if (currentAccount) {
+          try {
+            localStorage.setItem(
+              getAccountSaveKey(currentAccount.username, selectedServer ?? 'official_beta'),
+              JSON.stringify(payload)
+            );
+          } catch {
+            // ignore storage quota errors
+          }
+        }
+        safeToAck = await syncSnapshotToCloud(targetUid, payload, { force: true });
+      }
+      if (!safeToAck || cloudUidRef.current !== targetUid) {
+        unseen.forEach((g) => processedCloudGiftIdsRef.current.delete(g.giftId));
+        return;
+      }
+      await Promise.allSettled(
+        unseen.map((g) => markCloudAdminGiftClaimed(targetUid, g.giftId))
+      );
+    })();
+  }, [cloudUid, currentAccount, pendingCloudGifts, pushChat, selectedServer, syncSnapshotToCloud]);
+
+  const refreshCloudGiftTrainers = useCallback(async () => {
+    if (!cloudUidRef.current && !auth.currentUser?.uid) return;
+    setCloudTrainersLoading(true);
+    try {
+      const list = await fetchCloudTrainersForGift(50);
+      setCloudGiftTrainers(list);
+    } catch (err) {
+      console.error('Error cargando entrenadores registrados en la nube:', err);
+    } finally {
+      setCloudTrainersLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (activeModal !== 'settings') return;
+    const actor = (currentAccount?.username ?? playerName).trim().toLowerCase();
+    const email = (currentAccount?.email ?? '').trim().toLowerCase();
+    if (actor !== 'dmencia24' && email !== 'sorprehero2027@gmail.com') return;
+    void refreshCloudGiftTrainers();
+  }, [
+    activeModal,
+    cloudUid,
+    currentAccount?.email,
+    currentAccount?.username,
+    playerName,
+    refreshCloudGiftTrainers,
+  ]);
+
   useEffect(() => {
     persistMarketListings(marketListings);
   }, [marketListings]);
@@ -2871,6 +3011,9 @@ export default function App() {
     if (activeCloudUid) {
       cloudUidRef.current = null;
       setCloudUid(null);
+      processedCloudGiftIdsRef.current.clear();
+      setPendingCloudGifts([]);
+      setCloudGiftTrainers([]);
       void signOutFirebase();
     }
     if (wsRef.current && wsRef.current.readyState === WebSocket.OPEN) {
@@ -3779,15 +3922,20 @@ export default function App() {
   );
 
   const handleAdminSendGiftMail = useCallback(
-    (payload: { recipient: string; gold: number; gems: number; message: string }) => {
+    async (payload: {
+      recipient: string;
+      gold: number;
+      gems: number;
+      message: string;
+    }): Promise<{ ok: boolean; note: string }> => {
       const activeActor = (currentAccount?.username ?? playerName).trim().toLowerCase();
       const activeEmail = (currentAccount?.email ?? '').trim().toLowerCase();
       if (activeActor !== 'dmencia24' && activeEmail !== 'sorprehero2027@gmail.com') {
         return { ok: false, note: 'Solo el administrador dmencia24 puede enviar regalos.' };
       }
-      const targetClean = payload.recipient.trim().slice(0, 24);
+      const targetClean = payload.recipient.trim().slice(0, 128);
       if (!targetClean) {
-        return { ok: false, note: 'Ingresa el ID o nombre del personaje destinatario.' };
+        return { ok: false, note: 'Ingresa el nombre o ID del entrenador destinatario.' };
       }
       const safeGold = Math.max(0, Math.floor(Number(payload.gold) || 0));
       const safeGems = Math.max(0, Math.floor(Number(payload.gems) || 0));
@@ -3797,6 +3945,83 @@ export default function App() {
       const cleanBody =
         payload.message.trim().slice(0, 220) ||
         '¡Has recibido un regalo especial de dmencia24! Reclama tus recompensas en este correo.';
+
+      const targetLower = targetClean.toLowerCase();
+      const activeAdminUid = cloudUidRef.current ?? auth.currentUser?.uid ?? null;
+
+      if (activeAdminUid) {
+        let directory = cloudGiftTrainers;
+        let matchedCloud = directory.find(
+          (t) =>
+            t.uid === targetClean ||
+            t.playerName.trim().toLowerCase() === targetLower
+        );
+        if (!matchedCloud) {
+          try {
+            directory = await fetchCloudTrainersForGift(100);
+            setCloudGiftTrainers(directory);
+            matchedCloud = directory.find(
+              (t) =>
+                t.uid === targetClean ||
+                t.playerName.trim().toLowerCase() === targetLower
+            );
+          } catch {
+            // handled below if still unresolved
+          }
+        }
+
+        const directUidCandidate =
+          !matchedCloud &&
+          targetClean.length >= 20 &&
+          /^[a-zA-Z0-9_-]+$/.test(targetClean)
+            ? targetClean
+            : null;
+
+        if (matchedCloud || directUidCandidate) {
+          const recipientUid = matchedCloud?.uid ?? directUidCandidate!;
+          const recipientLabel = matchedCloud?.playerName ?? targetClean.slice(0, 24);
+          try {
+            await sendCloudAdminGift({
+              senderUid: activeAdminUid,
+              senderName: 'dmencia24 · Admin',
+              recipientUid,
+              recipientName: recipientLabel,
+              title: 'Regalo Oficial de Administración',
+              body: cleanBody,
+              gold: safeGold,
+              gems: safeGems,
+            });
+            soundEngine.playRewardSfx();
+            pushChat(
+              'Admin',
+              'Botín',
+              `Regalo enviado en la nube a "${recipientLabel}" (${safeGems} Gemas Rosas, ${safeGold.toLocaleString('es-ES')} Oro).`
+            );
+            return {
+              ok: true,
+              note: `¡Regalo enviado en la nube a "${recipientLabel}"! Le llegará a su Buzón al instante si está conectado o apenas entre al juego.`,
+            };
+          } catch (err) {
+            const msg = err instanceof Error ? err.message : String(err);
+            return {
+              ok: false,
+              note: msg.includes('No se encontró la cuenta en la nube')
+                ? msg
+                : 'No se pudo entregar el regalo en la nube. Verifica que entraste con la cuenta Google administradora.',
+            };
+          }
+        }
+
+        const matchedLocalOnly = accounts.find(
+          (a) => a.username.toLowerCase() === targetLower
+        );
+        if (!matchedLocalOnly) {
+          return {
+            ok: false,
+            note: `No se encontró "${targetClean}" en la nube. Pídele a tu compañero que entre usando "Continuar con Google" para que aparezca en la lista.`,
+          };
+        }
+      }
 
       const giftMail: MailMessage = {
         id: `mail-admin-gift-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
@@ -3813,7 +4038,6 @@ export default function App() {
         },
       };
 
-      const targetLower = targetClean.toLowerCase();
       const matchedAccount = accounts.find(
         (a) => a.username.toLowerCase() === targetLower
       );
@@ -3823,7 +4047,7 @@ export default function App() {
         playerName.trim().toLowerCase() === targetLower;
 
       if (isSelfTarget) {
-        setMailbox((prev) => [giftMail, ...prev]);
+        setMailbox((prev) => [...prev, giftMail]);
         soundEngine.playRewardSfx();
         pushChat(
           'Buzón',
@@ -3836,6 +4060,13 @@ export default function App() {
         };
       }
 
+      if (!activeAdminUid && !matchedAccount) {
+        return {
+          ok: false,
+          note: 'Para enviar regalos a otros jugadores en línea debes iniciar sesión con Google (sorprehero2027@gmail.com).',
+        };
+      }
+
       const saveKey = getAccountSaveKey(resolvedKey, 'official_beta');
       let deliveredToExistingSave = false;
       try {
@@ -3843,7 +4074,7 @@ export default function App() {
         if (rawSave) {
           const parsedSave = JSON.parse(rawSave) as Partial<SavedGameState>;
           const prevBox = Array.isArray(parsedSave.mailbox) ? parsedSave.mailbox : [];
-          parsedSave.mailbox = [giftMail, ...prevBox];
+          parsedSave.mailbox = [...prevBox, giftMail];
           localStorage.setItem(saveKey, JSON.stringify(parsedSave));
           deliveredToExistingSave = true;
         }
@@ -3859,16 +4090,16 @@ export default function App() {
       pushChat(
         'Admin',
         'Botín',
-        `Regalo enviado por correo a "${resolvedKey}" (${safeGems} Gemas Rosas, ${safeGold.toLocaleString('es-ES')} Oro).`
+        `Regalo local enviado a "${resolvedKey}" (${safeGems} Gemas Rosas, ${safeGold.toLocaleString('es-ES')} Oro).`
       );
       return {
         ok: true,
         note: deliveredToExistingSave
-          ? `Regalo acreditado en el Buzón de "${resolvedKey}" (disponible al entrar).`
-          : `Regalo en cola para "${resolvedKey}" (se entregará en su Buzón al iniciar sesión).`,
+          ? `Regalo acreditado en cuenta local "${resolvedKey}" (solo este navegador).`
+          : `Regalo en cola local para "${resolvedKey}" (solo este navegador).`,
       };
     },
-    [accounts, currentAccount, playerName, pushChat]
+    [accounts, cloudGiftTrainers, currentAccount, playerName, pushChat]
   );
 
   const handleAdminStartWorldBoss = useCallback(
@@ -11895,6 +12126,10 @@ export default function App() {
           onRemoveFriend={handleRemoveFriend}
           onSendFriendMessage={handleSendFriendMessage}
           knownUsernames={accounts.map((a) => a.username)}
+          cloudTrainers={cloudGiftTrainers}
+          cloudTrainersLoading={cloudTrainersLoading}
+          onRefreshCloudTrainers={refreshCloudGiftTrainers}
+          isCloudSession={Boolean(cloudUid)}
           worldBossState={worldBossState}
           onAdminSendGiftMail={handleAdminSendGiftMail}
           onAdminStartWorldBoss={handleAdminStartWorldBoss}

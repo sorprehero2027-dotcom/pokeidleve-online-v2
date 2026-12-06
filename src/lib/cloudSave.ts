@@ -5,10 +5,13 @@ import {
   getDoc,
   getDocs,
   limit,
+  onSnapshot,
   orderBy,
   query,
   serverTimestamp,
   setDoc,
+  Timestamp,
+  Unsubscribe,
   updateDoc,
   where,
 } from 'firebase/firestore';
@@ -33,6 +36,31 @@ export interface CloudPublicTrainer {
   heroBanner: string;
   clanTag?: string;
   vipTier?: string;
+}
+
+export interface CloudAdminGiftInput {
+  senderUid: string;
+  senderName: string;
+  recipientUid: string;
+  recipientName: string;
+  title?: string;
+  body: string;
+  gold: number;
+  gems: number;
+}
+
+export interface CloudAdminGiftRecord {
+  giftId: string;
+  senderUid: string;
+  senderName: string;
+  recipientUid: string;
+  recipientName: string;
+  title: string;
+  body: string;
+  gold: number;
+  gems: number;
+  claimed: boolean;
+  createdAtMs: number;
 }
 
 function sanitizeForFirestore(value: unknown): unknown {
@@ -221,5 +249,131 @@ export async function fetchCloudTrainerLeaderboard(
     return snap.docs.map((d) => d.data() as CloudPublicTrainer);
   } catch (error) {
     handleFirestoreError(error, OperationType.LIST, path);
+  }
+}
+
+export async function fetchCloudTrainersForGift(
+  maxRows = 50
+): Promise<CloudPublicTrainer[]> {
+  const path = 'public_profiles';
+  try {
+    const q = query(
+      collection(db, path),
+      limit(Math.max(1, Math.min(100, maxRows)))
+    );
+    const snap = await getDocs(q);
+    return snap.docs
+      .map((d) => d.data() as CloudPublicTrainer)
+      .filter((row) => typeof row.uid === 'string' && typeof row.playerName === 'string')
+      .sort((a, b) => (b.playerLevel ?? 1) - (a.playerLevel ?? 1));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.LIST, path);
+  }
+}
+
+export async function sendCloudAdminGift(
+  input: CloudAdminGiftInput
+): Promise<string> {
+  const safeRecipientUid = input.recipientUid.trim();
+  const giftId = `gift_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`;
+  const giftPath = `users/${safeRecipientUid}/gifts/${giftId}`;
+  const safeGold = Math.max(0, Math.min(1_000_000_000, Math.floor(Number(input.gold) || 0)));
+  const safeGems = Math.max(0, Math.min(100_000_000, Math.floor(Number(input.gems) || 0)));
+
+  if (safeGold + safeGems <= 0) {
+    throw new Error('El regalo debe incluir al menos 1 moneda de Oro o 1 Diamante Rosa.');
+  }
+
+  const userProfileRef = doc(db, 'users', safeRecipientUid);
+  let userSnap;
+  try {
+    userSnap = await getDoc(userProfileRef);
+  } catch (error) {
+    handleFirestoreError(error, OperationType.GET, `users/${safeRecipientUid}`);
+  }
+  if (!userSnap.exists()) {
+    throw new Error('No se encontró la cuenta en la nube para ese entrenador.');
+  }
+
+  const giftRef = doc(db, 'users', safeRecipientUid, 'gifts', giftId);
+  try {
+    await setDoc(giftRef, {
+      giftId,
+      senderUid: input.senderUid.trim(),
+      senderName: (input.senderName.trim() || 'dmencia24 · Admin').slice(0, 32),
+      recipientUid: safeRecipientUid,
+      recipientName: (input.recipientName.trim() || 'Entrenador').slice(0, 24),
+      title: (input.title?.trim() || 'Regalo Oficial de Administración').slice(0, 80),
+      body: (
+        input.body.trim() ||
+        '¡Has recibido un regalo especial de dmencia24! Reclama tus recompensas en este correo.'
+      ).slice(0, 240),
+      gold: safeGold,
+      gems: safeGems,
+      claimed: false,
+      createdAt: serverTimestamp(),
+    });
+    return giftId;
+  } catch (error) {
+    handleFirestoreError(error, OperationType.CREATE, giftPath);
+  }
+}
+
+export function subscribeUnclaimedCloudGifts(
+  uid: string,
+  onGifts: (gifts: CloudAdminGiftRecord[]) => void
+): Unsubscribe {
+  const path = `users/${uid}/gifts`;
+  const giftsQuery = query(
+    collection(db, 'users', uid, 'gifts'),
+    where('claimed', '==', false),
+    limit(30)
+  );
+  return onSnapshot(
+    giftsQuery,
+    (snap) => {
+      const items: CloudAdminGiftRecord[] = snap.docs.map((docSnap) => {
+        const d = docSnap.data();
+        const createdTs = d.createdAt;
+        const createdAtMs =
+          createdTs instanceof Timestamp
+            ? createdTs.toMillis()
+            : Date.now();
+        return {
+          giftId: typeof d.giftId === 'string' ? d.giftId : docSnap.id,
+          senderUid: typeof d.senderUid === 'string' ? d.senderUid : '',
+          senderName: typeof d.senderName === 'string' ? d.senderName : 'dmencia24 · Admin',
+          recipientUid: typeof d.recipientUid === 'string' ? d.recipientUid : uid,
+          recipientName: typeof d.recipientName === 'string' ? d.recipientName : 'Entrenador',
+          title: typeof d.title === 'string' ? d.title : 'Regalo Oficial de Administración',
+          body: typeof d.body === 'string' ? d.body : '',
+          gold: Math.max(0, Math.floor(Number(d.gold) || 0)),
+          gems: Math.max(0, Math.floor(Number(d.gems) || 0)),
+          claimed: Boolean(d.claimed),
+          createdAtMs,
+        };
+      });
+      items.sort((a, b) => a.createdAtMs - b.createdAtMs);
+      onGifts(items);
+    },
+    (error) => {
+      handleFirestoreError(error, OperationType.LIST, path);
+    }
+  );
+}
+
+export async function markCloudAdminGiftClaimed(
+  uid: string,
+  giftId: string
+): Promise<void> {
+  const giftPath = `users/${uid}/gifts/${giftId}`;
+  const giftRef = doc(db, 'users', uid, 'gifts', giftId);
+  try {
+    await updateDoc(giftRef, {
+      claimed: true,
+      claimedAt: serverTimestamp(),
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, giftPath);
   }
 }

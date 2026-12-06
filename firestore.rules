@@ -144,6 +144,61 @@ service cloud.firestore {
         && data.updatedAt is timestamp;
     }
 
+    function isValidAdminGift(data) {
+      return data.keys().hasAll([
+          'giftId',
+          'senderUid',
+          'senderName',
+          'recipientUid',
+          'recipientName',
+          'title',
+          'body',
+          'gold',
+          'gems',
+          'claimed',
+          'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'giftId',
+          'senderUid',
+          'senderName',
+          'recipientUid',
+          'recipientName',
+          'title',
+          'body',
+          'gold',
+          'gems',
+          'claimed',
+          'createdAt',
+          'claimedAt'
+        ])
+        && isValidId(data.giftId)
+        && isValidId(data.senderUid)
+        && data.senderName is string
+        && data.senderName.size() >= 1
+        && data.senderName.size() <= 32
+        && isValidId(data.recipientUid)
+        && data.recipientName is string
+        && data.recipientName.size() >= 1
+        && data.recipientName.size() <= 24
+        && data.title is string
+        && data.title.size() >= 1
+        && data.title.size() <= 80
+        && data.body is string
+        && data.body.size() >= 1
+        && data.body.size() <= 240
+        && data.gold is int
+        && data.gold >= 0
+        && data.gold <= 1000000000
+        && data.gems is int
+        && data.gems >= 0
+        && data.gems <= 100000000
+        && (data.gold + data.gems) > 0
+        && data.claimed is bool
+        && data.createdAt is timestamp
+        && (!('claimedAt' in data) || data.claimedAt is timestamp);
+    }
+
     // --- Collection Rules ---
 
     // 1. Private User Profile (PII isolated to owner or admin)
@@ -194,12 +249,54 @@ service cloud.firestore {
           ]);
         allow delete: if isValidId(userId) && isValidId(saveId) && (isOwner(userId) || isAdmin());
       }
+
+      // 2b. Cloud Admin Gifts (Admin-issued, recipient-delivered, immutable terms, single-claim lock)
+      match /gifts/{giftId} {
+        allow get: if isValidId(userId)
+          && isValidId(giftId)
+          && (isOwner(userId) || isAdmin())
+          && exists(/databases/$(database)/documents/users/$(userId));
+        allow list: if isValidId(userId)
+          && (isOwner(userId) || isAdmin())
+          && exists(/databases/$(database)/documents/users/$(userId));
+        allow create: if isValidId(userId)
+          && isValidId(giftId)
+          && isAdmin()
+          && isValidAdminGift(incoming())
+          && incoming().giftId == giftId
+          && incoming().recipientUid == userId
+          && incoming().senderUid == request.auth.uid
+          && incoming().claimed == false
+          && !('claimedAt' in incoming())
+          && incoming().createdAt == request.time
+          && exists(/databases/$(database)/documents/users/$(userId));
+        allow update: if isValidId(userId)
+          && isValidId(giftId)
+          && isValidAdminGift(incoming())
+          && (isOwner(userId) || isAdmin())
+          && existing().claimed == false
+          && incoming().claimed == true
+          && incoming().claimedAt == request.time
+          && incoming().giftId == existing().giftId
+          && incoming().senderUid == existing().senderUid
+          && incoming().senderName == existing().senderName
+          && incoming().recipientUid == existing().recipientUid
+          && incoming().recipientName == existing().recipientName
+          && incoming().title == existing().title
+          && incoming().body == existing().body
+          && incoming().gold == existing().gold
+          && incoming().gems == existing().gems
+          && incoming().createdAt == existing().createdAt
+          && incoming().diff(existing()).affectedKeys().hasOnly(['claimed', 'claimedAt'])
+          && exists(/databases/$(database)/documents/users/$(userId));
+        allow delete: if isValidId(userId) && isValidId(giftId) && isAdmin();
+      }
     }
 
     // 3. Public Non-PII Trainer Profiles (Ranking & Public Cards)
     match /public_profiles/{userId} {
       allow get: if isValidId(userId) && isVerifiedUser();
-      allow list: if isVerifiedUser() && resource.data.uid is string;
+      allow list: if isVerifiedUser();
       allow create: if isValidId(userId)
         && isOwner(userId)
         && isValidPublicProfile(incoming())
