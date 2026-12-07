@@ -52,6 +52,7 @@ import expertBeltSrc from '../assets/images/expert_belt_icon_1796387933995.jpg';
 import hudBannerMeteorSrc from '../assets/images/hud_banner_meteor_1796391512571.jpg';
 import professionMaterialsSheetSrc from '../assets/images/profession_materials_sheet_1796391511632.jpg';
 import professionIconsSheetSrc from '../assets/images/profession_icons_sheet_1796392846339.jpg';
+import voteDockIconSrc from '../assets/images/vote_dock_icon_1796634188901.jpg';
 
 export interface Rect {
   x: number;
@@ -2024,6 +2025,7 @@ export interface LoadedGameAssets {
     | 'sub_friends'
     | 'sub_missions'
     | 'sub_fusion'
+    | 'sub_vote'
     | 'league_hud',
     string
   >;
@@ -2551,6 +2553,7 @@ export function loadAllGameAssets(
       expertBeltSrc,
       professionMaterialsSheetSrc,
       professionIconsSheetSrc,
+      voteDockIconSrc,
       ...Object.values(ASSET_URLS.trees),
     ];
     const progressState = { done: 0, total: assetUrls.length };
@@ -2660,6 +2663,7 @@ export function loadAllGameAssets(
       expertBeltImg,
       professionMaterialsSheetImg,
       professionIconsSheetImg,
+      voteDockIconImg,
       ...treeImgs
     ] = await Promise.all(assetUrls.map((url) => trackImg(url, progressState)));
     onProgress?.(96);
@@ -3763,7 +3767,7 @@ export function loadAllGameAssets(
       ).toDataURL('image/png');
     const dsW = Math.floor(dockSubIconsImg.width / 3);
     const dsH = Math.floor(dockSubIconsImg.height / 3);
-    const sliceDockSub = (col: number, row: number) =>
+    const sliceDockSub = (col: number, row: number, extraOpts: ExtractBgOptions = {}) =>
       normalizeSquareIconCanvas(
         extractCellWithTransparentBg(
           dockSubIconsImg,
@@ -3771,12 +3775,161 @@ export function loadAllGameAssets(
           row * dsH + Math.round(dsH * 0.03),
           Math.round(dsW * 0.94),
           Math.round(dsH * 0.94),
-          232,
-          { defringePasses: 2 }
+          extraOpts.cleanInteriorPockets ? 224 : 232,
+          { defringePasses: extraOpts.defringePasses ?? 2, ...extraOpts }
         ),
         112,
         2
       ).toDataURL('image/png');
+    const sliceRankingTrophyClean = () => {
+      const sx = 0 * dsW + Math.round(dsW * 0.03);
+      const sy = 2 * dsH + Math.round(dsH * 0.03);
+      const sw = Math.round(dsW * 0.94);
+      const sh = Math.round(dsH * 0.94);
+      const raw = document.createElement('canvas');
+      raw.width = sw;
+      raw.height = sh;
+      const rCtx = raw.getContext('2d')!;
+      rCtx.drawImage(dockSubIconsImg, sx, sy, sw, sh, 0, 0, sw, sh);
+
+      const img = rCtx.getImageData(0, 0, sw, sh);
+      const d = img.data;
+      const visited = new Uint8Array(sw * sh);
+      const queue = new Int32Array(sw * sh);
+      let head = 0;
+      let tail = 0;
+
+      // Flood-fill outer white background AND warm pale-yellow halo outside the dark trophy outline
+      const isOuterBgOrGlow = (idx: number) => {
+        const p = idx * 4;
+        const r = d[p];
+        const g = d[p + 1];
+        const b = d[p + 2];
+        const maxDiff = Math.max(Math.abs(r - g), Math.abs(g - b), Math.abs(r - b));
+        return (
+          (r >= 190 && g >= 184 && b >= 120) ||
+          (r >= 182 && g >= 182 && b >= 182 && maxDiff < 38)
+        );
+      };
+      const pushBg = (x: number, y: number) => {
+        if (x < 0 || y < 0 || x >= sw || y >= sh) return;
+        const idx = y * sw + x;
+        if (!visited[idx] && isOuterBgOrGlow(idx)) {
+          visited[idx] = 1;
+          queue[tail++] = idx;
+        }
+      };
+
+      for (let x = 0; x < sw; x++) {
+        pushBg(x, 0);
+        pushBg(x, sh - 1);
+      }
+      for (let y = 0; y < sh; y++) {
+        pushBg(0, y);
+        pushBg(sw - 1, y);
+      }
+      while (head < tail) {
+        const cur = queue[head++];
+        d[cur * 4 + 3] = 0;
+        const cx = cur % sw;
+        const cy = (cur - cx) / sw;
+        pushBg(cx + 1, cy);
+        pushBg(cx - 1, cy);
+        pushBg(cx, cy + 1);
+        pushBg(cx, cy - 1);
+      }
+
+      // Clear enclosed white/cream pockets inside the trophy handles and pedestal sides
+      // while keeping tiny interior specular gleams on the front gold bowl & base.
+      for (let y = 0; y < sh; y++) {
+        for (let x = 0; x < sw; x++) {
+          const idx = y * sw + x;
+          const p = idx * 4;
+          if (d[p + 3] === 0) continue;
+          const r = d[p];
+          const g = d[p + 1];
+          const b = d[p + 2];
+          const maxDiff = Math.max(Math.abs(r - g), Math.abs(g - b), Math.abs(r - b));
+          const inFrontBowlHighlight =
+            x >= sw * 0.34 && x <= sw * 0.64 && y >= sh * 0.2 && y <= sh * 0.56;
+          const inFrontBaseHighlight =
+            x >= sw * 0.36 && x <= sw * 0.64 && y >= sh * 0.76 && y <= sh * 0.91;
+          if (inFrontBowlHighlight || inFrontBaseHighlight) continue;
+
+          const inHandleOrSideZone =
+            x < sw * 0.32 ||
+            x > sw * 0.68 ||
+            (y > sh * 0.54 && y < sh * 0.78 && (x < sw * 0.42 || x > sw * 0.58));
+
+          if (inHandleOrSideZone && r >= 170 && g >= 165 && b >= 120) {
+            d[p + 3] = 0;
+          } else if (r >= 200 && g >= 198 && b >= 175 && maxDiff < 34) {
+            d[p + 3] = 0;
+          }
+        }
+      }
+
+      // Defringe 3 passes along edges against transparency so no pale rim sticks to dark outlines
+      for (let pass = 0; pass < 3; pass++) {
+        const toClear: number[] = [];
+        const toSoften: number[] = [];
+        for (let y = 1; y < sh - 1; y++) {
+          for (let x = 1; x < sw - 1; x++) {
+            const idx = y * sw + x;
+            const p = idx * 4;
+            if (d[p + 3] === 0) continue;
+            const hasZeroNeighbor =
+              d[(idx - 1) * 4 + 3] === 0 ||
+              d[(idx + 1) * 4 + 3] === 0 ||
+              d[(idx - sw) * 4 + 3] === 0 ||
+              d[(idx + sw) * 4 + 3] === 0;
+            if (!hasZeroNeighbor) continue;
+            const r = d[p];
+            const g = d[p + 1];
+            const b = d[p + 2];
+            const maxDiff = Math.max(Math.abs(r - g), Math.abs(g - b), Math.abs(r - b));
+            if ((r >= 182 && g >= 176 && b >= 120) || (r >= 175 && g >= 175 && b >= 170 && maxDiff < 32)) {
+              toClear.push(p);
+            } else if (r >= 155 && g >= 152 && b >= 120 && maxDiff < 38) {
+              toSoften.push(p);
+            }
+          }
+        }
+        for (const p of toClear) d[p + 3] = 0;
+        for (const p of toSoften) d[p + 3] = Math.min(d[p + 3], 72);
+      }
+
+      rCtx.putImageData(img, 0, 0);
+
+      // Trim tight around opaque trophy pixels before normalizing
+      let minX = sw,
+        minY = sh,
+        maxX = 0,
+        maxY = 0;
+      for (let y = 0; y < sh; y++) {
+        for (let x = 0; x < sw; x++) {
+          if (d[(y * sw + x) * 4 + 3] > 28) {
+            if (x < minX) minX = x;
+            if (x > maxX) maxX = x;
+            if (y < minY) minY = y;
+            if (y > maxY) maxY = y;
+          }
+        }
+      }
+      if (maxX > minX && maxY > minY) {
+        const pad = 2;
+        const cx0 = Math.max(0, minX - pad);
+        const cy0 = Math.max(0, minY - pad);
+        const cw = Math.min(sw - cx0, maxX - cx0 + 1 + pad);
+        const ch = Math.min(sh - cy0, maxY - cy0 + 1 + pad);
+        const trimmed = document.createElement('canvas');
+        trimmed.width = cw;
+        trimmed.height = ch;
+        trimmed.getContext('2d')!.drawImage(raw, cx0, cy0, cw, ch, 0, 0, cw, ch);
+        return normalizeSquareIconCanvas(trimmed, 112, 2).toDataURL('image/png');
+      }
+      return normalizeSquareIconCanvas(raw, 112, 2).toDataURL('image/png');
+    };
 
     const keyFullSquareIcon = (img: HTMLImageElement, targetSize = 112) =>
       normalizeSquareIconCanvas(
@@ -3819,13 +3972,14 @@ export function loadAllGameAssets(
       sub_market: keyFullSquareIcon(marketDockIconImg, 112),
       sub_clan: sliceDockSub(1, 1),
       sub_guild: sliceDockSub(2, 1),
-      sub_ranking: sliceDockSub(0, 2),
+      sub_ranking: sliceRankingTrophyClean(),
       sub_league: sliceDockSub(1, 2),
       sub_arena: sliceDockSub(2, 2),
       sub_vip: keyFullSquareIcon(vipDockIconImg, 112),
       sub_friends: keyFullSquareIcon(friendsDockIconImg, 112),
       sub_missions: keyFullSquareIcon(missionsDockIconImg, 112),
       sub_fusion: keyFullSquareIcon(fusionDockIconImg, 112),
+      sub_vote: keyFullSquareIcon(voteDockIconImg, 112),
       sub_profession: '',
       league_hud: keyFullSquareIcon(leagueHudIconImg, 120),
     };

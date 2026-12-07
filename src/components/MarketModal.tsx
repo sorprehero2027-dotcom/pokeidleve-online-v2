@@ -83,13 +83,16 @@ interface MarketModalProps {
   listings: MarketListing[];
   soldHistory: MarketSoldRecord[];
   lang?: LanguageCode;
-  onBuyListing: (listingId: string) => void;
-  onPlaceBid: (listingId: string, amount: number) => void;
-  onAcceptBid: (listingId: string, bidId: string) => void;
-  onCancelListing: (listingId: string) => void;
-  onPublishPokemon: (payload: PublishPokemonPayload) => void;
-  onPublishItem: (payload: PublishItemPayload) => void;
-  onTriggerMarketDemand: () => void;
+  isCloudSession?: boolean;
+  marketActionBusy?: boolean;
+  marketStatusNote?: { ok: boolean; text: string } | null;
+  onClearMarketStatus?: () => void;
+  onBuyListing: (listingId: string) => void | Promise<void>;
+  onPlaceBid: (listingId: string, amount: number) => void | Promise<void>;
+  onAcceptBid: (listingId: string, bidId: string) => void | Promise<void>;
+  onCancelListing: (listingId: string) => void | Promise<void>;
+  onPublishPokemon: (payload: PublishPokemonPayload) => void | Promise<void>;
+  onPublishItem: (payload: PublishItemPayload) => void | Promise<void>;
   onClose: () => void;
 }
 
@@ -184,13 +187,16 @@ export const MarketModal: React.FC<MarketModalProps> = ({
   listings,
   soldHistory,
   lang = 'es',
+  isCloudSession = false,
+  marketActionBusy = false,
+  marketStatusNote = null,
+  onClearMarketStatus,
   onBuyListing,
   onPlaceBid,
   onAcceptBid,
   onCancelListing,
   onPublishPokemon,
   onPublishItem,
-  onTriggerMarketDemand,
   onClose,
 }) => {
   const [tab, setTab] = useState<'browse' | 'sell' | 'mine'>('browse');
@@ -469,7 +475,10 @@ export const MarketModal: React.FC<MarketModalProps> = ({
   }, [listings, currencyFilter, browseFilter, search, sortBy]);
 
   const myListings = useMemo(
-    () => listings.filter((l) => l.isPlayerSeller || l.sellerName === playerName),
+    () =>
+      listings.filter((l) =>
+        l.sellerUid ? Boolean(l.isPlayerSeller) : Boolean(l.isPlayerSeller || l.sellerName === playerName)
+      ),
     [listings, playerName]
   );
 
@@ -498,20 +507,20 @@ export const MarketModal: React.FC<MarketModalProps> = ({
   const parsedSellPrice = Math.max(0, Math.floor(Number(sellPriceInput) || 0));
 
   const handleConfirmPublish = () => {
-    if (parsedSellPrice <= 0) return;
+    if (parsedSellPrice <= 0 || marketActionBusy) return;
     if (sellMode === 'pokemon') {
       if (!activeSellPokemon) return;
-      onPublishPokemon({
+      void onPublishPokemon({
         pokemonUid: activeSellPokemon.uid,
         currency: sellCurrency,
         price: parsedSellPrice,
         saleMode: saleModeInput,
       });
-      setTab('mine');
+      if (isCloudSession) setTab('mine');
     } else {
       if (!activeSellItem) return;
       const qty = Math.max(1, Math.min(activeSellItem.owned, sellQuantity));
-      onPublishItem({
+      void onPublishItem({
         category: activeSellItem.category,
         itemId: activeSellItem.itemId,
         itemLabel: activeSellItem.label,
@@ -520,7 +529,7 @@ export const MarketModal: React.FC<MarketModalProps> = ({
         price: parsedSellPrice,
         saleMode: saleModeInput,
       });
-      setTab('mine');
+      if (isCloudSession) setTab('mine');
     }
   };
 
@@ -609,7 +618,37 @@ export const MarketModal: React.FC<MarketModalProps> = ({
         </div>
 
         {/* Content Body */}
-        <div className="flex-1 overflow-y-auto p-5 bg-[#061529]">
+        <div className="flex-1 overflow-y-auto p-5 bg-[#061529] space-y-3">
+          {!isCloudSession && (
+            <div className="p-3 rounded-xl bg-amber-950/55 border border-amber-400/50 text-xs text-amber-100 flex items-center justify-between gap-3">
+              <span>
+                El <strong>Market Global entre jugadores</strong> requiere iniciar sesión con{' '}
+                <strong>Continuar con Google</strong> para ver, publicar y comprar ofertas en tiempo real.
+              </span>
+            </div>
+          )}
+
+          {marketStatusNote && (
+            <div
+              className={`p-3 rounded-xl border text-xs flex items-center justify-between gap-3 ${
+                marketStatusNote.ok
+                  ? 'bg-emerald-950/60 border-emerald-400/50 text-emerald-100'
+                  : 'bg-rose-950/65 border-rose-400/55 text-rose-100'
+              }`}
+            >
+              <span>{marketStatusNote.text}</span>
+              {onClearMarketStatus && (
+                <button
+                  type="button"
+                  onClick={onClearMarketStatus}
+                  className="text-white/75 hover:text-white shrink-0 cursor-pointer"
+                >
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              )}
+            </div>
+          )}
+
           {tab === 'browse' && (
             <div className="space-y-4">
               {/* Filter Bar */}
@@ -699,7 +738,9 @@ export const MarketModal: React.FC<MarketModalProps> = ({
               ) : (
                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
                   {filteredListings.map((listing) => {
-                    const isMine = listing.isPlayerSeller || listing.sellerName === playerName;
+                    const isMine = listing.sellerUid
+                      ? Boolean(listing.isPlayerSeller)
+                      : Boolean(listing.isPlayerSeller || listing.sellerName === playerName);
                     const isAuction = listing.saleMode === 'auction';
                     const bids = listing.bids ?? [];
                     const topBidAmount = bids.length > 0 ? Math.max(...bids.map((b) => b.amount)) : listing.price;
@@ -799,24 +840,26 @@ export const MarketModal: React.FC<MarketModalProps> = ({
                             </div>
                             {isMine ? (
                               <button
+                                disabled={marketActionBusy}
                                 onClick={() => onCancelListing(listing.id)}
-                                className="px-3 py-1.5 rounded-lg bg-rose-950/90 hover:bg-rose-900 border border-rose-500/60 text-rose-200 font-bold text-xs whitespace-nowrap cursor-pointer"
+                                className="px-3 py-1.5 rounded-lg bg-rose-950/90 hover:bg-rose-900 disabled:opacity-50 border border-rose-500/60 text-rose-200 font-bold text-xs whitespace-nowrap cursor-pointer disabled:cursor-not-allowed"
                               >
                                 Retirar
                               </button>
                             ) : isAuction ? (
                               <button
+                                disabled={!isCloudSession || marketActionBusy}
                                 onClick={() => {
                                   setSelectedAuctionId(listing.id);
                                   setBidAmountInput(String(minNextBid));
                                 }}
-                                className="px-3 py-1.5 rounded-lg bg-violet-500 hover:bg-violet-400 text-white font-extrabold text-xs whitespace-nowrap cursor-pointer"
+                                className="px-3 py-1.5 rounded-lg bg-violet-500 hover:bg-violet-400 disabled:bg-slate-800 disabled:text-slate-500 text-white font-extrabold text-xs whitespace-nowrap cursor-pointer disabled:cursor-not-allowed"
                               >
                                 {tr(lang, 'Pujar')} / Pujas
                               </button>
                             ) : (
                               <button
-                                disabled={!canAfford}
+                                disabled={!isCloudSession || !canAfford || marketActionBusy}
                                 onClick={() => onBuyListing(listing.id)}
                                 className="px-3.5 py-1.5 rounded-lg bg-emerald-500 hover:bg-emerald-400 disabled:bg-slate-800 disabled:text-slate-500 text-slate-950 font-extrabold text-xs whitespace-nowrap cursor-pointer disabled:cursor-not-allowed"
                               >
@@ -886,24 +929,26 @@ export const MarketModal: React.FC<MarketModalProps> = ({
                           </div>
                           {isMine ? (
                             <button
+                              disabled={marketActionBusy}
                               onClick={() => onCancelListing(listing.id)}
-                              className="px-3 py-1.5 rounded-lg bg-rose-950/90 hover:bg-rose-900 border border-rose-500/60 text-rose-200 font-bold text-xs whitespace-nowrap cursor-pointer"
+                              className="px-3 py-1.5 rounded-lg bg-rose-950/90 hover:bg-rose-900 disabled:opacity-50 border border-rose-500/60 text-rose-200 font-bold text-xs whitespace-nowrap cursor-pointer disabled:cursor-not-allowed"
                             >
                               Retirar
                             </button>
                           ) : isAuction ? (
                             <button
+                              disabled={!isCloudSession || marketActionBusy}
                               onClick={() => {
                                 setSelectedAuctionId(listing.id);
                                 setBidAmountInput(String(minNextBid));
                               }}
-                              className="px-3 py-1.5 rounded-lg bg-violet-500 hover:bg-violet-400 text-white font-extrabold text-xs whitespace-nowrap cursor-pointer"
+                              className="px-3 py-1.5 rounded-lg bg-violet-500 hover:bg-violet-400 disabled:bg-slate-800 disabled:text-slate-500 text-white font-extrabold text-xs whitespace-nowrap cursor-pointer disabled:cursor-not-allowed"
                             >
                               {tr(lang, 'Pujar')} / Pujas
                             </button>
                           ) : (
                             <button
-                              disabled={!canAfford}
+                              disabled={!isCloudSession || !canAfford || marketActionBusy}
                               onClick={() => onBuyListing(listing.id)}
                               className="px-3.5 py-1.5 rounded-lg bg-emerald-500 hover:bg-emerald-400 disabled:bg-slate-800 disabled:text-slate-500 text-slate-950 font-extrabold text-xs whitespace-nowrap cursor-pointer disabled:cursor-not-allowed"
                             >
@@ -1213,13 +1258,15 @@ export const MarketModal: React.FC<MarketModalProps> = ({
                   <button
                     type="button"
                     disabled={
+                      !isCloudSession ||
+                      marketActionBusy ||
                       parsedSellPrice <= 0 ||
                       (sellMode === 'pokemon' ? !activeSellPokemon : !activeSellItem)
                     }
                     onClick={handleConfirmPublish}
                     className="w-full py-2.5 rounded-xl bg-gradient-to-r from-emerald-500 to-cyan-500 hover:brightness-110 disabled:from-slate-800 disabled:to-slate-800 disabled:text-slate-500 text-slate-950 font-extrabold text-xs cursor-pointer disabled:cursor-not-allowed shadow-[0_0_16px_rgba(16,185,129,0.28)]"
                   >
-                    {tr(lang, 'Publicar en Market')}
+                    {marketActionBusy ? 'Publicando...' : tr(lang, 'Publicar en Market')}
                   </button>
                 </div>
               </div>
@@ -1232,18 +1279,12 @@ export const MarketModal: React.FC<MarketModalProps> = ({
                 <div>
                   <div className="text-xs font-extrabold text-cyan-300">TUS PUBLICACIONES ACTIVAS</div>
                   <div className="text-[11px] text-slate-300">
-                    Puedes retirar tus artículos cuando quieras o comprobar si algún entrenador Beta compra tus ofertas.
+                    Todas tus publicaciones aparecen en tiempo real para otros entrenadores. Solo jugadores reales pueden comprar o enviar pujas.
                   </div>
                 </div>
-                <button
-                  type="button"
-                  disabled={myListings.length === 0}
-                  onClick={onTriggerMarketDemand}
-                  className="px-3.5 py-2 rounded-lg bg-amber-400 hover:bg-amber-300 disabled:bg-slate-800 disabled:text-slate-500 text-slate-950 font-extrabold text-xs flex items-center gap-1.5 whitespace-nowrap cursor-pointer disabled:cursor-not-allowed"
-                >
-                  <TrendingUp className="w-3.5 h-3.5" />
-                  <span>Buscar Compradores</span>
-                </button>
+                <span className="px-2.5 py-1 rounded-lg bg-emerald-950/70 border border-emerald-400/45 text-[10px] font-extrabold text-emerald-200 whitespace-nowrap">
+                  Solo Jugadores Reales
+                </span>
               </div>
 
               {myListings.length === 0 ? (
@@ -1312,8 +1353,9 @@ export const MarketModal: React.FC<MarketModalProps> = ({
                             </div>
                           </div>
                           <button
+                            disabled={marketActionBusy}
                             onClick={() => onCancelListing(l.id)}
-                            className="px-3 py-1.5 rounded-lg bg-rose-950/90 hover:bg-rose-900 border border-rose-500/60 text-rose-200 font-bold text-xs flex items-center gap-1 whitespace-nowrap cursor-pointer"
+                            className="px-3 py-1.5 rounded-lg bg-rose-950/90 hover:bg-rose-900 disabled:opacity-50 border border-rose-500/60 text-rose-200 font-bold text-xs flex items-center gap-1 whitespace-nowrap cursor-pointer disabled:cursor-not-allowed"
                           >
                             <Trash2 className="w-3.5 h-3.5" />
                             <span>Retirar</span>
@@ -1327,7 +1369,7 @@ export const MarketModal: React.FC<MarketModalProps> = ({
                             </div>
                             {!l.bids || l.bids.length === 0 ? (
                               <div className="text-[11px] text-slate-400">
-                                Aún no hay pujas. Usa «Buscar Compradores» arriba para recibir ofertas.
+                                Aún no hay pujas de otros jugadores. Aparecerán aquí en cuanto alguien puje.
                               </div>
                             ) : (
                               <div className="space-y-1 max-h-32 overflow-y-auto">
@@ -1347,8 +1389,9 @@ export const MarketModal: React.FC<MarketModalProps> = ({
                                       </div>
                                       <button
                                         type="button"
+                                        disabled={marketActionBusy}
                                         onClick={() => onAcceptBid(l.id, bid.id)}
-                                        className="px-2.5 py-1 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold text-[11px] whitespace-nowrap cursor-pointer shrink-0"
+                                        className="px-2.5 py-1 rounded-lg bg-emerald-500 hover:bg-emerald-400 disabled:opacity-50 text-slate-950 font-extrabold text-[11px] whitespace-nowrap cursor-pointer disabled:cursor-not-allowed shrink-0"
                                       >
                                         Vender a {bid.bidderName}
                                       </button>
@@ -1560,7 +1603,7 @@ export const MarketModal: React.FC<MarketModalProps> = ({
                     />
                     <button
                       type="button"
-                      disabled={!canBid}
+                      disabled={!isCloudSession || !canBid || marketActionBusy}
                       onClick={() => {
                         onPlaceBid(auc.id, parsedBid);
                         setSelectedAuctionId(null);

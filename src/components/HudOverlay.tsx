@@ -174,6 +174,7 @@ interface HudOverlayProps {
   canClaimCalendar?: boolean;
   claimablePassCount?: number;
   canClaimVipDaily?: boolean;
+  canVoteTopIdle?: boolean;
   wildBanners?: WildBannerEvent[];
   seasonWeather?: { season: SeasonMeta; weather: WeatherMeta };
   lang?: LanguageCode;
@@ -239,6 +240,7 @@ export const HudOverlay: React.FC<HudOverlayProps> = ({
   canClaimCalendar = false,
   claimablePassCount = 0,
   canClaimVipDaily = false,
+  canVoteTopIdle = false,
   wildBanners = [],
   seasonWeather,
   lang = 'es',
@@ -592,25 +594,25 @@ export const HudOverlay: React.FC<HudOverlayProps> = ({
       {/* 5-Minute Pre-Event Legendary World Boss Floating Announcement */}
       {worldBossState?.status === 'pre5' &&
         Math.max(0, worldBossState.scheduledStartAt - nowMs) > 60_000 &&
-        Math.max(0, worldBossState.scheduledStartAt - nowMs) >= 265_000 && (
-          <div className="pointer-events-none fixed top-16 left-1/2 -translate-x-1/2 z-40 max-w-[92vw]">
-            <div className="px-4 py-2 rounded-2xl border-2 border-amber-300 bg-gradient-to-r from-[#2c0d0d]/95 via-[#1a0b2e]/95 to-[#2c0d0d]/95 backdrop-blur-md shadow-[0_0_32px_rgba(251,191,36,0.55)] flex items-center gap-3">
-              <div className="w-14 h-14 rounded-xl bg-slate-950/85 border border-amber-400/70 flex items-center justify-center shrink-0 overflow-hidden">
+        Math.max(0, worldBossState.scheduledStartAt - nowMs) >= 264_000 && (
+          <div className="pointer-events-none fixed top-16 left-1/2 -translate-x-1/2 z-40 max-w-[94vw]">
+            <div className="px-6 py-3 rounded-2xl border-2 border-amber-300 bg-gradient-to-r from-[#2c0d0d]/95 via-[#1a0b2e]/95 to-[#2c0d0d]/95 backdrop-blur-md shadow-[0_0_38px_rgba(251,191,36,0.65)] flex items-center gap-4">
+              <div className="w-16 h-16 rounded-xl bg-slate-950/90 border-2 border-amber-400/80 flex items-center justify-center shrink-0 overflow-hidden">
                 <img
                   src={getPokemonAnimUrl(worldBossState.bossSlug, true)}
                   alt={worldBossState.bossName}
-                  className="w-12 h-12 object-contain pixelated animate-bounce"
+                  className="w-14 h-14 object-contain pixelated animate-bounce"
                 />
               </div>
               <div className="min-w-0">
-                <div className="text-[10px] font-extrabold uppercase tracking-wider text-amber-300 flex items-center gap-1.5">
-                  <Sparkles className="w-3.5 h-3.5 text-yellow-300 shrink-0" />
+                <div className="text-[11px] font-extrabold uppercase tracking-wider text-amber-300 flex items-center gap-1.5">
+                  <Sparkles className="w-4 h-4 text-yellow-300 shrink-0" />
                   <span>¡EVENTO MUNDIAL SHINY LEGENDARIO!</span>
                 </div>
-                <div className="text-sm font-display font-extrabold text-white truncate">
+                <div className="text-base sm:text-lg font-display font-extrabold text-white leading-tight">
                   {worldBossState.bossName} Shiny aparecerá en 5 minutos
                 </div>
-                <div className="text-[11px] text-cyan-200 font-semibold">
+                <div className="text-xs text-cyan-200 font-semibold mt-0.5">
                   Prepárate: faltando 1 minuto aparecerá el portal del evento debajo de Info. De Hunt.
                 </div>
               </div>
@@ -620,31 +622,31 @@ export const HudOverlay: React.FC<HudOverlayProps> = ({
 
       {/* Legendary / Shiny Spawn & Defeat Floating Banners */}
       {wildBanners.length > 0 && (
-        <div className="pointer-events-none fixed top-3 left-1/2 -translate-x-1/2 z-30 flex flex-col items-center gap-1.5 max-w-[92vw]">
+        <div className="pointer-events-none fixed top-4 left-1/2 -translate-x-1/2 z-30 flex flex-col items-center gap-2 max-w-[94vw]">
           {wildBanners.slice(-2).map((b) => (
             <div
               key={b.id}
-              className={`px-3.5 py-1.5 rounded-2xl border-2 backdrop-blur-md shadow-[0_8px_28px_rgba(0,0,0,0.65)] flex items-center gap-2.5 animate-bounce-once ${
+              className={`px-5 py-2.5 rounded-2xl border-2 backdrop-blur-md shadow-[0_12px_34px_rgba(0,0,0,0.75)] flex items-center gap-3.5 animate-bounce-once ${
                 b.kind === 'spawn'
-                  ? 'bg-gradient-to-r from-amber-950/95 via-yellow-900/90 to-amber-950/95 border-amber-300 text-amber-100'
+                  ? 'bg-gradient-to-r from-amber-950/95 via-yellow-900/90 to-amber-950/95 border-amber-300 text-amber-100 shadow-[0_0_28px_rgba(251,191,36,0.45)]'
                   : 'bg-gradient-to-r from-slate-950/95 via-emerald-950/90 to-slate-950/95 border-emerald-400/80 text-emerald-100'
               }`}
             >
               <img
                 src={getPokemonAnimUrl(b.slug, b.isShiny)}
                 alt={b.name}
-                className="w-9 h-9 object-contain pixelated shrink-0 drop-shadow"
+                className="w-12 h-12 object-contain pixelated shrink-0 drop-shadow-[0_0_8px_rgba(251,191,36,0.5)]"
               />
               <div className="min-w-0">
-                <div className="text-[10px] font-extrabold uppercase tracking-wider text-amber-300 flex items-center gap-1">
-                  <Sparkles className="w-3 h-3 shrink-0" />
+                <div className="text-[11px] font-extrabold uppercase tracking-wider text-amber-300 flex items-center gap-1.5">
+                  <Sparkles className="w-3.5 h-3.5 shrink-0" />
                   <span>
                     {b.kind === 'spawn'
                       ? tr(lang, 'APARICIÓN LEGENDARIA', 'APARIÇÃO LENDÁRIA')
                       : tr(lang, 'ENCUENTRO COMPLETADO', 'ENCONTRO CONCLUÍDO')}
                   </span>
                 </div>
-                <div className="text-xs font-bold text-white truncate max-w-[340px]">
+                <div className="text-sm sm:text-base font-display font-extrabold text-white leading-snug max-w-[560px]">
                   {b.message}
                 </div>
               </div>
@@ -2164,10 +2166,12 @@ export const HudOverlay: React.FC<HudOverlayProps> = ({
               badgeCount:
                 claimablePassCount +
                 (canClaimVipDaily ? 1 : 0) +
+                (canVoteTopIdle ? 1 : 0) +
                 (missionsSummary?.claimableCount ?? 0),
               redDot:
                 claimablePassCount > 0 ||
                 canClaimVipDaily ||
+                canVoteTopIdle ||
                 (missionsSummary?.claimableCount ?? 0) > 0,
               onClick: () =>
                 onToggleDockMenu(activeDockMenu === 'pass' ? null : 'pass'),
@@ -2425,6 +2429,13 @@ export const HudOverlay: React.FC<HudOverlayProps> = ({
                       iconUrl: assets.dockIconUrls.sub_vip,
                       badge: canClaimVipDaily ? 1 : 0,
                       action: () => onOpenModal('vip'),
+                    },
+                    {
+                      label: tr(lang, 'Votar (24h)', 'Votar (24h)'),
+                      key: 'O',
+                      iconUrl: assets.dockIconUrls.sub_vote,
+                      badge: canVoteTopIdle ? 1 : 0,
+                      action: () => onOpenModal('vote'),
                     },
                   ].map((item) => (
                     <button

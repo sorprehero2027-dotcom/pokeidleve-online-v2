@@ -36,6 +36,13 @@ export interface CloudPublicTrainer {
   heroBanner: string;
   clanTag?: string;
   vipTier?: string;
+  arenaElo?: number;
+  teamPower?: number;
+  badgesCount?: number;
+  dexCount?: number;
+  aceSlug?: string;
+  aceShiny?: boolean;
+  updatedAtMs?: number;
 }
 
 export interface CloudAdminGiftInput {
@@ -221,6 +228,24 @@ export async function saveCloudTrainerSave(
   if (publicSummary.vipTier) {
     publicPayload.vipTier = publicSummary.vipTier.slice(0, 24);
   }
+  if (typeof publicSummary.arenaElo === 'number') {
+    publicPayload.arenaElo = Math.max(0, Math.min(99999, Math.floor(publicSummary.arenaElo)));
+  }
+  if (typeof publicSummary.teamPower === 'number') {
+    publicPayload.teamPower = Math.max(0, Math.min(10_000_000, Math.floor(publicSummary.teamPower)));
+  }
+  if (typeof publicSummary.badgesCount === 'number') {
+    publicPayload.badgesCount = Math.max(0, Math.min(24, Math.floor(publicSummary.badgesCount)));
+  }
+  if (typeof publicSummary.dexCount === 'number') {
+    publicPayload.dexCount = Math.max(0, Math.min(999, Math.floor(publicSummary.dexCount)));
+  }
+  if (publicSummary.aceSlug) {
+    publicPayload.aceSlug = String(publicSummary.aceSlug).slice(0, 48);
+  }
+  if (typeof publicSummary.aceShiny === 'boolean') {
+    publicPayload.aceShiny = publicSummary.aceShiny;
+  }
 
   try {
     const pubSnap = await getDoc(publicRef);
@@ -234,8 +259,33 @@ export async function saveCloudTrainerSave(
   }
 }
 
+function mapPublicTrainerDoc(raw: Record<string, unknown>): CloudPublicTrainer {
+  const updatedTs = raw.updatedAt;
+  const updatedAtMs =
+    updatedTs instanceof Timestamp ? updatedTs.toMillis() : undefined;
+  return {
+    uid: String(raw.uid ?? ''),
+    playerName: String(raw.playerName ?? 'Entrenador'),
+    playerLevel: Math.max(1, Math.floor(Number(raw.playerLevel) || 1)),
+    trainerRankScore: Math.max(0, Math.floor(Number(raw.trainerRankScore) || 0)),
+    heroGender: raw.heroGender === 'female' ? 'female' : 'male',
+    heroOutfit: typeof raw.heroOutfit === 'string' ? raw.heroOutfit : 'classic',
+    heroAura: typeof raw.heroAura === 'string' ? raw.heroAura : 'none',
+    heroBanner: typeof raw.heroBanner === 'string' ? raw.heroBanner : 'default',
+    clanTag: typeof raw.clanTag === 'string' ? raw.clanTag : undefined,
+    vipTier: typeof raw.vipTier === 'string' ? raw.vipTier : undefined,
+    arenaElo: typeof raw.arenaElo === 'number' ? raw.arenaElo : undefined,
+    teamPower: typeof raw.teamPower === 'number' ? raw.teamPower : undefined,
+    badgesCount: typeof raw.badgesCount === 'number' ? raw.badgesCount : undefined,
+    dexCount: typeof raw.dexCount === 'number' ? raw.dexCount : undefined,
+    aceSlug: typeof raw.aceSlug === 'string' ? raw.aceSlug : undefined,
+    aceShiny: typeof raw.aceShiny === 'boolean' ? raw.aceShiny : undefined,
+    updatedAtMs,
+  };
+}
+
 export async function fetchCloudTrainerLeaderboard(
-  maxRows = 25
+  maxRows = 30
 ): Promise<CloudPublicTrainer[]> {
   const path = 'public_profiles';
   try {
@@ -246,7 +296,7 @@ export async function fetchCloudTrainerLeaderboard(
       limit(Math.max(1, Math.min(50, maxRows)))
     );
     const snap = await getDocs(q);
-    return snap.docs.map((d) => d.data() as CloudPublicTrainer);
+    return snap.docs.map((d) => mapPublicTrainerDoc(d.data()));
   } catch (error) {
     handleFirestoreError(error, OperationType.LIST, path);
   }
@@ -263,12 +313,25 @@ export async function fetchCloudTrainersForGift(
     );
     const snap = await getDocs(q);
     return snap.docs
-      .map((d) => d.data() as CloudPublicTrainer)
-      .filter((row) => typeof row.uid === 'string' && typeof row.playerName === 'string')
+      .map((d) => mapPublicTrainerDoc(d.data()))
+      .filter((row) => typeof row.uid === 'string' && row.uid.length > 0 && typeof row.playerName === 'string')
       .sort((a, b) => (b.playerLevel ?? 1) - (a.playerLevel ?? 1));
   } catch (error) {
     handleFirestoreError(error, OperationType.LIST, path);
   }
+}
+
+export async function findCloudTrainerByName(
+  rawName: string
+): Promise<CloudPublicTrainer | null> {
+  const needle = rawName.trim().toLowerCase();
+  if (!needle) return null;
+  const trainers = await fetchCloudTrainersForGift(100);
+  return (
+    trainers.find((t) => t.playerName.trim().toLowerCase() === needle) ??
+    trainers.find((t) => t.playerName.trim().toLowerCase().includes(needle)) ??
+    null
+  );
 }
 
 export async function sendCloudAdminGift(

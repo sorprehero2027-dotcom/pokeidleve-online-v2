@@ -782,8 +782,8 @@ export const WorldCanvas: React.FC<WorldCanvasProps> = ({
   // Snap camera immediately centered on trainer whenever switching zones (hunt <-> Villa Brisa)
   useEffect(() => {
     walkDestRef.current =
-      zone.id === 'world_boss_arena'
-        ? { x: 780, y: 540, createdAt: performance.now() }
+      zone.id === 'world_boss_arena' && !propsRef.current.autoHuntActive
+        ? { x: 790, y: 540, createdAt: performance.now() }
         : null;
     lockedHuntUidRef.current = null;
     resumeHuntUidRef.current = null;
@@ -987,7 +987,7 @@ export const WorldCanvas: React.FC<WorldCanvasProps> = ({
             cameraOffsetRef.current.freePan = false;
             isMoving = true;
             isUserWalking = true;
-            if (propsRef.current.lastHeroManualMoveAtRef) {
+            if (propsRef.current.lastHeroManualMoveAtRef && z.id !== 'world_boss_arena') {
               propsRef.current.lastHeroManualMoveAtRef.current = now;
             }
           }
@@ -1110,7 +1110,11 @@ export const WorldCanvas: React.FC<WorldCanvasProps> = ({
               const dHero = Math.hypot(m.x - hx, m.y - hy);
               const dPhase = Math.hypot(m.x - phaseWaypoint.x, m.y - phaseWaypoint.y);
               const inSector =
-                isWorldBossZone || dPhase <= 480 || dHero <= 230 || (m.isShiny && dHero <= 235);
+                z.isLegendaryZone ||
+                isWorldBossZone ||
+                dPhase <= 480 ||
+                dHero <= 230 ||
+                (m.isShiny && dHero <= 235);
               if (!inSector) continue;
               const priorityWeight = m.isShiny ? -140 : m.rarity === 'LEGENDARIO' ? -50 : 0;
               const score = dHero + priorityWeight;
@@ -1145,8 +1149,8 @@ export const WorldCanvas: React.FC<WorldCanvasProps> = ({
           const moveGoalX = sectorTarget ? sectorTarget.x : activeWaypoint.x;
           const moveGoalY = sectorTarget ? sectorTarget.y : activeWaypoint.y;
           const distGoal = Math.hypot(moveGoalX - hx, moveGoalY - hy);
-          // Respect ~2m (~115px) trainer standoff range so companion engages at true 2-meter battle range
-          const stopThreshold = sectorTarget ? 115 : 28;
+          // Respect ~2m trainer standoff range so companion engages well inside attack distance
+          const stopThreshold = sectorTarget ? (z.isLegendaryZone ? 100 : 102) : 28;
 
           if (distGoal > stopThreshold) {
             const stepTarget = steerViaBridge(hx, hy, moveGoalX, moveGoalY);
@@ -1178,7 +1182,8 @@ export const WorldCanvas: React.FC<WorldCanvasProps> = ({
 
           if (
             sectorTarget &&
-            Math.hypot(sectorTarget.x - heroPosRef.current.x, sectorTarget.y - heroPosRef.current.y) <= 185 &&
+            Math.hypot(sectorTarget.x - heroPosRef.current.x, sectorTarget.y - heroPosRef.current.y) <=
+              (z.isLegendaryZone ? 225 : 190) &&
             targetId !== sectorTarget.uid &&
             now - lastAutoTargetAtRef.current > 200
           ) {
@@ -1186,19 +1191,25 @@ export const WorldCanvas: React.FC<WorldCanvasProps> = ({
             autoTargetCb(sectorTarget.uid);
           }
         }
+      }
+
+      if (
+        propsRef.current.lastActiveHuntFrameRef &&
+        typeof document !== 'undefined' &&
+        !document.hidden &&
+        rawDtMs < 450 &&
+        !z.isSafeHub
+      ) {
+        const prevFrameEpoch = propsRef.current.lastActiveHuntFrameRef.current;
+        const gapMs = nowEpoch - prevFrameEpoch;
+        propsRef.current.lastActiveHuntFrameRef.current = nowEpoch;
         if (
-          propsRef.current.lastActiveHuntFrameRef &&
-          typeof document !== 'undefined' &&
-          !document.hidden &&
-          rawDtMs < 450 &&
-          z.id !== 'world_boss_arena'
+          isAutoHunt &&
+          z.id !== 'world_boss_arena' &&
+          gapMs >= 4000 &&
+          propsRef.current.onHuntFrameGap
         ) {
-          const prevFrameEpoch = propsRef.current.lastActiveHuntFrameRef.current;
-          const gapMs = nowEpoch - prevFrameEpoch;
-          propsRef.current.lastActiveHuntFrameRef.current = nowEpoch;
-          if (gapMs >= 4000 && propsRef.current.onHuntFrameGap) {
-            propsRef.current.onHuntFrameGap(Math.floor(gapMs / 1000));
-          }
+          propsRef.current.onHuntFrameGap(Math.floor(gapMs / 1000));
         }
       }
 
@@ -1230,13 +1241,14 @@ export const WorldCanvas: React.FC<WorldCanvasProps> = ({
       const engagedWithTarget =
         !recentUserWalk &&
         Boolean(activeTarget) &&
-        Math.hypot(activeTarget!.x - heroPosRef.current.x, activeTarget!.y - heroPosRef.current.y) <= 205;
+        Math.hypot(activeTarget!.x - heroPosRef.current.x, activeTarget!.y - heroPosRef.current.y) <=
+          (z.isLegendaryZone ? 245 : 210);
 
       if (engagedWithTarget && activeTarget) {
         const towardHeroX = heroPosRef.current.x - activeTarget.x;
         const towardHeroY = heroPosRef.current.y - activeTarget.y;
         const distTH = Math.max(1, Math.hypot(towardHeroX, towardHeroY));
-        const engageDist = 56;
+        const engageDist = z.id === 'world_boss_arena' ? 80 : z.isLegendaryZone ? 66 : 56;
         desiredCompX = activeTarget.x + (towardHeroX / distTH) * engageDist;
         desiredCompY = activeTarget.y + (towardHeroY / distTH) * engageDist + 6;
       } else {

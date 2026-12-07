@@ -1,7 +1,6 @@
 import React, { useState } from 'react';
 import {
   CheckCircle2,
-  Cloud,
   Lock,
   LogIn,
   LogOut,
@@ -133,8 +132,8 @@ export const IntroScreen: React.FC<IntroScreenProps> = ({
                     </svg>
                     <span>
                       {cloudAuthBusy
-                        ? 'Conectando con la nube...'
-                        : 'Continuar con Google (Nube)'}
+                        ? 'Conectando con Google...'
+                        : 'Continuar con Google'}
                     </span>
                   </button>
 
@@ -331,12 +330,6 @@ export const IntroScreen: React.FC<IntroScreenProps> = ({
                 <div className="min-w-0">
                   <div className="flex items-center gap-1.5 text-[10px] uppercase tracking-wider text-cyan-300 font-bold">
                     <span>Cuenta Conectada</span>
-                    {isCloudAccount && (
-                      <span className="inline-flex items-center gap-0.5 text-emerald-300 font-extrabold normal-case">
-                        <Cloud className="w-3 h-3" />
-                        · Nube Activa
-                      </span>
-                    )}
                   </div>
                   <div className="text-sm font-extrabold text-white truncate">
                     {currentAccount.username}{' '}
@@ -374,12 +367,10 @@ export const IntroScreen: React.FC<IntroScreenProps> = ({
                     <span className="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse shrink-0 shadow-[0_0_8px_#34d399]" />
                     <div className="min-w-0">
                       <div className="font-display font-extrabold text-sm text-white tracking-wide">
-                        Beta Oficial V1.0
+                        Beta Oficial V2.0
                       </div>
                       <div className="text-[10px] text-cyan-200/85">
-                        {isCloudAccount
-                          ? 'Kanto & Johto · En línea · Guardado en la nube'
-                          : 'Kanto & Johto · En línea · Guardado por cuenta'}
+                        Kanto & Johto · En línea
                       </div>
                     </div>
                   </div>
@@ -403,7 +394,7 @@ export const IntroScreen: React.FC<IntroScreenProps> = ({
               >
                 {canEnter
                   ? '✓ Servidor listo · Haz clic abajo en ENTRAR para comenzar'
-                  : 'Haz clic en "Beta Oficial V1.0" para habilitar el botón ENTRAR'}
+                  : 'Haz clic en "Beta Oficial V2.0" para habilitar el botón ENTRAR'}
               </div>
             </div>
           )}
@@ -418,7 +409,7 @@ export const IntroScreen: React.FC<IntroScreenProps> = ({
           title={
             canEnter
               ? 'Entrar a PokeIdleVe Online'
-              : 'Inicia sesión o regístrate y elige el servidor Beta Oficial V1.0 primero'
+              : 'Inicia sesión o regístrate y elige el servidor Beta Oficial V2.0 primero'
           }
           className={`absolute left-1/2 -translate-x-1/2 bottom-[4.6%] w-[20.6%] h-[10.8%] rounded-xl transition-all duration-150 ${
             canEnter

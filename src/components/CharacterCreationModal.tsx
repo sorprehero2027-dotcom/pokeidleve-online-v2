@@ -117,7 +117,7 @@ export const CharacterCreationModal: React.FC<CharacterCreationModalProps> = ({
             </div>
           </div>
           <span className="font-mono-num text-[11px] font-bold text-amber-300 bg-slate-950/80 border border-amber-400/40 px-2.5 py-1 rounded-lg">
-            PokeIdleVe · Beta Oficial V1.0
+            PokeIdleVe · Beta Oficial V2.0
           </span>
         </div>
 

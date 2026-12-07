@@ -70,7 +70,7 @@ export const WikiModal: React.FC<WikiModalProps> = ({ assets, onClose }) => {
             </div>
             <div className="min-w-0">
               <h2 className="font-display font-extrabold text-base sm:text-lg text-white leading-tight truncate">
-                WIKI OFICIAL · POKEIDLEVE (Beta Oficial V1.0)
+                WIKI OFICIAL · POKEIDLEVE (Beta Oficial V2.0)
               </h2>
               <p className="text-[11px] text-slate-300 truncate">
                 Guía completa de mecánicas, tasas de captura, Migración de IV, MTs Legendarias, Profesiones y Boss Mundial
@@ -500,8 +500,8 @@ export const WikiModal: React.FC<WikiModalProps> = ({ assets, onClose }) => {
                 </div>
                 <ul className="space-y-1.5 text-slate-300 leading-relaxed">
                   <li>• <span className="text-white font-bold">Total de Especies:</span> {POKEMON_LIST.length} Pokémon entre Kanto (Gen 1) y Johto (Gen 2).</li>
-                  <li>• <span className="text-cyan-300 font-bold">Kanto (K1 – K22):</span> Desde la Pradera Inicial (Nv. 1–8) hasta la Cumbre Final K22 con Charizard, Aerodactyl y Dragonite (Nv. 88–99).</li>
-                  <li>• <span className="text-emerald-300 font-bold">Johto (J1 – J10 · Nv. 120–220):</span> Abierto automáticamente al alcanzar Entrenador Nivel 120, culminando en la Cumbre Titán J10 (Tyranitar, Skarmory y Donphan).</li>
+                  <li>• <span className="text-cyan-300 font-bold">Kanto (K1 – K22):</span> Desde la Pradera Inicial (Nv. 1–8) hasta la Cumbre Final K22 con Pidgeot, Charizard, Aerodactyl y Dragonite (Nv. 102–116).</li>
+                  <li>• <span className="text-emerald-300 font-bold">Johto (J1 – J17 · Nv. 120–220):</span> Abierto automáticamente al alcanzar Entrenador Nivel 120, organizado por etapa y clase hasta la Cumbre Titán J17 (Donphan, Crobat y Tyranitar).</li>
                   <li>• <span className="text-amber-300 font-bold">Santuarios Legendarios:</span> Requieren Entrenador Nv. 120 + 1 <span className="inline-flex items-center gap-1"><img src={assets.masterKeyUrl} alt="Llave" className="w-3.5 h-3.5 inline" />Llave Maestra</span> (respawn 24h).</li>
                 </ul>
                 <div className="p-2.5 rounded-lg bg-slate-950/75 border border-slate-700/80 flex items-center gap-2.5 text-[11px] text-amber-200">

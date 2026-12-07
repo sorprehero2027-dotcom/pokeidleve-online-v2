@@ -1,3 +1,4 @@
+import crypto from 'node:crypto';
 import express from 'express';
 import fs from 'node:fs';
 import { createServer } from 'node:http';
@@ -22,6 +23,7 @@ interface PlayerPresence {
   companionShiny: boolean;
   speechText?: string;
   speechUntil?: number;
+  accountKey?: string;
   updatedAt: number;
 }
 
@@ -100,7 +102,8 @@ const WORLD_BOSS_PRE5_MS = 5 * 60_000;
 const WORLD_BOSS_PRE1_MS = 60_000;
 const WORLD_BOSS_ACTIVE_WINDOW_MS = 15 * 60_000;
 const WORLD_BOSS_DEFAULT_LEVEL = 250;
-const WORLD_BOSS_BASE_HP = 125_000;
+const WORLD_BOSS_BASE_HP = 220_000;
+const PRESENCE_STALE_MS = 120_000;
 
 const PORT = Number(process.env.PORT) || 3000;
 const isProd =
@@ -256,19 +259,35 @@ let serverWorldBoss: ServerWorldBossState = {
 
 function getOnlinePlayerCount(): number {
   const now = Date.now();
+  const activeAccountKeys = new Set<string>();
   for (const [sid, p] of connectedPlayers.entries()) {
-    if (now - p.updatedAt > 25_000) {
+    if (now - p.updatedAt > PRESENCE_STALE_MS) {
       connectedPlayers.delete(sid);
+      continue;
+    }
+    if (p.accountKey) {
+      activeAccountKeys.add(p.accountKey.toLowerCase());
     }
   }
-  return connectedPlayers.size;
+  let afkOnlyCount = 0;
+  for (const [accKey, rec] of afkCheckpoints.entries()) {
+    if (
+      rec.autoHuntActive &&
+      !NON_AFK_HUNT_ZONES.has(rec.zoneId) &&
+      now - rec.lastHeartbeatAt <= MAX_AFK_HUNT_SECONDS * 1000 &&
+      !activeAccountKeys.has(accKey.toLowerCase())
+    ) {
+      afkOnlyCount += 1;
+    }
+  }
+  return connectedPlayers.size + afkOnlyCount;
 }
 
 function getZonePlayers(zoneId: string): PlayerPresence[] {
   const now = Date.now();
   const list: PlayerPresence[] = [];
   for (const [sid, p] of connectedPlayers.entries()) {
-    if (now - p.updatedAt > 25_000) {
+    if (now - p.updatedAt > PRESENCE_STALE_MS) {
       connectedPlayers.delete(sid);
       continue;
     }
@@ -599,12 +618,411 @@ function schedulePersistAfkCheckpoints(immediate = false) {
 
 loadAfkCheckpointsFromDisk();
 
+interface TopIdlePendingReward {
+  voteId: string;
+  confirmedAt: number;
+  gems: number;
+  boosts: string[];
+}
+
+interface TopIdleVoteRecord {
+  playerKey: string;
+  playerName: string;
+  lastConfirmedAt: number;
+  lastClaimedAt: number;
+  totalVotes: number;
+  pendingReward: TopIdlePendingReward | null;
+  seenVoteIds: string[];
+}
+
+const TOPIDLE_VOTE_COOLDOWN_MS = 24 * 60 * 60 * 1000;
+const TOPIDLE_REWARD_GEMS = 10;
+const TOPIDLE_REWARD_BOOSTS = [
+  'boost_poke_exp_1h',
+  'boost_trainer_exp_1h',
+  'boost_capture_40_1h',
+];
+const TOPIDLE_STORE_FILE = path.resolve(AFK_DATA_DIR, 'topidle_votes.json');
+const TOPIDLE_IDENTIFIER_PATTERN = /^[\p{L}\p{N}_ .:-]{2,32}$/u;
+const topIdleVotes = new Map<string, TopIdleVoteRecord>();
+let topIdlePersistTimer: ReturnType<typeof setTimeout> | null = null;
+
+function sanitizeTopIdleIdentifier(
+  raw: unknown
+): { key: string; displayName: string } | null {
+  if (typeof raw !== 'string') return null;
+  const trimmed = raw.trim().replace(/\s+/g, ' ');
+  if (!TOPIDLE_IDENTIFIER_PATTERN.test(trimmed)) return null;
+  return {
+    key: trimmed.toLowerCase(),
+    displayName: trimmed.slice(0, 32),
+  };
+}
+
+function loadTopIdleVotesFromDisk() {
+  try {
+    if (!TOPIDLE_STORE_FILE.startsWith(AFK_DATA_DIR + path.sep)) return;
+    if (!fs.existsSync(TOPIDLE_STORE_FILE)) return;
+    const raw = fs.readFileSync(TOPIDLE_STORE_FILE, 'utf8');
+    const parsed = JSON.parse(raw) as Record<string, TopIdleVoteRecord>;
+    if (!parsed || typeof parsed !== 'object') return;
+    for (const [k, rec] of Object.entries(parsed)) {
+      const safe = sanitizeTopIdleIdentifier(rec?.playerName ?? k);
+      if (!safe || !rec || typeof rec !== 'object') continue;
+      topIdleVotes.set(safe.key, {
+        playerKey: safe.key,
+        playerName: safe.displayName,
+        lastConfirmedAt:
+          typeof rec.lastConfirmedAt === 'number' && Number.isFinite(rec.lastConfirmedAt)
+            ? rec.lastConfirmedAt
+            : 0,
+        lastClaimedAt:
+          typeof rec.lastClaimedAt === 'number' && Number.isFinite(rec.lastClaimedAt)
+            ? rec.lastClaimedAt
+            : 0,
+        totalVotes:
+          typeof rec.totalVotes === 'number' && Number.isFinite(rec.totalVotes)
+            ? Math.max(0, Math.floor(rec.totalVotes))
+            : 0,
+        pendingReward:
+          rec.pendingReward &&
+          typeof rec.pendingReward === 'object' &&
+          typeof rec.pendingReward.voteId === 'string' &&
+          typeof rec.pendingReward.confirmedAt === 'number'
+            ? {
+                voteId: rec.pendingReward.voteId.slice(0, 80),
+                confirmedAt: rec.pendingReward.confirmedAt,
+                gems: TOPIDLE_REWARD_GEMS,
+                boosts: [...TOPIDLE_REWARD_BOOSTS],
+              }
+            : null,
+        seenVoteIds: Array.isArray(rec.seenVoteIds)
+          ? rec.seenVoteIds.filter((id): id is string => typeof id === 'string').slice(-20)
+          : [],
+      });
+    }
+  } catch {
+    // Ignore corrupted vote store file on boot
+  }
+}
+
+function schedulePersistTopIdleVotes(immediate = false) {
+  const writeNow = () => {
+    topIdlePersistTimer = null;
+    try {
+      if (!TOPIDLE_STORE_FILE.startsWith(AFK_DATA_DIR + path.sep)) return;
+      if (!fs.existsSync(AFK_DATA_DIR)) {
+        fs.mkdirSync(AFK_DATA_DIR, { recursive: true });
+      }
+      const out: Record<string, TopIdleVoteRecord> = {};
+      for (const [k, v] of topIdleVotes.entries()) {
+        out[k] = v;
+      }
+      fs.writeFileSync(TOPIDLE_STORE_FILE, JSON.stringify(out), 'utf8');
+    } catch {
+      // Ignore disk write failure
+    }
+  };
+  if (immediate) {
+    if (topIdlePersistTimer) {
+      clearTimeout(topIdlePersistTimer);
+      topIdlePersistTimer = null;
+    }
+    writeNow();
+    return;
+  }
+  if (!topIdlePersistTimer) {
+    topIdlePersistTimer = setTimeout(writeNow, 800);
+  }
+}
+
+interface RawBodyRequest extends express.Request {
+  rawBody?: string;
+}
+
+function parseEpochMs(val: unknown): number | null {
+  if (typeof val === 'number' && Number.isFinite(val)) {
+    return val > 1e12 ? val : val * 1000;
+  }
+  if (typeof val === 'string' && val.trim()) {
+    const num = Number(val.trim());
+    if (Number.isFinite(num)) {
+      return num > 1e12 ? num : num * 1000;
+    }
+    const parsed = Date.parse(val.trim());
+    if (Number.isFinite(parsed)) return parsed;
+  }
+  return null;
+}
+
+function verifyTopIdleHmacHex(candidateHex: string, payloadStr: string, secret: string): boolean {
+  const cleanHex = candidateHex.replace(/^sha256=/i, '').trim().toLowerCase();
+  if (!/^[a-f0-9]{64}$/.test(cleanHex)) return false;
+  const expectedHex = crypto.createHmac('sha256', secret).update(payloadStr, 'utf8').digest('hex');
+  return crypto.timingSafeEqual(Buffer.from(cleanHex, 'hex'), Buffer.from(expectedHex, 'hex'));
+}
+
+function verifyTopIdleWebhookSecret(req: express.Request): boolean {
+  const expected = process.env.TOPIDLE_WEBHOOK_SECRET?.trim();
+  if (!expected) return true;
+
+  const rawBody = (req as RawBodyRequest).rawBody ?? '';
+  const sigHeader =
+    typeof req.headers['x-topidle-signature'] === 'string'
+      ? req.headers['x-topidle-signature'].trim()
+      : '';
+
+  if (sigHeader) {
+    // Support "sha256=<hex>" and "t=<ts>,sha256=<hex>" / "t=<ts>,v1=<hex>"
+    let extractedTs = '';
+    let extractedSig = sigHeader;
+    if (sigHeader.includes(',')) {
+      for (const part of sigHeader.split(',')) {
+        const [k, v] = part.split('=').map((s) => s.trim());
+        if (k === 't' && v) extractedTs = v;
+        if ((k === 'sha256' || k === 'v1') && v) extractedSig = v;
+      }
+    }
+
+    const body = (req.body && typeof req.body === 'object'
+      ? req.body
+      : {}) as Record<string, unknown>;
+    const tsCandidates = [
+      extractedTs,
+      typeof req.headers['x-topidle-timestamp'] === 'string'
+        ? req.headers['x-topidle-timestamp'].trim()
+        : '',
+      typeof req.headers['x-timestamp'] === 'string' ? req.headers['x-timestamp'].trim() : '',
+      typeof req.headers['x-signature-timestamp'] === 'string'
+        ? req.headers['x-signature-timestamp'].trim()
+        : '',
+      typeof body.timestamp === 'string' || typeof body.timestamp === 'number'
+        ? String(body.timestamp)
+        : '',
+      typeof body.votedAt === 'string' || typeof body.votedAt === 'number'
+        ? String(body.votedAt)
+        : '',
+    ].filter(Boolean);
+
+    for (const ts of tsCandidates) {
+      if (verifyTopIdleHmacHex(extractedSig, `${ts}.${rawBody}`, expected)) {
+        return true;
+      }
+    }
+    if (rawBody && verifyTopIdleHmacHex(extractedSig, rawBody, expected)) {
+      return true;
+    }
+  }
+
+  const authHeader =
+    typeof req.headers.authorization === 'string' ? req.headers.authorization.trim() : '';
+  const bearerToken = authHeader.toLowerCase().startsWith('bearer ')
+    ? authHeader.slice(7).trim()
+    : '';
+  const body = (req.body && typeof req.body === 'object'
+    ? req.body
+    : {}) as Record<string, unknown>;
+  const candidates = [
+    req.headers['x-webhook-secret'],
+    req.headers['x-topidle-secret'],
+    bearerToken,
+    req.query.secret,
+    req.query.token,
+    body.secret,
+    body.token,
+  ];
+
+  const expectedBuf = Buffer.from(expected, 'utf8');
+  for (const cand of candidates) {
+    if (typeof cand !== 'string' || !cand) continue;
+    const candBuf = Buffer.from(cand.trim(), 'utf8');
+    if (
+      candBuf.length === expectedBuf.length &&
+      crypto.timingSafeEqual(candBuf, expectedBuf)
+    ) {
+      return true;
+    }
+  }
+  return false;
+}
+
+function extractTopIdlePayload(req: express.Request): {
+  identifierRaw: string;
+  voteIdRaw: string;
+  eventType: string;
+  votedAtMs: number | null;
+} {
+  const body = (req.body && typeof req.body === 'object'
+    ? req.body
+    : {}) as Record<string, unknown>;
+  const query = (req.query && typeof req.query === 'object'
+    ? req.query
+    : {}) as Record<string, unknown>;
+
+  const pickString = (...vals: unknown[]): string => {
+    for (const v of vals) {
+      if (typeof v === 'string' && v.trim()) return v.trim();
+      if (typeof v === 'number' && Number.isFinite(v)) return String(v);
+    }
+    return '';
+  };
+
+  const identifierRaw = pickString(
+    body.playerIdentifier,
+    query.playerIdentifier,
+    body.player,
+    query.player,
+    body.username,
+    query.username,
+    body.user,
+    query.user,
+    body.identifier,
+    query.identifier,
+    body.id,
+    query.id
+  );
+  const voteIdRaw = pickString(
+    body.eventId,
+    query.eventId,
+    req.headers['x-topidle-vote-id'],
+    req.headers['idempotency-key'],
+    body.voteId,
+    query.voteId,
+    body.vote_id,
+    query.vote_id,
+    body.id,
+    query.id,
+    body.votedAt,
+    query.votedAt,
+    body.timestamp,
+    query.timestamp
+  );
+  const eventType = pickString(body.type, query.type).toLowerCase();
+  const votedAtMs = parseEpochMs(body.votedAt ?? query.votedAt ?? body.timestamp ?? query.timestamp);
+  return { identifierRaw, voteIdRaw, eventType, votedAtMs };
+}
+
+let lastTopIdleApiSyncAt = 0;
+
+async function syncVotesFromTopIdleApi(afterMs = 0) {
+  const apiKey = process.env.TOPIDLE_API_KEY?.trim();
+  if (!apiKey) return;
+  const now = Date.now();
+  if (now - lastTopIdleApiSyncAt < 12_000) return;
+  lastTopIdleApiSyncAt = now;
+
+  try {
+    const safeAfter = Math.max(0, Math.floor(afterMs));
+    const res = await fetch(`https://topidle.com/api/v1/votes?after=${safeAfter}`, {
+      headers: {
+        Authorization: `Bearer ${apiKey}`,
+        Accept: 'application/json',
+      },
+      signal: AbortSignal.timeout(4500),
+    });
+    if (!res.ok) return;
+    const payload = (await res.json()) as
+      | unknown[]
+      | { votes?: unknown[]; data?: unknown[]; items?: unknown[] };
+    const list = Array.isArray(payload)
+      ? payload
+      : Array.isArray(payload?.votes)
+        ? payload.votes
+        : Array.isArray(payload?.data)
+          ? payload.data
+          : Array.isArray(payload?.items)
+            ? payload.items
+            : [];
+
+    let changed = false;
+    for (const rawItem of list) {
+      if (!rawItem || typeof rawItem !== 'object') continue;
+      const item = rawItem as Record<string, unknown>;
+      const parsedId = sanitizeTopIdleIdentifier(
+        item.playerIdentifier ?? item.player ?? item.username ?? item.identifier
+      );
+      if (!parsedId) continue;
+
+      const votedAtMs =
+        parseEpochMs(item.votedAt ?? item.createdAt ?? item.timestamp) ?? now;
+      const voteId = String(
+        item.eventId ?? item.voteId ?? item.id ?? `api-${parsedId.key}-${votedAtMs}`
+      ).slice(0, 80);
+
+      const existing = topIdleVotes.get(parsedId.key);
+      if (existing?.seenVoteIds.includes(voteId)) continue;
+      const lastVoteMark = existing
+        ? Math.max(existing.lastConfirmedAt, existing.lastClaimedAt)
+        : 0;
+      if (lastVoteMark > 0 && votedAtMs <= lastVoteMark) continue;
+      if (lastVoteMark > 0 && votedAtMs - lastVoteMark < TOPIDLE_VOTE_COOLDOWN_MS) continue;
+      // Ignore votes older than 48h when syncing cold after deploy
+      if (now - votedAtMs > 48 * 3600 * 1000) continue;
+
+      topIdleVotes.set(parsedId.key, {
+        playerKey: parsedId.key,
+        playerName: parsedId.displayName,
+        lastConfirmedAt: votedAtMs,
+        lastClaimedAt: existing?.lastClaimedAt ?? 0,
+        totalVotes: (existing?.totalVotes ?? 0) + 1,
+        pendingReward: {
+          voteId,
+          confirmedAt: votedAtMs,
+          gems: TOPIDLE_REWARD_GEMS,
+          boosts: [...TOPIDLE_REWARD_BOOSTS],
+        },
+        seenVoteIds: [...(existing?.seenVoteIds ?? []), voteId].slice(-20),
+      });
+      changed = true;
+    }
+
+    if (changed) {
+      schedulePersistTopIdleVotes(true);
+    }
+  } catch {
+    // Ignore transient TopIdle API failures
+  }
+}
+
+function notifyConnectedPlayerVote(wss: WebSocketServer, playerKey: string, rec: TopIdleVoteRecord) {
+  if (!rec.pendingReward) return;
+  const encoded = JSON.stringify({
+    type: 'vote:confirmed',
+    playerKey,
+    voteId: rec.pendingReward.voteId,
+    confirmedAt: rec.pendingReward.confirmedAt,
+    totalVotes: rec.totalVotes,
+  });
+  for (const client of wss.clients) {
+    if (client.readyState !== WebSocket.OPEN) continue;
+    const sid = socketToSession.get(client);
+    if (!sid) continue;
+    const presence = connectedPlayers.get(sid);
+    if (!presence) continue;
+    const nameKey = presence.name.trim().toLowerCase();
+    const accKey = presence.accountKey?.trim().toLowerCase() ?? '';
+    if (nameKey === playerKey || (accKey && accKey === playerKey)) {
+      client.send(encoded);
+    }
+  }
+}
+
+loadTopIdleVotesFromDisk();
+
 async function startServer() {
   const app = express();
   const httpServer = createServer(app);
   const wss = new WebSocketServer({ server: httpServer, path: '/ws' });
 
-  app.use(express.json({ limit: '32kb' }));
+  app.use(
+    express.json({
+      limit: '32kb',
+      verify: (req, _res, buf) => {
+        (req as RawBodyRequest).rawBody = buf.toString('utf8');
+      },
+    })
+  );
+  app.use(express.urlencoded({ extended: false, limit: '16kb' }));
 
   app.get('/api/health', (_req, res) => {
     res.json({
@@ -637,6 +1055,7 @@ async function startServer() {
     };
     afkCheckpoints.set(accountKey, record);
     schedulePersistAfkCheckpoints(false);
+    broadcastOnlineCountIfChanged(wss);
     res.json({
       ok: true,
       autoHuntActive: record.autoHuntActive,
@@ -667,6 +1086,7 @@ async function startServer() {
     rec.updatedAt = now;
     afkCheckpoints.set(accountKey, rec);
     schedulePersistAfkCheckpoints(true);
+    broadcastOnlineCountIfChanged(wss);
 
     if (rawElapsedSec < MIN_AFK_CLAIM_SECONDS) {
       res.json({ claimed: false, elapsedSec: 0, reason: 'too_short', serverNow: now });
@@ -704,6 +1124,189 @@ async function startServer() {
       zoneId: rec.zoneId,
       autoHuntActive: rec.autoHuntActive,
       pendingSec,
+      serverNow: now,
+    });
+  });
+
+  const handleTopIdleWebhook = (req: express.Request, res: express.Response) => {
+    if (!verifyTopIdleWebhookSecret(req)) {
+      res.status(401).json({ ok: false, error: 'unauthorized' });
+      return;
+    }
+
+    const { identifierRaw, voteIdRaw, eventType, votedAtMs } = extractTopIdlePayload(req);
+    const isTestEvent = eventType.includes('test') || eventType.includes('ping');
+    const parsedId = sanitizeTopIdleIdentifier(identifierRaw);
+    if (!parsedId) {
+      if (isTestEvent) {
+        res.status(200).json({ ok: true, test: true, message: 'TopIdle webhook ready' });
+        return;
+      }
+      res.status(422).json({ ok: false, error: 'invalid_player_identifier' });
+      return;
+    }
+
+    const now = Date.now();
+    const effectiveVotedAt = votedAtMs ?? now;
+    const existing = topIdleVotes.get(parsedId.key);
+    const cleanVoteId = (
+      voteIdRaw || `topidle-${parsedId.key}-${Math.floor(effectiveVotedAt / 1000)}`
+    ).slice(0, 80);
+
+    if (existing && !isTestEvent) {
+      if (existing.seenVoteIds.includes(cleanVoteId)) {
+        res.status(409).json({
+          ok: false,
+          duplicate: true,
+          error: 'already_processed',
+          player: existing.playerName,
+          nextVoteAt:
+            Math.max(existing.lastConfirmedAt, existing.lastClaimedAt) +
+            TOPIDLE_VOTE_COOLDOWN_MS,
+        });
+        return;
+      }
+
+      const lastVoteMark = Math.max(existing.lastConfirmedAt, existing.lastClaimedAt);
+      if (lastVoteMark > 0 && now - lastVoteMark < TOPIDLE_VOTE_COOLDOWN_MS) {
+        if (existing.pendingReward) {
+          notifyConnectedPlayerVote(wss, parsedId.key, existing);
+        }
+        res.status(200).json({
+          ok: true,
+          cooldown: true,
+          player: existing.playerName,
+          nextVoteAt: lastVoteMark + TOPIDLE_VOTE_COOLDOWN_MS,
+        });
+        return;
+      }
+    }
+
+    const nextSeen = [...(existing?.seenVoteIds ?? []), cleanVoteId].slice(-20);
+    const nextRecord: TopIdleVoteRecord = {
+      playerKey: parsedId.key,
+      playerName: parsedId.displayName,
+      lastConfirmedAt: isTestEvent ? existing?.lastConfirmedAt ?? 0 : effectiveVotedAt,
+      lastClaimedAt: existing?.lastClaimedAt ?? 0,
+      totalVotes: isTestEvent ? existing?.totalVotes ?? 0 : (existing?.totalVotes ?? 0) + 1,
+      pendingReward: {
+        voteId: cleanVoteId,
+        confirmedAt: effectiveVotedAt,
+        gems: TOPIDLE_REWARD_GEMS,
+        boosts: [...TOPIDLE_REWARD_BOOSTS],
+      },
+      seenVoteIds: isTestEvent ? existing?.seenVoteIds ?? [] : nextSeen,
+    };
+
+    topIdleVotes.set(parsedId.key, nextRecord);
+    schedulePersistTopIdleVotes(true);
+    notifyConnectedPlayerVote(wss, parsedId.key, nextRecord);
+
+    res.status(200).json({
+      ok: true,
+      accepted: true,
+      test: isTestEvent,
+      player: nextRecord.playerName,
+      totalVotes: nextRecord.totalVotes,
+      nextVoteAt: effectiveVotedAt + TOPIDLE_VOTE_COOLDOWN_MS,
+    });
+  };
+
+  app.post('/webhooks/topidle', handleTopIdleWebhook);
+  app.get('/webhooks/topidle', handleTopIdleWebhook);
+  app.post('/api/votes/topidle/webhook', handleTopIdleWebhook);
+  app.get('/api/votes/topidle/webhook', handleTopIdleWebhook);
+  app.post('/api/topidle/webhook', handleTopIdleWebhook);
+  app.get('/api/topidle/webhook', handleTopIdleWebhook);
+
+  app.get('/api/votes/status', (req, res) => {
+    const parsedId = sanitizeTopIdleIdentifier(req.query.playerIdentifier);
+    if (!parsedId) {
+      res.status(400).json({ ok: false, error: 'invalid_player_identifier' });
+      return;
+    }
+    const now = Date.now();
+    const rec = topIdleVotes.get(parsedId.key);
+    const lastVoteAt = rec ? Math.max(rec.lastConfirmedAt, rec.lastClaimedAt) : 0;
+    const nextVoteAt = lastVoteAt > 0 ? lastVoteAt + TOPIDLE_VOTE_COOLDOWN_MS : 0;
+    const remainingMs = nextVoteAt > now ? nextVoteAt - now : 0;
+
+    res.json({
+      ok: true,
+      playerName: rec?.playerName ?? parsedId.displayName,
+      lastVoteAt,
+      nextVoteAt,
+      remainingMs,
+      totalVotes: rec?.totalVotes ?? 0,
+      hasPending: Boolean(rec?.pendingReward),
+      serverNow: now,
+    });
+  });
+
+  app.post('/api/votes/claim', async (req, res) => {
+    const body = (req.body && typeof req.body === 'object'
+      ? req.body
+      : {}) as Record<string, unknown>;
+    const parsedId = sanitizeTopIdleIdentifier(body.playerIdentifier);
+    if (!parsedId) {
+      res.status(400).json({ claimed: false, error: 'invalid_player_identifier' });
+      return;
+    }
+    const clientLastVoteAt =
+      typeof body.clientLastVoteAt === 'number' && Number.isFinite(body.clientLastVoteAt)
+        ? body.clientLastVoteAt
+        : 0;
+
+    let rec = topIdleVotes.get(parsedId.key);
+    if (!rec || !rec.pendingReward) {
+      await syncVotesFromTopIdleApi(
+        Math.max(clientLastVoteAt, Date.now() - 48 * 3600 * 1000)
+      );
+      rec = topIdleVotes.get(parsedId.key);
+    }
+
+    const now = Date.now();
+    if (
+      rec?.pendingReward &&
+      clientLastVoteAt > 0 &&
+      rec.pendingReward.confirmedAt <= clientLastVoteAt
+    ) {
+      rec.pendingReward = null;
+      rec.lastClaimedAt = Math.max(rec.lastClaimedAt, clientLastVoteAt);
+      topIdleVotes.set(parsedId.key, rec);
+      schedulePersistTopIdleVotes(true);
+    }
+
+    if (!rec || !rec.pendingReward) {
+      const lastVoteAt = rec ? Math.max(rec.lastConfirmedAt, rec.lastClaimedAt) : 0;
+      const nextVoteAt = lastVoteAt > 0 ? lastVoteAt + TOPIDLE_VOTE_COOLDOWN_MS : 0;
+      res.json({
+        claimed: false,
+        lastVoteAt,
+        nextVoteAt,
+        remainingMs: nextVoteAt > now ? nextVoteAt - now : 0,
+        totalVotes: rec?.totalVotes ?? 0,
+        serverNow: now,
+      });
+      return;
+    }
+
+    // Atomically consume pending vote reward before responding
+    const reward = rec.pendingReward;
+    rec.pendingReward = null;
+    rec.lastClaimedAt = Math.max(rec.lastClaimedAt, reward.confirmedAt, now);
+    topIdleVotes.set(parsedId.key, rec);
+    schedulePersistTopIdleVotes(true);
+
+    const lastVoteAt = Math.max(rec.lastConfirmedAt, rec.lastClaimedAt);
+    const nextVoteAt = lastVoteAt + TOPIDLE_VOTE_COOLDOWN_MS;
+    res.json({
+      claimed: true,
+      reward,
+      lastVoteAt,
+      nextVoteAt,
+      remainingMs: Math.max(0, nextVoteAt - now),
+      totalVotes: rec.totalVotes,
       serverNow: now,
     });
   });
@@ -789,6 +1392,7 @@ async function startServer() {
             companionShiny: Boolean(p.companionShiny),
             speechText: typeof p.speechText === 'string' ? p.speechText.slice(0, 90) : undefined,
             speechUntil: typeof p.speechUntil === 'number' ? p.speechUntil : undefined,
+            accountKey: typeof p.accountKey === 'string' ? p.accountKey.slice(0, 64).toLowerCase() : undefined,
             updatedAt: Date.now(),
           };
           const hadPlayer = connectedPlayers.has(sessionId);
@@ -1275,16 +1879,15 @@ async function startServer() {
     let changedVilla = false;
     let changedBoss = false;
     for (const [sid, p] of connectedPlayers.entries()) {
-      if (now - p.updatedAt > 25_000) {
+      if (now - p.updatedAt > PRESENCE_STALE_MS) {
         changedAny = true;
         if (p.zoneId === 'villa_brisa') changedVilla = true;
         if (p.zoneId === 'world_boss_arena') changedBoss = true;
         connectedPlayers.delete(sid);
       }
     }
-    if (changedAny) {
-      broadcastOnlineCountIfChanged(wss);
-    }
+    // Always re-evaluate online count (handles AFK checkpoint expirations cleanly)
+    broadcastOnlineCountIfChanged(wss);
     if (changedVilla) {
       scheduleVillaRosterBroadcast(wss, true);
     }

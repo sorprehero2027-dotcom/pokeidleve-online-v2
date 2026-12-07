@@ -131,6 +131,7 @@ export type ModalId =
   | 'wiki'
   | 'world_boss'
   | 'professions'
+  | 'vote'
   | 'settings';
 
 export type DockMenuGroup = 'creatures' | 'mail' | 'shop' | 'city' | 'compete' | 'pass' | null;
@@ -694,6 +695,7 @@ export type ClanPassiveKind = 'gold_hunt' | 'exp_boost' | 'capture_rate';
 
 export interface ClanMember {
   id: string;
+  uid?: string;
   name: string;
   level: number;
   role: 'Líder' | 'Oficial' | 'Miembro';
@@ -705,6 +707,7 @@ export interface ClanMember {
 
 export interface ClanInviteRecord {
   id: string;
+  targetUid?: string;
   trainerName: string;
   invitedBy: string;
   sentAt: string;
@@ -722,12 +725,17 @@ export interface ClanDef {
   level: number;
   exp: number;
   maxMembers: number;
+  leaderUid?: string;
   leaderName: string;
+  subLeaderUid?: string;
   subLeaderName?: string;
   createdAt?: string;
+  memberUids?: string[];
   members: ClanMember[];
+  invitedUids?: string[];
   pendingInvites?: ClanInviteRecord[];
   treasuryGold: number;
+  isCloudClan?: boolean;
 }
 
 export interface ClanWeeklyProgress {
@@ -796,6 +804,7 @@ export type MarketSaleMode = 'instant' | 'auction';
 
 export interface MarketBid {
   id: string;
+  bidderUid?: string;
   bidderName: string;
   amount: number;
   createdAt: string;
@@ -820,6 +829,7 @@ export interface MarketListing {
   price: number;
   saleMode?: MarketSaleMode;
   bids?: MarketBid[];
+  sellerUid?: string;
   sellerName: string;
   sellerAccount?: string;
   isPlayerSeller: boolean;
@@ -851,17 +861,22 @@ export interface FriendChatMessage {
 
 export interface FriendEntry {
   id: string;
+  threadId?: string;
+  friendUid?: string;
   name: string;
   addedAt: string;
-  status: 'En línea' | 'Cazando' | 'En Arena';
+  status: 'En línea' | 'Cazando' | 'En Arena' | 'Desconectado';
   level: number;
   avatarGender: CharacterGender;
   aceSlug: string;
+  lastMessageText?: string;
+  lastMessageAtMs?: number;
   messages: FriendChatMessage[];
 }
 
 export interface RemotePlayerPresence {
   sessionId: string;
+  accountKey?: string;
   name: string;
   level: number;
   gender: CharacterGender;

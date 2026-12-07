@@ -120,6 +120,7 @@ import { drawTrainerPowerAura } from '../engine/combatVfx';
 import { LoadedGameAssets, resolveSkillIconUrl } from '../engine/spriteLoader';
 import { CloudPublicTrainer } from '../lib/cloudSave';
 import { PinkGemIcon } from './PinkGemIcon';
+import { PurchaseConfirmModal, PurchaseConfirmRequest } from './PurchaseConfirmModal';
 import { VipBadge } from './VipBadge';
 
 function resolveBestiaryDropIcon(assets: LoadedGameAssets, dropId: string): string {
@@ -1295,6 +1296,7 @@ export const BattlePassModal: React.FC<{
   onClaimAllPass,
   onClose,
 }) => {
+  const [pendingPurchase, setPendingPurchase] = useState<PurchaseConfirmRequest | null>(null);
   const reqExp = getPassExpRequired(passLevel);
   const expPct = Math.min(100, Math.round((passExp / reqExp) * 100));
   const claimableCount = useMemo(() => {
@@ -1309,6 +1311,7 @@ export const BattlePassModal: React.FC<{
   }, [passLevel, premiumUnlocked, claimedFreeTiers, claimedPremiumTiers]);
 
   return (
+    <>
     <ModalShell
       title={tr(lang, 'PASE DE TEMPORADA · 50 NIVELES')}
       subtitle={tr(lang, 'Sube cazando y capturando Pokémon — Pase Free y Pase Premium con Gemas Rosadas')}
@@ -1366,7 +1369,26 @@ export const BattlePassModal: React.FC<{
             </div>
           ) : (
             <button
-              onClick={onUnlockPremium}
+              onClick={() =>
+                setPendingPurchase({
+                  title: 'CONFIRMAR PASE PREMIUM',
+                  categoryLabel: 'PASE DE TEMPORADA · 50 NIVELES',
+                  itemName: 'Pase de Temporada Premium',
+                  description:
+                    'Desbloquea el carril completo de recompensas Premium hasta el nivel 50.',
+                  effects: [
+                    'Reclama de inmediato los premios Premium de todos tus niveles alcanzados.',
+                    'Incluye Gemas Rosadas, Boosts VIP, MTs, Equipamiento y 1× Llave Maestra al Nv.50.',
+                    'Permanece activo durante toda la temporada.',
+                  ],
+                  iconUrl: assets.dockIconUrls.pass,
+                  currency: 'gems',
+                  unitCost: PREMIUM_PASS_GEM_COST,
+                  currentBalance: gems,
+                  confirmLabel: `Activar Premium (${PREMIUM_PASS_GEM_COST} Gemas)`,
+                  onConfirm: () => onUnlockPremium(),
+                })
+              }
               disabled={gems < PREMIUM_PASS_GEM_COST}
               className="px-3.5 py-2 rounded-lg bg-gradient-to-r from-pink-500 to-fuchsia-600 hover:from-pink-400 hover:to-fuchsia-500 disabled:from-slate-800 disabled:to-slate-800 disabled:text-slate-500 text-white font-extrabold text-xs flex items-center gap-1.5 cursor-pointer disabled:cursor-not-allowed shadow-[0_0_16px_rgba(236,72,153,0.35)]"
             >
@@ -1509,6 +1531,12 @@ export const BattlePassModal: React.FC<{
         </div>
       </div>
     </ModalShell>
+    <PurchaseConfirmModal
+      assets={assets}
+      request={pendingPurchase}
+      onCancel={() => setPendingPurchase(null)}
+    />
+    </>
   );
 };
 
@@ -1570,6 +1598,9 @@ export const GeneralGameModal: React.FC<{
   onLogoutAccount?: () => void;
   onResetSave: () => void;
   friends?: FriendEntry[];
+  activeFriendId?: string | null;
+  onSelectFriend?: (friendId: string) => void;
+  friendsStatusNote?: { ok: boolean; text: string } | null;
   onAddFriend?: (name: string) => void;
   onRemoveFriend?: (friendId: string) => void;
   onSendFriendMessage?: (friendId: string, text: string) => void;
@@ -1603,7 +1634,7 @@ export const GeneralGameModal: React.FC<{
   lastSavedAt,
   currentUsername,
   currentUserEmail,
-  selectedServerLabel = 'Beta Oficial V1.0',
+  selectedServerLabel = 'Beta Oficial V2.0',
   lang = 'es',
   onChangeLang,
   soundSettings = { musicVol: 45, sfxVol: 70, muted: false },
@@ -1624,6 +1655,9 @@ export const GeneralGameModal: React.FC<{
   onLogoutAccount,
   onResetSave,
   friends = [],
+  activeFriendId = null,
+  onSelectFriend,
+  friendsStatusNote = null,
   onAddFriend,
   onRemoveFriend,
   onSendFriendMessage,
@@ -1646,8 +1680,9 @@ export const GeneralGameModal: React.FC<{
   const [buyQuantities, setBuyQuantities] = useState<Record<string, number>>({});
   const [sellQuantities, setSellQuantities] = useState<Record<string, number>>({});
   const [confirmReset, setConfirmReset] = useState(false);
+  const [pendingShopPurchase, setPendingShopPurchase] = useState<PurchaseConfirmRequest | null>(null);
   const [friendNameInput, setFriendNameInput] = useState('');
-  const [selectedFriendId, setSelectedFriendId] = useState<string | null>(null);
+  const [selectedFriendId, setSelectedFriendId] = useState<string | null>(activeFriendId);
   const [friendMsgInput, setFriendMsgInput] = useState('');
   const [adminGiftRecipient, setAdminGiftRecipient] = useState('');
   const [adminGiftGold, setAdminGiftGold] = useState('0');
@@ -1675,6 +1710,18 @@ export const GeneralGameModal: React.FC<{
       setSelectedFriendId(friends[0].id);
     }
   }, [friends, selectedFriendId]);
+
+  useEffect(() => {
+    if (modal === 'friends' && selectedFriendId) {
+      onSelectFriend?.(selectedFriendId);
+    }
+  }, [modal, selectedFriendId, onSelectFriend]);
+
+  useEffect(() => {
+    if (modal === 'friends' && isCloudSession) {
+      onRefreshCloudTrainers?.();
+    }
+  }, [modal, isCloudSession, onRefreshCloudTrainers]);
 
   const effectiveShinySet = useMemo(() => {
     const next = new Set(shinyDiscoveredSpecies ?? []);
@@ -1741,6 +1788,7 @@ export const GeneralGameModal: React.FC<{
       : ESSENCE_ELEMENTS;
 
     return (
+      <>
       <ModalShell
         title="MOCHILA EXPANDIDA DEL ENTRENADOR"
         subtitle="Todos tus objetos se apilan en un mismo slot por tipo para evitar aglomeración"
@@ -2293,6 +2341,12 @@ export const GeneralGameModal: React.FC<{
           </div>
         )}
       </ModalShell>
+      <PurchaseConfirmModal
+        assets={assets}
+        request={pendingShopPurchase}
+        onCancel={() => setPendingShopPurchase(null)}
+      />
+      </>
     );
   }
 
@@ -2308,7 +2362,15 @@ export const GeneralGameModal: React.FC<{
       itemKey: string,
       category: ShopBuyPayload['category'],
       id: string,
-      unitCost: number
+      unitCost: number,
+      meta: {
+        name: string;
+        desc: string;
+        iconUrl: string;
+        owned: number;
+        categoryLabel: string;
+        effects?: string[];
+      }
     ) => {
       const qty = getBuyQty(itemKey);
       const totalCost = unitCost * qty;
@@ -2342,7 +2404,30 @@ export const GeneralGameModal: React.FC<{
           <button
             type="button"
             disabled={!isSafeHub || gold < totalCost}
-            onClick={() => onBuyShopItem({ category, id, cost: totalCost, qty })}
+            onClick={() =>
+              setPendingShopPurchase({
+                title: 'CONFIRMAR COMPRA · TIENDA',
+                categoryLabel: meta.categoryLabel,
+                itemName: meta.name,
+                description: meta.desc,
+                effects: meta.effects,
+                iconUrl: meta.iconUrl,
+                currency: 'gold',
+                unitCost,
+                currentBalance: gold,
+                ownedCount: meta.owned,
+                allowQuantity: true,
+                initialQty: qty,
+                maxQty: 999,
+                onConfirm: (confirmedQty) =>
+                  onBuyShopItem({
+                    category,
+                    id,
+                    cost: unitCost * confirmedQty,
+                    qty: confirmedQty,
+                  }),
+              })
+            }
             className="px-3.5 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 disabled:bg-slate-800 disabled:text-slate-500 text-slate-950 font-bold text-xs flex items-center gap-1.5 cursor-pointer disabled:cursor-not-allowed shrink-0"
           >
             <img src={assets.goldCoinUrl} alt="Oro" className="w-3.5 h-3.5 object-contain shrink-0" />
@@ -2363,6 +2448,7 @@ export const GeneralGameModal: React.FC<{
     }));
 
     return (
+      <>
       <ModalShell
         title={tr(lang, 'TIENDA POKÉMON DE VILLA BRISA')}
         subtitle={`Saldo disponible: ${gold.toLocaleString('es-ES')} Oro · ${gems} Gemas Rosadas`}
@@ -2466,7 +2552,25 @@ export const GeneralGameModal: React.FC<{
                 <button
                   disabled={!isSafeHub || gold < 25000}
                   onClick={() =>
-                    onBuyShopItem({ category: 'master_key', id: 'master_key', cost: 25000, qty: 1 })
+                    setPendingShopPurchase({
+                      title: 'CONFIRMAR COMPRA · LLAVE MAESTRA',
+                      categoryLabel: 'OBJETO LEGENDARIO',
+                      itemName: 'Llave Maestra Legendaria',
+                      description:
+                        'Requisito permanente para entrar a Santuarios Legendarios y capturar Pokémon Legendarios.',
+                      effects: [
+                        'Desbloquea el acceso a las zonas de Santuario Legendario.',
+                        'Objeto único permanente por cuenta.',
+                      ],
+                      iconUrl: assets.masterKeyUrl,
+                      currency: 'gold',
+                      unitCost: 25000,
+                      currentBalance: gold,
+                      ownedCount: inventory.masterKeys,
+                      allowQuantity: false,
+                      onConfirm: () =>
+                        onBuyShopItem({ category: 'master_key', id: 'master_key', cost: 25000, qty: 1 }),
+                    })
                   }
                   className="px-3.5 py-2 rounded-lg bg-amber-400 hover:bg-amber-300 disabled:bg-slate-800 disabled:text-slate-500 text-slate-950 font-bold text-xs flex items-center gap-1.5 cursor-pointer disabled:cursor-not-allowed shrink-0"
                 >
@@ -2503,7 +2607,14 @@ export const GeneralGameModal: React.FC<{
                       <div className="text-xs text-slate-400 mt-0.5">{it.desc}</div>
                     </div>
                   </div>
-                  {renderBuyFooter(`ball:${it.key}`, 'ball', it.key, it.cost)}
+                  {renderBuyFooter(`ball:${it.key}`, 'ball', it.key, it.cost, {
+                    name: it.name,
+                    desc: it.desc,
+                    iconUrl: it.iconUrl,
+                    owned: it.owned,
+                    categoryLabel: 'TIENDA DE POKÉ BALLS',
+                    effects: [`Efectividad de captura: ${it.rateLabel}`],
+                  })}
                 </div>
               ))}
 
@@ -2537,7 +2648,14 @@ export const GeneralGameModal: React.FC<{
                         <div className="text-xs text-slate-400 mt-0.5">{pDef.description}</div>
                       </div>
                     </div>
-                    {renderBuyFooter(`potion:${pk}`, 'potion', pk, pDef.cost)}
+                    {renderBuyFooter(`potion:${pk}`, 'potion', pk, pDef.cost, {
+                      name: pDef.name,
+                      desc: pDef.description,
+                      iconUrl: assets.itemUrls[pk],
+                      owned,
+                      categoryLabel: 'POCIONES DE CURACIÓN',
+                      effects: [pDef.shortEffect],
+                    })}
                   </div>
                 );
               })}
@@ -2566,7 +2684,14 @@ export const GeneralGameModal: React.FC<{
                         <div className="text-xs text-slate-400 mt-0.5">{def.description}</div>
                       </div>
                     </div>
-                    {renderBuyFooter(`revive:${rk}`, 'revive', rk, def.cost)}
+                    {renderBuyFooter(`revive:${rk}`, 'revive', rk, def.cost, {
+                      name: def.name,
+                      desc: def.description,
+                      iconUrl: assets.reviveUrls[rk],
+                      owned,
+                      categoryLabel: 'REVIVIRES',
+                      effects: [def.shortEffect],
+                    })}
                   </div>
                 );
               })}
@@ -2597,7 +2722,14 @@ export const GeneralGameModal: React.FC<{
                         <div className="text-xs text-slate-400 mt-0.5">{def.description}</div>
                       </div>
                     </div>
-                    {renderBuyFooter(`status_heal:${sk}`, 'status_heal', sk, def.cost)}
+                    {renderBuyFooter(`status_heal:${sk}`, 'status_heal', sk, def.cost, {
+                      name: def.name,
+                      desc: def.description,
+                      iconUrl: assets.statusHealUrls[sk],
+                      owned,
+                      categoryLabel: 'CURAS DE ESTADO',
+                      effects: [def.shortEffect],
+                    })}
                   </div>
                 );
               })}
@@ -2654,7 +2786,16 @@ export const GeneralGameModal: React.FC<{
                       </div>
                     </div>
                     <p className="text-[11px] text-slate-300 line-clamp-2">{tm.description}</p>
-                    {renderBuyFooter(`tm:${tm.id}`, 'tm', tm.id, tm.cost)}
+                    {renderBuyFooter(`tm:${tm.id}`, 'tm', tm.id, tm.cost, {
+                      name: `${tm.code} · ${tm.name}`,
+                      desc: tm.description,
+                      iconUrl: resolveSkillIconUrl(assets, tm.id, tm.element),
+                      owned,
+                      categoryLabel: `MÁQUINA TÉCNICA · ${rMeta.label.toUpperCase()}`,
+                      effects: [
+                        `Tipo ${tm.element} · Potencia ${tm.power} · Recarga ${tm.cooldown}s`,
+                      ],
+                    })}
                   </div>
                 );
               })}
@@ -2699,7 +2840,14 @@ export const GeneralGameModal: React.FC<{
                         <div className="text-[11px] text-slate-300 mt-0.5">{b.description}</div>
                       </div>
                     </div>
-                    {renderBuyFooter(`berry:${id}`, 'berry', id, b.cost)}
+                    {renderBuyFooter(`berry:${id}`, 'berry', id, b.cost, {
+                      name: b.name,
+                      desc: b.description,
+                      iconUrl: assets.berryUrls[id],
+                      owned,
+                      categoryLabel: 'BAYAS TÁCTICAS',
+                      effects: [b.shortEffect],
+                    })}
                   </div>
                 );
               })}
@@ -2912,6 +3060,12 @@ export const GeneralGameModal: React.FC<{
           );
         })()}
       </ModalShell>
+      <PurchaseConfirmModal
+        assets={assets}
+        request={pendingShopPurchase}
+        onCancel={() => setPendingShopPurchase(null)}
+      />
+      </>
     );
   }
 
@@ -4069,6 +4223,15 @@ export const GeneralGameModal: React.FC<{
     const selectedFriend =
       friends.find((f) => f.id === selectedFriendId) ?? friends[0] ?? null;
 
+    const existingFriendNames = new Set(friends.map((f) => f.name.trim().toLowerCase()));
+    const selfLower = (currentUsername ?? '').trim().toLowerCase();
+    const suggestedCloudTrainers = cloudTrainers
+      .filter((t) => {
+        const low = t.playerName.trim().toLowerCase();
+        return low && low !== selfLower && !existingFriendNames.has(low);
+      })
+      .slice(0, 8);
+
     const handleSubmitFriend = (e: React.FormEvent) => {
       e.preventDefault();
       const trimmed = friendNameInput.trim();
@@ -4088,7 +4251,11 @@ export const GeneralGameModal: React.FC<{
     return (
       <ModalShell
         title="AMIGOS Y MENSAJERÍA"
-        subtitle="Agrega entrenadores por su nombre y conversa en directo"
+        subtitle={
+          isCloudSession
+            ? 'Agrega entrenadores reales en la nube y conversa en tiempo real'
+            : 'Inicia sesión con Google para conectar y chatear con amigos reales'
+        }
         icon={
           <img
             src={assets.dockIconUrls.sub_friends}
@@ -4098,9 +4265,29 @@ export const GeneralGameModal: React.FC<{
           />
         }
         onClose={onClose}
-        maxWidth="max-w-[820px]"
+        maxWidth="max-w-[860px]"
       >
-        <div className="space-y-4 text-xs">
+        <div className="space-y-3.5 text-xs">
+          {!isCloudSession && (
+            <div className="p-3 rounded-xl bg-amber-950/45 border border-amber-400/55 text-amber-200 flex items-center justify-between gap-2">
+              <span>
+                La lista de Amigos y el chat privado funcionan en la nube entre jugadores reales. Inicia sesión con <strong className="text-white">Continuar con Google</strong> para agregar a tus compañeros.
+              </span>
+            </div>
+          )}
+
+          {friendsStatusNote && (
+            <div
+              className={`px-3 py-2 rounded-xl border text-xs font-semibold ${
+                friendsStatusNote.ok
+                  ? 'bg-emerald-950/45 border-emerald-400/60 text-emerald-200'
+                  : 'bg-rose-950/50 border-rose-400/60 text-rose-200'
+              }`}
+            >
+              {friendsStatusNote.text}
+            </div>
+          )}
+
           <form
             onSubmit={handleSubmitFriend}
             className="p-3 rounded-xl bg-[#0a2140] border border-emerald-500/35 flex flex-wrap items-center gap-2"
@@ -4112,20 +4299,45 @@ export const GeneralGameModal: React.FC<{
             <input
               type="text"
               value={friendNameInput}
-              maxLength={18}
+              maxLength={24}
+              disabled={!isCloudSession}
               onChange={(e) => setFriendNameInput(e.target.value)}
-              placeholder="Escribe el nombre del entrenador..."
-              className="flex-1 min-w-[180px] px-3 py-1.5 rounded-lg bg-slate-950/85 border border-cyan-500/35 text-white placeholder-slate-400 focus:outline-none focus:border-emerald-400"
+              placeholder={
+                isCloudSession
+                  ? 'Escribe el nombre exacto del entrenador...'
+                  : 'Requiere sesión con Google...'
+              }
+              className="flex-1 min-w-[180px] px-3 py-1.5 rounded-lg bg-slate-950/85 border border-cyan-500/35 text-white placeholder-slate-400 focus:outline-none focus:border-emerald-400 disabled:opacity-50"
             />
             <button
               type="submit"
-              disabled={!friendNameInput.trim()}
+              disabled={!isCloudSession || !friendNameInput.trim()}
               className="px-3.5 py-1.5 rounded-lg bg-emerald-500 hover:bg-emerald-400 disabled:opacity-40 text-slate-950 font-extrabold flex items-center gap-1.5 cursor-pointer disabled:cursor-not-allowed"
             >
               <UserPlus className="w-3.5 h-3.5" />
               <span>Agregar</span>
             </button>
           </form>
+
+          {isCloudSession && suggestedCloudTrainers.length > 0 && (
+            <div className="px-3 py-2 rounded-xl bg-slate-950/65 border border-cyan-500/25 flex flex-wrap items-center gap-1.5">
+              <span className="text-[10px] font-bold uppercase tracking-wider text-cyan-300 mr-1">
+                Entrenadores en la nube:
+              </span>
+              {suggestedCloudTrainers.map((t) => (
+                <button
+                  key={t.uid}
+                  type="button"
+                  onClick={() => onAddFriend?.(t.playerName)}
+                  className="px-2 py-1 rounded-lg bg-[#0a2140] hover:bg-cyan-900/60 border border-cyan-500/35 text-[11px] font-semibold text-slate-100 flex items-center gap-1.5 cursor-pointer"
+                >
+                  <span>{t.playerName}</span>
+                  <span className="font-mono-num text-[10px] text-amber-300">Nv.{t.playerLevel}</span>
+                  <UserPlus className="w-3 h-3 text-emerald-300" />
+                </button>
+              ))}
+            </div>
+          )}
 
           <div className="grid grid-cols-1 md:grid-cols-[260px_1fr] gap-3 min-h-[340px]">
             <div className="rounded-xl bg-[#0a2140] border border-cyan-500/30 p-2.5 flex flex-col gap-2 max-h-[380px] overflow-y-auto">
@@ -4138,12 +4350,28 @@ export const GeneralGameModal: React.FC<{
                   <Users className="w-8 h-8 text-slate-600" />
                   <p>Aún no tienes amigos agregados.</p>
                   <p className="text-[11px] text-slate-500">
-                    Escribe el nombre de un entrenador arriba para añadirlo.
+                    {isCloudSession
+                      ? 'Escribe el nombre de un entrenador o elige uno sugerido arriba.'
+                      : 'Conéctate con Google para añadir amigos reales.'}
                   </p>
                 </div>
               ) : (
                 friends.map((friend) => {
                   const isSel = selectedFriend?.id === friend.id;
+                  const statusDotClass =
+                    friend.status === 'En línea'
+                      ? 'bg-emerald-400'
+                      : friend.status === 'Cazando'
+                        ? 'bg-amber-400'
+                        : friend.status === 'Desconectado'
+                          ? 'bg-slate-500'
+                          : 'bg-rose-400';
+                  const statusTextClass =
+                    friend.status === 'En línea'
+                      ? 'text-emerald-300'
+                      : friend.status === 'Desconectado'
+                        ? 'text-slate-400'
+                        : 'text-amber-300';
                   return (
                     <div
                       key={friend.id}
@@ -4161,13 +4389,7 @@ export const GeneralGameModal: React.FC<{
                           className="w-8 h-8 object-contain"
                         />
                         <span
-                          className={`absolute bottom-0 right-0 w-2.5 h-2.5 rounded-full border border-slate-950 ${
-                            friend.status === 'En línea'
-                              ? 'bg-emerald-400'
-                              : friend.status === 'Cazando'
-                                ? 'bg-amber-400'
-                                : 'bg-rose-400'
-                          }`}
+                          className={`absolute bottom-0 right-0 w-2.5 h-2.5 rounded-full border border-slate-950 ${statusDotClass}`}
                         />
                       </div>
                       <div className="min-w-0 flex-1">
@@ -4175,7 +4397,7 @@ export const GeneralGameModal: React.FC<{
                           <span>{friend.name}</span>
                         </div>
                         <div className="text-[10px] text-slate-300 flex items-center gap-1.5">
-                          <span className="text-emerald-300">{friend.status}</span>
+                          <span className={statusTextClass}>{friend.status}</span>
                           <span>·</span>
                           <span className="font-mono-num text-amber-300">Nv.{friend.level}</span>
                         </div>
@@ -4205,7 +4427,7 @@ export const GeneralGameModal: React.FC<{
                   <Mail className="w-9 h-9 text-slate-600" />
                   <div className="font-bold text-slate-300">Selecciona o agrega un amigo</div>
                   <p className="text-[11px] text-slate-500 max-w-xs">
-                    Podrás enviar mensajes privados, saludar con emojis y coordinar intercambios o combates.
+                    Podrás enviar mensajes privados en tiempo real, saludar con emojis y coordinar intercambios o clanes.
                   </p>
                 </div>
               ) : (
@@ -4220,38 +4442,50 @@ export const GeneralGameModal: React.FC<{
                       <div>
                         <div className="font-bold text-white flex items-center gap-2">
                           <span>{selectedFriend.name}</span>
-                          <span className="text-[10px] px-1.5 py-0.5 rounded bg-emerald-500/20 border border-emerald-400/40 text-emerald-200">
+                          <span
+                            className={`text-[10px] px-1.5 py-0.5 rounded border ${
+                              selectedFriend.status === 'En línea'
+                                ? 'bg-emerald-500/20 border-emerald-400/40 text-emerald-200'
+                                : 'bg-slate-800/80 border-slate-600/60 text-slate-300'
+                            }`}
+                          >
                             {selectedFriend.status}
                           </span>
                         </div>
                         <div className="text-[10px] text-slate-400">
-                          Entrenador Nv.{selectedFriend.level} · Agregado el {selectedFriend.addedAt}
+                          Entrenador Nv.{selectedFriend.level} · Conectado desde {selectedFriend.addedAt}
                         </div>
                       </div>
                     </div>
                   </div>
 
                   <div className="flex-1 overflow-y-auto p-3 space-y-2">
-                    {selectedFriend.messages.map((msg) => (
-                      <div
-                        key={msg.id}
-                        className={`flex flex-col ${msg.isMine ? 'items-end' : 'items-start'}`}
-                      >
-                        <div
-                          className={`max-w-[80%] px-3 py-2 rounded-2xl text-xs leading-snug ${
-                            msg.isMine
-                              ? 'bg-cyan-600/85 text-white rounded-br-sm border border-cyan-300/40'
-                              : 'bg-slate-900/90 text-slate-100 rounded-bl-sm border border-slate-700'
-                          }`}
-                        >
-                          <div className="text-[10px] font-bold opacity-80 mb-0.5 flex items-center justify-between gap-3">
-                            <span>{msg.sender}</span>
-                            <span className="font-mono-num">{msg.timestamp}</span>
-                          </div>
-                          <div className="break-words">{msg.text}</div>
-                        </div>
+                    {selectedFriend.messages.length === 0 && selectedFriend.lastMessageText ? (
+                      <div className="text-[11px] text-slate-400 italic text-center py-4">
+                        {selectedFriend.lastMessageText}
                       </div>
-                    ))}
+                    ) : (
+                      selectedFriend.messages.map((msg) => (
+                        <div
+                          key={msg.id}
+                          className={`flex flex-col ${msg.isMine ? 'items-end' : 'items-start'}`}
+                        >
+                          <div
+                            className={`max-w-[80%] px-3 py-2 rounded-2xl text-xs leading-snug ${
+                              msg.isMine
+                                ? 'bg-cyan-600/85 text-white rounded-br-sm border border-cyan-300/40'
+                                : 'bg-slate-900/90 text-slate-100 rounded-bl-sm border border-slate-700'
+                            }`}
+                          >
+                            <div className="text-[10px] font-bold opacity-80 mb-0.5 flex items-center justify-between gap-3">
+                              <span>{msg.sender}</span>
+                              <span className="font-mono-num">{msg.timestamp}</span>
+                            </div>
+                            <div className="break-words">{msg.text}</div>
+                          </div>
+                        </div>
+                      ))
+                    )}
                   </div>
 
                   <div className="p-2.5 bg-slate-950/70 border-t border-cyan-500/25 space-y-1.5">
@@ -4558,8 +4792,8 @@ export const WardrobeModal: React.FC<{
   onSelectAura: (aura: TrainerAuraId) => void;
   onUnlockHeroBanner?: (banner: HeroBannerId) => void;
   onSelectHeroBanner?: (banner: HeroBannerId) => void;
-  onBuyHeldItemVip: (id: HeldItemId) => void;
-  onBuyBoostVip: (id: BoostItemId) => void;
+  onBuyHeldItemVip: (id: HeldItemId, qty?: number) => void;
+  onBuyBoostVip: (id: BoostItemId, qty?: number) => void;
   onOpenVip: () => void;
   onClose: () => void;
 }> = ({
@@ -4590,6 +4824,7 @@ export const WardrobeModal: React.FC<{
   const [vipShopTab, setVipShopTab] = useState<'outfits' | 'held' | 'boosts'>('outfits');
   const [previewOutfit, setPreviewOutfit] = useState<TrainerOutfitId>(heroOutfit);
   const [facing, setFacing] = useState<FacingDirection>('down');
+  const [pendingPurchase, setPendingPurchase] = useState<PurchaseConfirmRequest | null>(null);
   const previewCanvasRef = useRef<HTMLCanvasElement | null>(null);
 
   useEffect(() => {
@@ -4728,7 +4963,75 @@ export const WardrobeModal: React.FC<{
     );
   }
 
+  const openOutfitUnlockConfirm = (outfit: (typeof OUTFIT_CATALOG)[number]) => {
+    const displayName = heroGender === 'female' ? outfit.femaleName : outfit.maleName;
+    const portraitUrl =
+      assets.heroOutfitPortraits?.[outfit.id]?.[heroGender] ??
+      assets.heroPortraitUrls[heroGender];
+    const layers = heroGender === 'female' ? outfit.layersFemale : outfit.layersMale;
+    setPendingPurchase({
+      title: 'CONFIRMAR COMPRA · ATUENDO VIP',
+      categoryLabel: 'VESTUARIO EXCLUSIVO',
+      itemName: displayName,
+      description: outfit.tagline,
+      effects: layers,
+      iconUrl: portraitUrl,
+      currency: 'gems',
+      unitCost: outfit.gemCost,
+      currentBalance: gems,
+      extraNote: 'El atuendo se desbloqueará permanentemente para tu entrenador.',
+      onConfirm: () => onUnlockOutfit(outfit.id),
+    });
+  };
+
+  const openAuraUnlockConfirm = (aura: (typeof AURA_CATALOG)[number]) => {
+    setPendingPurchase({
+      title: 'CONFIRMAR COMPRA · AURA POWER',
+      categoryLabel: 'AURA ANIMADA VIP',
+      itemName: aura.name,
+      description: aura.tagline,
+      effects: [
+        'Visible alrededor de tu entrenador en el mapa de caza.',
+        'También se muestra en tu tarjeta y ficha de entrenador.',
+      ],
+      previewNode: (
+        <div
+          className="w-11 h-11 rounded-xl border border-white/30"
+          style={{
+            background:
+              aura.id === 'power_obsidian'
+                ? 'radial-gradient(circle at 50% 60%, #e2e8f0 0%, #334155 24%, #090d16 58%, #020617 100%)'
+                : `radial-gradient(circle at 50% 65%, ${aura.coreHex}, ${aura.secondaryHex} 50%, ${aura.primaryHex})`,
+          }}
+        />
+      ),
+      currency: 'gems',
+      unitCost: aura.gemCost,
+      currentBalance: gems,
+      onConfirm: () => onUnlockAura?.(aura.id),
+    });
+  };
+
+  const openBannerUnlockConfirm = (bn: (typeof HUD_BANNER_CATALOG)[number]) => {
+    const bgUrl = bn.id !== 'default' ? assets.hudBannerUrls?.[bn.id] : undefined;
+    setPendingPurchase({
+      title: 'CONFIRMAR COMPRA · BANNER HUD',
+      categoryLabel: 'BANNER ANIMADO VIP',
+      itemName: bn.name,
+      description: bn.tagline,
+      effects: ['Personaliza el banner de tu perfil y HUD superior con animación continua.'],
+      previewNode: bgUrl ? (
+        <img src={bgUrl} alt={bn.name} className="w-full h-full object-cover rounded-lg" />
+      ) : undefined,
+      currency: 'gems',
+      unitCost: bn.gemCost,
+      currentBalance: gems,
+      onConfirm: () => onUnlockHeroBanner?.(bn.id),
+    });
+  };
+
   return (
+    <>
     <ModalShell
       title="TIENDA VIP"
       subtitle={`Saldo disponible: ${gems.toLocaleString('es-ES')} Gemas Rosadas · Atuendos, Equipamiento Pokémon y Potenciadores exclusivos`}
@@ -4874,7 +5177,7 @@ export const WardrobeModal: React.FC<{
               <button
                 type="button"
                 disabled={!selectedCanAfford}
-                onClick={() => onUnlockOutfit(selectedDef.id)}
+                onClick={() => openOutfitUnlockConfirm(selectedDef)}
                 className="w-full py-2 rounded-lg font-extrabold text-xs flex items-center justify-center gap-1.5 bg-pink-500 hover:bg-pink-400 disabled:bg-slate-800 disabled:text-slate-500 text-slate-950 cursor-pointer disabled:cursor-not-allowed transition-colors"
               >
                 <PinkGemIcon className="w-4 h-4" />
@@ -4914,7 +5217,7 @@ export const WardrobeModal: React.FC<{
                         if (isUnlocked) {
                           onSelectAura(aura.id);
                         } else {
-                          onUnlockAura?.(aura.id);
+                          openAuraUnlockConfirm(aura);
                         }
                       }}
                       className={`p-2 rounded-xl border text-left transition-all flex flex-col justify-between gap-1.5 ${
@@ -5019,7 +5322,7 @@ export const WardrobeModal: React.FC<{
                           if (isUnlocked) {
                             onSelectHeroBanner?.(bn.id);
                           } else {
-                            onUnlockHeroBanner?.(bn.id);
+                            openBannerUnlockConfirm(bn);
                           }
                         }}
                         className={`relative overflow-hidden p-2.5 rounded-xl border text-left transition-all flex flex-col justify-between gap-1.5 min-h-[82px] ${
@@ -5193,7 +5496,7 @@ export const WardrobeModal: React.FC<{
                         onClick={(e) => {
                           e.stopPropagation();
                           setPreviewOutfit(outfit.id);
-                          onUnlockOutfit(outfit.id);
+                          openOutfitUnlockConfirm(outfit);
                         }}
                         className="w-full py-1.5 rounded-lg font-extrabold text-[11px] flex items-center justify-center gap-1.5 bg-pink-500 hover:bg-pink-400 disabled:bg-slate-800 disabled:text-slate-500 text-slate-950 cursor-pointer disabled:cursor-not-allowed transition-colors"
                       >
@@ -5257,7 +5560,26 @@ export const WardrobeModal: React.FC<{
                   <button
                     type="button"
                     disabled={!canAfford}
-                    onClick={() => onBuyHeldItemVip(id)}
+                    onClick={() =>
+                      setPendingPurchase({
+                        title: 'CONFIRMAR COMPRA · EQUIPAMIENTO',
+                        categoryLabel: 'OBJETO EQUIPABLE VIP',
+                        itemName: def.name,
+                        description: def.description,
+                        effects: [
+                          def.shortEffect,
+                          'Se guarda en tu Mochila para equipar en tus Pokémon.',
+                        ],
+                        iconUrl: assets.heldUrls[id],
+                        currency: 'gems',
+                        unitCost: def.gemCost,
+                        currentBalance: gems,
+                        ownedCount: owned,
+                        allowQuantity: true,
+                        maxQty: 20,
+                        onConfirm: (qty) => onBuyHeldItemVip(id, qty),
+                      })
+                    }
                     className="w-full py-2 rounded-lg bg-pink-500 hover:bg-pink-400 disabled:bg-slate-800 disabled:text-slate-500 text-white disabled:border disabled:border-slate-700 font-extrabold text-xs flex items-center justify-center gap-1.5 cursor-pointer disabled:cursor-not-allowed"
                   >
                     <PinkGemIcon className="w-4 h-4" />
@@ -5310,7 +5632,26 @@ export const WardrobeModal: React.FC<{
                   <button
                     type="button"
                     disabled={!canAfford}
-                    onClick={() => onBuyBoostVip(id)}
+                    onClick={() =>
+                      setPendingPurchase({
+                        title: 'CONFIRMAR COMPRA · POTENCIADOR',
+                        categoryLabel: 'BOOST VIP',
+                        itemName: def.name,
+                        description: def.description,
+                        effects: [
+                          `Duración por unidad: ${def.tierBadge}`,
+                          'Se guarda en Mochila → Potenciadores para activarlo cuando quieras.',
+                        ],
+                        iconUrl: assets.boostUrls[def.kind],
+                        currency: 'gems',
+                        unitCost: def.gemCost,
+                        currentBalance: gems,
+                        ownedCount: owned,
+                        allowQuantity: true,
+                        maxQty: 20,
+                        onConfirm: (qty) => onBuyBoostVip(id, qty),
+                      })
+                    }
                     className="w-full py-2 rounded-lg bg-pink-500 hover:bg-pink-400 disabled:bg-slate-800 disabled:text-slate-500 text-white disabled:border disabled:border-slate-700 font-extrabold text-xs flex items-center justify-center gap-1.5 cursor-pointer disabled:cursor-not-allowed"
                   >
                     <PinkGemIcon className="w-4 h-4" />
@@ -5323,6 +5664,12 @@ export const WardrobeModal: React.FC<{
         </div>
       )}
     </ModalShell>
+    <PurchaseConfirmModal
+      assets={assets}
+      request={pendingPurchase}
+      onCancel={() => setPendingPurchase(null)}
+    />
+    </>
   );
 };
 
@@ -5350,6 +5697,7 @@ export const VipModal: React.FC<{
     gold: 30,
     diamond: 30,
   });
+  const [pendingPurchase, setPendingPurchase] = useState<PurchaseConfirmRequest | null>(null);
 
   const nowMs = Date.now();
   const tierOrder: Record<VipTierId, number> = { bronze: 1, gold: 2, diamond: 3 };
@@ -5393,6 +5741,7 @@ export const VipModal: React.FC<{
   };
 
   return (
+    <>
     <ModalShell
       title="MEMBRESÍA VIP POKEIDLEVE"
       subtitle={`Tus Gemas Rosadas: ${gems.toLocaleString('es-ES')} · Elige planes de 7, 30 o 60 días · Desbloquea Tienda VIP e Insignia en tu nick`}
@@ -5606,7 +5955,29 @@ export const VipModal: React.FC<{
                   <button
                     type="button"
                     disabled={!canAfford}
-                    onClick={() => onBuyVipTier(tier.id, selectedOpt.days)}
+                    onClick={() =>
+                      setPendingPurchase({
+                        title: isCurrent ? 'EXTENDER MEMBRESÍA VIP' : 'ACTIVAR MEMBRESÍA VIP',
+                        categoryLabel: `${tier.name.toUpperCase()} · ${selectedOpt.days} DÍAS`,
+                        itemName: `${tier.name} (${selectedOpt.days} Días)`,
+                        description: tier.subtitle,
+                        effects: [
+                          `+${tier.goldBonusPct}% Oro · +${tier.expBonusPct}% EXP · +${tier.captureBonusPct}% Captura · +${tier.shinyBonusPct}% Shiny`,
+                          ...tier.perks.slice(0, 3),
+                        ],
+                        iconUrl: assets.vipTierUrls[tier.id],
+                        currency: 'gems',
+                        unitCost: selectedOpt.gemCost,
+                        currentBalance: gems,
+                        extraNote: isCurrent
+                          ? `Se sumarán +${selectedOpt.days} días adicionales a tu rango VIP actual.`
+                          : 'Desbloquea inmediatamente la Tienda VIP, Auto-Captura y tu Pack de Bienvenida.',
+                        confirmLabel: isCurrent
+                          ? `Extender +${selectedOpt.shortLabel} (${selectedOpt.gemCost} Gemas)`
+                          : `Activar ${selectedOpt.shortLabel} (${selectedOpt.gemCost} Gemas)`,
+                        onConfirm: () => onBuyVipTier(tier.id, selectedOpt.days),
+                      })
+                    }
                     className="w-full py-2.5 px-3 rounded-xl bg-gradient-to-r from-pink-500 to-amber-400 hover:brightness-110 disabled:from-slate-800 disabled:to-slate-800 disabled:text-slate-500 text-slate-950 font-extrabold text-xs flex items-center justify-center gap-1.5 cursor-pointer disabled:cursor-not-allowed shadow-[0_0_16px_rgba(236,72,153,0.3)] whitespace-nowrap"
                   >
                     <PinkGemIcon className="w-4 h-4" />
@@ -5623,6 +5994,12 @@ export const VipModal: React.FC<{
         </div>
       </div>
     </ModalShell>
+    <PurchaseConfirmModal
+      assets={assets}
+      request={pendingPurchase}
+      onCancel={() => setPendingPurchase(null)}
+    />
+    </>
   );
 };
 

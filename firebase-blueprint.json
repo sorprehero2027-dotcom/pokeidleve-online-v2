@@ -134,6 +134,25 @@
           "type": "string",
           "maxLength": 24
         },
+        "arenaElo": {
+          "type": "integer"
+        },
+        "teamPower": {
+          "type": "integer"
+        },
+        "badgesCount": {
+          "type": "integer"
+        },
+        "dexCount": {
+          "type": "integer"
+        },
+        "aceSlug": {
+          "type": "string",
+          "maxLength": 48
+        },
+        "aceShiny": {
+          "type": "boolean"
+        },
         "updatedAt": {
           "type": "string",
           "format": "date-time"
@@ -203,6 +222,376 @@
         }
       },
       "required": ["giftId", "senderUid", "senderName", "recipientUid", "recipientName", "title", "body", "gold", "gems", "claimed", "createdAt"]
+    },
+    "MarketListing": {
+      "title": "MarketListing",
+      "description": "Shared multiplayer marketplace listing for trading Pokemon or items between real players.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["active", "sold", "cancelled"]
+        },
+        "category": {
+          "type": "string",
+          "enum": ["pokemon", "tm", "held", "stone", "berry", "essence", "candy", "ball", "potion"]
+        },
+        "currency": {
+          "type": "string",
+          "enum": ["gold", "gems"]
+        },
+        "price": {
+          "type": "integer"
+        },
+        "saleMode": {
+          "type": "string",
+          "enum": ["instant", "auction"]
+        },
+        "bids": {
+          "type": "array"
+        },
+        "sellerUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "sellerName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 32
+        },
+        "buyerUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "buyerName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 32
+        },
+        "soldPrice": {
+          "type": "integer"
+        },
+        "itemId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "itemLabel": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "quantity": {
+          "type": "integer"
+        },
+        "pokemon": {
+          "type": "object"
+        },
+        "createdAtMs": {
+          "type": "integer"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["id", "status", "category", "currency", "price", "saleMode", "bids", "sellerUid", "sellerName", "createdAtMs", "createdAt", "updatedAt"]
+    },
+    "MarketDelivery": {
+      "title": "MarketDelivery",
+      "description": "Atomic settlement payout or won auction item delivered to a trainer across sessions.",
+      "type": "object",
+      "properties": {
+        "deliveryId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "kind": {
+          "type": "string",
+          "enum": ["sale_payout", "auction_won"]
+        },
+        "listingId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "senderUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "senderName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 32
+        },
+        "recipientUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "recipientName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 32
+        },
+        "currency": {
+          "type": "string",
+          "enum": ["gold", "gems"]
+        },
+        "amount": {
+          "type": "integer"
+        },
+        "label": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "category": {
+          "type": "string",
+          "enum": ["pokemon", "tm", "held", "stone", "berry", "essence", "candy", "ball", "potion"]
+        },
+        "itemId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "itemLabel": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "quantity": {
+          "type": "integer"
+        },
+        "pokemon": {
+          "type": "object"
+        },
+        "claimed": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "claimedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["deliveryId", "kind", "listingId", "senderUid", "senderName", "recipientUid", "recipientName", "currency", "amount", "label", "claimed", "createdAt"]
+    },
+    "FriendThread": {
+      "title": "FriendThread",
+      "description": "Shared real-player friendship and private messaging thread between two verified trainers.",
+      "type": "object",
+      "properties": {
+        "threadId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "participants": {
+          "type": "array",
+          "description": "Bounded two-UID array sorted alphabetically"
+        },
+        "participantA": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "participantB": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "namesByUid": {
+          "type": "object"
+        },
+        "metaByUid": {
+          "type": "object"
+        },
+        "lastMessageText": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 220
+        },
+        "lastMessageSenderUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "lastMessageAtMs": {
+          "type": "integer"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["threadId", "participants", "participantA", "participantB", "namesByUid", "lastMessageText", "lastMessageSenderUid", "lastMessageAtMs", "createdAt", "updatedAt"]
+    },
+    "FriendDirectMessage": {
+      "title": "FriendDirectMessage",
+      "description": "Private real-player message inside a FriendThread.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "threadId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "senderUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "senderName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 32
+        },
+        "text": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 220
+        },
+        "createdAtMs": {
+          "type": "integer"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["id", "threadId", "senderUid", "senderName", "text", "createdAtMs", "createdAt"]
+    },
+    "CloudClan": {
+      "title": "CloudClan",
+      "description": "Shared multiplayer clan state with bounded roster (up to 30 members), shared treasury, EXP, and invites.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 24
+        },
+        "tag": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 4
+        },
+        "motto": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 90
+        },
+        "emblem": {
+          "type": "string",
+          "enum": ["dragon", "phoenix", "crystal", "shadow", "crown"]
+        },
+        "passive": {
+          "type": "string",
+          "enum": ["gold_hunt", "exp_boost", "capture_rate"]
+        },
+        "level": {
+          "type": "integer"
+        },
+        "exp": {
+          "type": "integer"
+        },
+        "maxMembers": {
+          "type": "integer"
+        },
+        "leaderUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "leaderName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 24
+        },
+        "subLeaderUid": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "subLeaderName": {
+          "type": "string",
+          "maxLength": 24
+        },
+        "treasuryGold": {
+          "type": "integer"
+        },
+        "memberUids": {
+          "type": "array"
+        },
+        "members": {
+          "type": "array"
+        },
+        "invitedUids": {
+          "type": "array"
+        },
+        "pendingInvites": {
+          "type": "array"
+        },
+        "createdAtDate": {
+          "type": "string",
+          "maxLength": 20
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["id", "name", "tag", "motto", "emblem", "passive", "level", "exp", "maxMembers", "leaderUid", "leaderName", "treasuryGold", "memberUids", "members", "invitedUids", "pendingInvites", "createdAt", "updatedAt"]
     }
   },
   "firestore": {
@@ -218,9 +607,29 @@
       "schema": { "$ref": "#/entities/AdminGift" },
       "description": "Cloud-delivered official administrator gifts queued or live-synced for a trainer account."
     },
+    "/users/{userId}/market_deliveries/{deliveryId}": {
+      "schema": { "$ref": "#/entities/MarketDelivery" },
+      "description": "Atomic player-to-player market sale payouts and won auction deliveries."
+    },
+    "/market_listings/{listingId}": {
+      "schema": { "$ref": "#/entities/MarketListing" },
+      "description": "Shared real-player marketplace listings."
+    },
     "/public_profiles/{userId}": {
       "schema": { "$ref": "#/entities/PublicTrainerProfile" },
       "description": "Non-PII public trainer card for rankings and multiplayer visibility."
+    },
+    "/friend_threads/{threadId}": {
+      "schema": { "$ref": "#/entities/FriendThread" },
+      "description": "Private real-player friend links and message thread metadata."
+    },
+    "/friend_threads/{threadId}/messages/{messageId}": {
+      "schema": { "$ref": "#/entities/FriendDirectMessage" },
+      "description": "Real-player private messages inside a friend thread."
+    },
+    "/clans/{clanId}": {
+      "schema": { "$ref": "#/entities/CloudClan" },
+      "description": "Shared multiplayer clans synchronized across players."
     }
   }
 }

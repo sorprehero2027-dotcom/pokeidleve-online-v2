@@ -120,6 +120,12 @@ service cloud.firestore {
           'heroBanner',
           'clanTag',
           'vipTier',
+          'arenaElo',
+          'teamPower',
+          'badgesCount',
+          'dexCount',
+          'aceSlug',
+          'aceShiny',
           'updatedAt'
         ])
         && isValidId(data.uid)
@@ -141,6 +147,12 @@ service cloud.firestore {
         && data.heroBanner.size() <= 48
         && (!('clanTag' in data) || (data.clanTag is string && data.clanTag.size() <= 12))
         && (!('vipTier' in data) || (data.vipTier is string && data.vipTier.size() <= 24))
+        && (!('arenaElo' in data) || (data.arenaElo is int && data.arenaElo >= 0 && data.arenaElo <= 99999))
+        && (!('teamPower' in data) || (data.teamPower is int && data.teamPower >= 0 && data.teamPower <= 10000000))
+        && (!('badgesCount' in data) || (data.badgesCount is int && data.badgesCount >= 0 && data.badgesCount <= 24))
+        && (!('dexCount' in data) || (data.dexCount is int && data.dexCount >= 0 && data.dexCount <= 999))
+        && (!('aceSlug' in data) || (data.aceSlug is string && data.aceSlug.size() <= 48))
+        && (!('aceShiny' in data) || data.aceShiny is bool)
         && data.updatedAt is timestamp;
     }
 
@@ -194,6 +206,312 @@ service cloud.firestore {
         && data.gems >= 0
         && data.gems <= 100000000
         && (data.gold + data.gems) > 0
+        && data.claimed is bool
+        && data.createdAt is timestamp
+        && (!('claimedAt' in data) || data.claimedAt is timestamp);
+    }
+
+    function isValidFriendThread(data) {
+      return data.keys().hasAll([
+          'threadId',
+          'participants',
+          'participantA',
+          'participantB',
+          'namesByUid',
+          'lastMessageText',
+          'lastMessageSenderUid',
+          'lastMessageAtMs',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'threadId',
+          'participants',
+          'participantA',
+          'participantB',
+          'namesByUid',
+          'metaByUid',
+          'lastMessageText',
+          'lastMessageSenderUid',
+          'lastMessageAtMs',
+          'createdAt',
+          'updatedAt'
+        ])
+        && isValidId(data.threadId)
+        && data.participants is list
+        && data.participants.size() == 2
+        && isValidId(data.participants[0])
+        && isValidId(data.participants[1])
+        && data.participants[0] != data.participants[1]
+        && isValidId(data.participantA)
+        && isValidId(data.participantB)
+        && data.participantA in data.participants
+        && data.participantB in data.participants
+        && data.participantA != data.participantB
+        && data.namesByUid is map
+        && data.namesByUid.keys().size() <= 2
+        && (!('metaByUid' in data) || (data.metaByUid is map && data.metaByUid.keys().size() <= 2))
+        && data.lastMessageText is string
+        && data.lastMessageText.size() >= 1
+        && data.lastMessageText.size() <= 220
+        && isValidId(data.lastMessageSenderUid)
+        && data.lastMessageAtMs is int
+        && data.lastMessageAtMs >= 0
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidFriendDirectMessage(data) {
+      return data.keys().hasAll([
+          'id',
+          'threadId',
+          'senderUid',
+          'senderName',
+          'text',
+          'createdAtMs',
+          'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'id',
+          'threadId',
+          'senderUid',
+          'senderName',
+          'text',
+          'createdAtMs',
+          'createdAt'
+        ])
+        && isValidId(data.id)
+        && isValidId(data.threadId)
+        && isValidId(data.senderUid)
+        && data.senderName is string
+        && data.senderName.size() >= 1
+        && data.senderName.size() <= 32
+        && data.text is string
+        && data.text.size() >= 1
+        && data.text.size() <= 220
+        && data.createdAtMs is int
+        && data.createdAtMs >= 0
+        && data.createdAt is timestamp;
+    }
+
+    function isValidCloudClan(data) {
+      return data.keys().hasAll([
+          'id',
+          'name',
+          'tag',
+          'motto',
+          'emblem',
+          'passive',
+          'level',
+          'exp',
+          'maxMembers',
+          'leaderUid',
+          'leaderName',
+          'treasuryGold',
+          'memberUids',
+          'members',
+          'invitedUids',
+          'pendingInvites',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id',
+          'name',
+          'tag',
+          'motto',
+          'emblem',
+          'passive',
+          'level',
+          'exp',
+          'maxMembers',
+          'leaderUid',
+          'leaderName',
+          'subLeaderUid',
+          'subLeaderName',
+          'treasuryGold',
+          'memberUids',
+          'members',
+          'invitedUids',
+          'pendingInvites',
+          'createdAtDate',
+          'createdAt',
+          'updatedAt'
+        ])
+        && isValidId(data.id)
+        && data.name is string
+        && data.name.size() >= 3
+        && data.name.size() <= 24
+        && data.tag is string
+        && data.tag.size() >= 2
+        && data.tag.size() <= 4
+        && data.motto is string
+        && data.motto.size() >= 1
+        && data.motto.size() <= 90
+        && data.emblem in ['dragon', 'phoenix', 'crystal', 'shadow', 'crown']
+        && data.passive in ['gold_hunt', 'exp_boost', 'capture_rate']
+        && data.level is int
+        && data.level >= 1
+        && data.level <= 5
+        && data.exp is int
+        && data.exp >= 0
+        && data.exp <= 100000000
+        && data.maxMembers is int
+        && data.maxMembers == 30
+        && isValidId(data.leaderUid)
+        && data.leaderName is string
+        && data.leaderName.size() >= 1
+        && data.leaderName.size() <= 24
+        && (!('subLeaderUid' in data) || isValidId(data.subLeaderUid))
+        && (!('subLeaderName' in data) || (data.subLeaderName is string && data.subLeaderName.size() >= 1 && data.subLeaderName.size() <= 24))
+        && data.treasuryGold is int
+        && data.treasuryGold >= 0
+        && data.treasuryGold <= 2000000000
+        && data.memberUids is list
+        && data.memberUids.size() >= 1
+        && data.memberUids.size() <= 30
+        && data.memberUids[0] is string
+        && data.members is list
+        && data.members.size() >= 1
+        && data.members.size() <= 30
+        && data.members[0] is map
+        && data.memberUids.size() == data.members.size()
+        && data.invitedUids is list
+        && data.invitedUids.size() <= 20
+        && (data.invitedUids.size() == 0 || data.invitedUids[0] is string)
+        && data.pendingInvites is list
+        && data.pendingInvites.size() <= 20
+        && (data.pendingInvites.size() == 0 || data.pendingInvites[0] is map)
+        && (!('createdAtDate' in data) || (data.createdAtDate is string && data.createdAtDate.size() <= 20))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidMarketListing(data) {
+      return data.keys().hasAll([
+          'id',
+          'status',
+          'category',
+          'currency',
+          'price',
+          'saleMode',
+          'bids',
+          'sellerUid',
+          'sellerName',
+          'createdAtMs',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id',
+          'status',
+          'category',
+          'currency',
+          'price',
+          'saleMode',
+          'bids',
+          'sellerUid',
+          'sellerName',
+          'buyerUid',
+          'buyerName',
+          'soldPrice',
+          'itemId',
+          'itemLabel',
+          'quantity',
+          'pokemon',
+          'createdAtMs',
+          'createdAt',
+          'updatedAt'
+        ])
+        && isValidId(data.id)
+        && data.status in ['active', 'sold', 'cancelled']
+        && data.category in ['pokemon', 'tm', 'held', 'stone', 'berry', 'essence', 'candy', 'ball', 'potion']
+        && data.currency in ['gold', 'gems']
+        && data.price is int
+        && data.price >= 1
+        && data.price <= 1000000000
+        && data.saleMode in ['instant', 'auction']
+        && data.bids is list
+        && data.bids.size() <= 30
+        && (data.bids.size() == 0 || data.bids[0] is map)
+        && isValidId(data.sellerUid)
+        && data.sellerName is string
+        && data.sellerName.size() >= 1
+        && data.sellerName.size() <= 32
+        && (!('buyerUid' in data) || isValidId(data.buyerUid))
+        && (!('buyerName' in data) || (data.buyerName is string && data.buyerName.size() >= 1 && data.buyerName.size() <= 32))
+        && (!('soldPrice' in data) || (data.soldPrice is int && data.soldPrice >= 1 && data.soldPrice <= 1000000000))
+        && (!('itemId' in data) || (data.itemId is string && data.itemId.size() >= 1 && data.itemId.size() <= 64))
+        && (!('itemLabel' in data) || (data.itemLabel is string && data.itemLabel.size() >= 1 && data.itemLabel.size() <= 80))
+        && (!('quantity' in data) || (data.quantity is int && data.quantity >= 1 && data.quantity <= 999999))
+        && (!('pokemon' in data) || data.pokemon is map)
+        && (data.category == 'pokemon'
+          ? ('pokemon' in data && data.pokemon is map)
+          : ('itemId' in data && data.itemId is string))
+        && data.createdAtMs is int
+        && data.createdAtMs >= 0
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidMarketDelivery(data) {
+      return data.keys().hasAll([
+          'deliveryId',
+          'kind',
+          'listingId',
+          'senderUid',
+          'senderName',
+          'recipientUid',
+          'recipientName',
+          'currency',
+          'amount',
+          'label',
+          'claimed',
+          'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'deliveryId',
+          'kind',
+          'listingId',
+          'senderUid',
+          'senderName',
+          'recipientUid',
+          'recipientName',
+          'currency',
+          'amount',
+          'label',
+          'category',
+          'itemId',
+          'itemLabel',
+          'quantity',
+          'pokemon',
+          'claimed',
+          'createdAt',
+          'claimedAt'
+        ])
+        && isValidId(data.deliveryId)
+        && data.kind in ['sale_payout', 'auction_won']
+        && isValidId(data.listingId)
+        && isValidId(data.senderUid)
+        && data.senderName is string
+        && data.senderName.size() >= 1
+        && data.senderName.size() <= 32
+        && isValidId(data.recipientUid)
+        && data.recipientName is string
+        && data.recipientName.size() >= 1
+        && data.recipientName.size() <= 32
+        && data.currency in ['gold', 'gems']
+        && data.amount is int
+        && data.amount >= 1
+        && data.amount <= 1000000000
+        && data.label is string
+        && data.label.size() >= 1
+        && data.label.size() <= 100
+        && (!('category' in data) || data.category in ['pokemon', 'tm', 'held', 'stone', 'berry', 'essence', 'candy', 'ball', 'potion'])
+        && (!('itemId' in data) || (data.itemId is string && data.itemId.size() >= 1 && data.itemId.size() <= 64))
+        && (!('itemLabel' in data) || (data.itemLabel is string && data.itemLabel.size() >= 1 && data.itemLabel.size() <= 80))
+        && (!('quantity' in data) || (data.quantity is int && data.quantity >= 1 && data.quantity <= 999999))
+        && (!('pokemon' in data) || data.pokemon is map)
         && data.claimed is bool
         && data.createdAt is timestamp
         && (!('claimedAt' in data) || data.claimedAt is timestamp);
@@ -291,6 +609,129 @@ service cloud.firestore {
           && exists(/databases/$(database)/documents/users/$(userId));
         allow delete: if isValidId(userId) && isValidId(giftId) && isAdmin();
       }
+
+      // 2c. Market Deliveries (Atomic cross-player sale payouts & won auction items)
+      match /market_deliveries/{deliveryId} {
+        allow get: if isValidId(userId)
+          && isValidId(deliveryId)
+          && (isOwner(userId) || isAdmin())
+          && exists(/databases/$(database)/documents/users/$(userId));
+        allow list: if isValidId(userId)
+          && (isOwner(userId) || isAdmin())
+          && exists(/databases/$(database)/documents/users/$(userId));
+        allow create: if isValidId(userId)
+          && isValidId(deliveryId)
+          && isVerifiedUser()
+          && isValidMarketDelivery(incoming())
+          && incoming().deliveryId == deliveryId
+          && incoming().listingId == deliveryId
+          && incoming().recipientUid == userId
+          && incoming().senderUid == request.auth.uid
+          && incoming().senderUid != userId
+          && incoming().claimed == false
+          && !('claimedAt' in incoming())
+          && incoming().createdAt == request.time
+          && exists(/databases/$(database)/documents/users/$(userId))
+          && getAfter(/databases/$(database)/documents/market_listings/$(deliveryId)).data.status == 'sold'
+          && (
+            (incoming().kind == 'sale_payout'
+              && get(/databases/$(database)/documents/market_listings/$(deliveryId)).data.sellerUid == userId
+              && incoming().currency == get(/databases/$(database)/documents/market_listings/$(deliveryId)).data.currency
+              && incoming().amount == getAfter(/databases/$(database)/documents/market_listings/$(deliveryId)).data.soldPrice)
+            ||
+            (incoming().kind == 'auction_won'
+              && get(/databases/$(database)/documents/market_listings/$(deliveryId)).data.sellerUid == request.auth.uid
+              && getAfter(/databases/$(database)/documents/market_listings/$(deliveryId)).data.buyerUid == userId
+              && incoming().currency == get(/databases/$(database)/documents/market_listings/$(deliveryId)).data.currency
+              && incoming().amount == getAfter(/databases/$(database)/documents/market_listings/$(deliveryId)).data.soldPrice)
+          );
+        allow update: if isValidId(userId)
+          && isValidId(deliveryId)
+          && isValidMarketDelivery(incoming())
+          && (isOwner(userId) || isAdmin())
+          && existing().claimed == false
+          && incoming().claimed == true
+          && incoming().claimedAt == request.time
+          && incoming().deliveryId == existing().deliveryId
+          && incoming().kind == existing().kind
+          && incoming().listingId == existing().listingId
+          && incoming().senderUid == existing().senderUid
+          && incoming().senderName == existing().senderName
+          && incoming().recipientUid == existing().recipientUid
+          && incoming().recipientName == existing().recipientName
+          && incoming().currency == existing().currency
+          && incoming().amount == existing().amount
+          && incoming().label == existing().label
+          && incoming().createdAt == existing().createdAt
+          && incoming().diff(existing()).affectedKeys().hasOnly(['claimed', 'claimedAt'])
+          && exists(/databases/$(database)/documents/users/$(userId));
+        allow delete: if isValidId(userId) && isValidId(deliveryId) && isAdmin();
+      }
+    }
+
+    // 2d. Shared Player-to-Player Marketplace Listings
+    match /market_listings/{listingId} {
+      allow get: if isValidId(listingId) && isVerifiedUser();
+      allow list: if isVerifiedUser() && resource.data.status == 'active';
+      allow create: if isValidId(listingId)
+        && isVerifiedUser()
+        && isValidMarketListing(incoming())
+        && incoming().id == listingId
+        && incoming().sellerUid == request.auth.uid
+        && incoming().status == 'active'
+        && incoming().bids.size() == 0
+        && !('buyerUid' in incoming())
+        && !('buyerName' in incoming())
+        && !('soldPrice' in incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && exists(/databases/$(database)/documents/users/$(request.auth.uid));
+      allow update: if isValidId(listingId)
+        && isVerifiedUser()
+        && isValidMarketListing(incoming())
+        && existing().status == 'active'
+        && incoming().id == existing().id
+        && incoming().sellerUid == existing().sellerUid
+        && incoming().sellerName == existing().sellerName
+        && incoming().category == existing().category
+        && incoming().currency == existing().currency
+        && incoming().price == existing().price
+        && incoming().saleMode == existing().saleMode
+        && incoming().createdAtMs == existing().createdAtMs
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          // Action: Real player places auction bid
+          (existing().saleMode == 'auction'
+            && request.auth.uid != existing().sellerUid
+            && incoming().status == 'active'
+            && incoming().bids.size() == existing().bids.size() + 1
+            && incoming().diff(existing()).affectedKeys().hasOnly(['bids', 'updatedAt']))
+          ||
+          // Action: Real player buys instant listing + atomically writes seller payout delivery
+          (existing().saleMode == 'instant'
+            && request.auth.uid != existing().sellerUid
+            && incoming().status == 'sold'
+            && incoming().buyerUid == request.auth.uid
+            && incoming().soldPrice == existing().price
+            && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'buyerUid', 'buyerName', 'soldPrice', 'updatedAt'])
+            && existsAfter(/databases/$(database)/documents/users/$(existing().sellerUid)/market_deliveries/$(listingId)))
+          ||
+          // Action: Seller accepts auction bid + atomically delivers won item to winning bidder
+          (existing().saleMode == 'auction'
+            && request.auth.uid == existing().sellerUid
+            && existing().bids.size() > 0
+            && incoming().status == 'sold'
+            && incoming().buyerUid != existing().sellerUid
+            && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'buyerUid', 'buyerName', 'soldPrice', 'updatedAt'])
+            && existsAfter(/databases/$(database)/documents/users/$(incoming().buyerUid)/market_deliveries/$(listingId)))
+          ||
+          // Action: Seller or Admin cancels active listing
+          ((request.auth.uid == existing().sellerUid || isAdmin())
+            && incoming().status == 'cancelled'
+            && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']))
+        );
+      allow delete: if isValidId(listingId) && isAdmin();
     }
 
     // 3. Public Non-PII Trainer Profiles (Ranking & Public Cards)
@@ -316,8 +757,165 @@ service cloud.firestore {
           'heroBanner',
           'clanTag',
           'vipTier',
+          'arenaElo',
+          'teamPower',
+          'badgesCount',
+          'dexCount',
+          'aceSlug',
+          'aceShiny',
           'updatedAt'
         ]);
+    }
+
+    // 4. Real-Player Friend Threads & Private Direct Messaging
+    match /friend_threads/{threadId} {
+      allow get: if isValidId(threadId)
+        && isVerifiedUser()
+        && (request.auth.uid in existing().participants || isAdmin());
+      allow list: if isVerifiedUser() && request.auth.uid in resource.data.participants;
+      allow create: if isValidId(threadId)
+        && isVerifiedUser()
+        && isValidFriendThread(incoming())
+        && incoming().threadId == threadId
+        && request.auth.uid in incoming().participants
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && exists(/databases/$(database)/documents/users/$(incoming().participantA))
+        && exists(/databases/$(database)/documents/users/$(incoming().participantB));
+      allow update: if isValidId(threadId)
+        && isVerifiedUser()
+        && isValidFriendThread(incoming())
+        && request.auth.uid in existing().participants
+        && incoming().threadId == existing().threadId
+        && incoming().participants == existing().participants
+        && incoming().participantA == existing().participantA
+        && incoming().participantB == existing().participantB
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'namesByUid',
+          'metaByUid',
+          'lastMessageText',
+          'lastMessageSenderUid',
+          'lastMessageAtMs',
+          'updatedAt'
+        ]);
+      allow delete: if isValidId(threadId)
+        && isVerifiedUser()
+        && (request.auth.uid in existing().participants || isAdmin());
+
+      match /messages/{messageId} {
+        allow get, list: if isValidId(threadId)
+          && isVerifiedUser()
+          && exists(/databases/$(database)/documents/friend_threads/$(threadId))
+          && request.auth.uid in get(/databases/$(database)/documents/friend_threads/$(threadId)).data.participants;
+        allow create: if isValidId(threadId)
+          && isValidId(messageId)
+          && isVerifiedUser()
+          && isValidFriendDirectMessage(incoming())
+          && incoming().id == messageId
+          && incoming().threadId == threadId
+          && incoming().senderUid == request.auth.uid
+          && incoming().createdAt == request.time
+          && exists(/databases/$(database)/documents/friend_threads/$(threadId))
+          && request.auth.uid in get(/databases/$(database)/documents/friend_threads/$(threadId)).data.participants;
+        allow delete: if isValidId(threadId)
+          && isValidId(messageId)
+          && isVerifiedUser()
+          && (existing().senderUid == request.auth.uid || isAdmin());
+      }
+    }
+
+    // 5. Shared Multiplayer Clans (Bounded 30-member roster & shared treasury/EXP)
+    match /clans/{clanId} {
+      allow get: if isValidId(clanId) && isVerifiedUser();
+      allow list: if isVerifiedUser() && resource.data.maxMembers == 30;
+      allow create: if isValidId(clanId)
+        && isVerifiedUser()
+        && isValidCloudClan(incoming())
+        && incoming().id == clanId
+        && incoming().leaderUid == request.auth.uid
+        && request.auth.uid in incoming().memberUids
+        && incoming().memberUids.size() == 1
+        && incoming().members.size() == 1
+        && incoming().invitedUids.size() == 0
+        && incoming().pendingInvites.size() == 0
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && exists(/databases/$(database)/documents/users/$(request.auth.uid));
+      allow update: if isValidId(clanId)
+        && isVerifiedUser()
+        && isValidCloudClan(incoming())
+        && incoming().id == existing().id
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          // Action: Player joins an open or invited clan within member cap
+          (!(request.auth.uid in existing().memberUids)
+            && request.auth.uid in incoming().memberUids
+            && incoming().memberUids.size() == existing().memberUids.size() + 1
+            && incoming().members.size() == existing().members.size() + 1
+            && existing().memberUids.size() < existing().maxMembers
+            && incoming().leaderUid == existing().leaderUid
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'memberUids',
+              'members',
+              'level',
+              'invitedUids',
+              'pendingInvites',
+              'updatedAt'
+            ]))
+          ||
+          // Action: Existing member donates gold or earns Clan EXP
+          (request.auth.uid in existing().memberUids
+            && request.auth.uid in incoming().memberUids
+            && incoming().leaderUid == existing().leaderUid
+            && incoming().memberUids == existing().memberUids
+            && incoming().treasuryGold >= existing().treasuryGold
+            && incoming().exp >= existing().exp
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'members',
+              'exp',
+              'level',
+              'treasuryGold',
+              'updatedAt'
+            ]))
+          ||
+          // Action: Non-leader member leaves clan
+          (request.auth.uid in existing().memberUids
+            && request.auth.uid != existing().leaderUid
+            && !(request.auth.uid in incoming().memberUids)
+            && incoming().leaderUid == existing().leaderUid
+            && incoming().memberUids.size() == existing().memberUids.size() - 1
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'memberUids',
+              'members',
+              'level',
+              'subLeaderUid',
+              'subLeaderName',
+              'updatedAt'
+            ]))
+          ||
+          // Action: Leader, Subleader, or Admin recruits/invites or manages roles/roster
+          ((request.auth.uid == existing().leaderUid
+              || ('subLeaderUid' in existing() && request.auth.uid == existing().subLeaderUid)
+              || isAdmin())
+            && incoming().leaderUid == existing().leaderUid
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'memberUids',
+              'members',
+              'level',
+              'subLeaderUid',
+              'subLeaderName',
+              'invitedUids',
+              'pendingInvites',
+              'motto',
+              'updatedAt'
+            ]))
+        );
+      allow delete: if isValidId(clanId)
+        && isVerifiedUser()
+        && (request.auth.uid == existing().leaderUid || isAdmin());
     }
   }
 }

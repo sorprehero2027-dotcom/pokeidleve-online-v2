@@ -288,7 +288,7 @@ export const AtlasModal: React.FC<AtlasModalProps> = ({
                 {tr(lang, '¿A DÓNDE VAMOS? · ATLAS DE CAZA')}
               </h2>
               <p className="text-xs text-slate-300">
-                Kanto (Nv. 1–116) · Johto desde Entrenador Nv. 120 (Nv. 120–210) · 11 Santuarios Legendarios
+                Kanto (Nv. 1–116) · Johto desde Entrenador Nv. 120 (Nv. 120–220) · 11 Santuarios Legendarios
               </p>
             </div>
           </div>
@@ -508,8 +508,8 @@ export const AtlasModal: React.FC<AtlasModalProps> = ({
                 </span>
                 <span className="text-slate-300 ml-2">
                   {playerLevel >= 120
-                    ? 'Caza Pokémon de 2ª Generación agrupados por etapa desde Nv. 120 hasta Nv. 210.'
-                    : 'Sube de nivel derrotando Pokémon de Kanto (Nv. 1–100) para cruzar hacia Johto Nv. 120+.'}
+                    ? 'Caza Pokémon de 2ª Generación agrupados por etapa y clase desde Nv. 120 hasta Nv. 220.'
+                    : 'Sube de nivel derrotando Pokémon de Kanto (Nv. 1–116) para cruzar hacia Johto Nv. 120+.'}
                 </span>
               </div>
             </div>
@@ -647,7 +647,7 @@ export const AtlasModal: React.FC<AtlasModalProps> = ({
                               : getPokemonAnimUrl(z.featuredSlug)
                           }
                           alt={z.name}
-                          className={`h-16 w-16 object-contain pixelated ${isLocked ? 'opacity-65 grayscale-[40%]' : ''}`}
+                          className="h-16 w-16 object-contain pixelated"
                         />
                         {z.stageLabel && (
                           <span className="absolute bottom-1 right-1.5 text-[9px] font-bold bg-slate-950/90 text-slate-200 px-1.5 py-0.5 rounded border border-slate-700">
@@ -734,9 +734,7 @@ export const AtlasModal: React.FC<AtlasModalProps> = ({
                       <img
                         src={getPokemonAnimUrl(sp.slug)}
                         alt={sp.name}
-                        className={`relative z-10 w-20 h-20 object-contain pixelated group-hover:scale-110 transition-transform drop-shadow-[0_6px_8px_rgba(0,0,0,0.65)] ${
-                          isLocked || legCooldownMs > 0 ? 'opacity-70' : ''
-                        }`}
+                        className="relative z-10 w-20 h-20 object-contain pixelated group-hover:scale-110 transition-transform drop-shadow-[0_6px_8px_rgba(0,0,0,0.65)]"
                       />
 
                       <span className="font-mono-num absolute top-1.5 left-2 z-10 text-[10px] font-bold bg-slate-950/80 text-cyan-200 px-1.5 py-0.5 rounded">

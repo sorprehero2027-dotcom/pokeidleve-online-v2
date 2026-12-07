@@ -10,6 +10,7 @@ import {
   Hand,
   LogOut,
   Plus,
+  RefreshCw,
   Shield,
   Trash2,
   Trophy,
@@ -19,6 +20,7 @@ import {
   X,
   Zap,
 } from 'lucide-react';
+import { CloudPublicTrainer } from '../lib/cloudSave';
 import {
   ArenaState,
   CharacterGender,
@@ -160,6 +162,12 @@ interface CompeteGuildModalProps {
   onClaimClanChest: () => void;
   onClaimClanWeeklyChallenge?: (challengeId: string) => void;
   onClaimClanWeeklyChest?: () => void;
+  isCloudSession?: boolean;
+  cloudUid?: string | null;
+  cloudRankingTrainers?: CloudPublicTrainer[];
+  cloudRankingLoading?: boolean;
+  onRefreshCloudRanking?: () => void;
+  cloudClans?: ClanDef[];
   onClose: () => void;
 }
 
@@ -248,6 +256,12 @@ export const CompeteGuildModal: React.FC<CompeteGuildModalProps> = ({
   onClaimClanChest,
   onClaimClanWeeklyChallenge,
   onClaimClanWeeklyChest,
+  isCloudSession = false,
+  cloudUid = null,
+  cloudRankingTrainers = [],
+  cloudRankingLoading = false,
+  onRefreshCloudRanking,
+  cloudClans = [],
   onClose,
 }) => {
   const [tab, setTab] = useState<CompeteTab>(initialTab);
@@ -272,6 +286,12 @@ export const CompeteGuildModal: React.FC<CompeteGuildModalProps> = ({
     }, 1900);
     return () => clearTimeout(t);
   }, [preBattleSplash]);
+
+  useEffect(() => {
+    if (tab === 'ranking' && isCloudSession) {
+      onRefreshCloudRanking?.();
+    }
+  }, [tab, isCloudSession, onRefreshCloudRanking]);
 
   const [clanNameInput, setClanNameInput] = useState('');
   const [clanTagInput, setClanTagInput] = useState('');
@@ -704,7 +724,8 @@ export const CompeteGuildModal: React.FC<CompeteGuildModalProps> = ({
   const leaderboard = useMemo(() => {
     const playerAce = team[0]?.speciesSlug ?? 'pikachu';
     const playerAceShiny = Boolean(team[0]?.isShiny);
-    const entries: {
+    type LeaderboardRow = {
+      key: string;
       name: string;
       isPlayer: boolean;
       level: number;
@@ -716,83 +737,55 @@ export const CompeteGuildModal: React.FC<CompeteGuildModalProps> = ({
       outfit: TrainerOutfitId;
       aceSlug: string;
       aceShiny?: boolean;
-    }[] = [
-      {
-        name: playerName,
-        isPlayer: true,
-        level: playerLevel,
-        power: teamPower,
-        badges: arenaState.defeatedLeaderIds.length,
-        elo: arenaState.elo,
-        dex: discoveredCount,
-        gender: heroGender,
-        outfit: heroOutfit,
-        aceSlug: playerAce,
-        aceShiny: playerAceShiny,
-      },
-      {
-        name: 'Red_Kanto',
-        isPlayer: false,
-        level: 145,
-        power: 11200,
-        badges: 8,
-        elo: 1840,
-        dex: 249,
-        gender: 'male',
-        outfit: 'poke_ace',
-        aceSlug: 'charizard',
-      },
-      {
-        name: 'Lance_Dragon',
-        isPlayer: false,
-        level: 118,
-        power: 8950,
-        badges: 7,
-        elo: 1620,
-        dex: 215,
-        gender: 'male',
-        outfit: 'royal',
-        aceSlug: 'dragonite',
-      },
-      {
-        name: 'Cintia_Shiny',
-        isPlayer: false,
-        level: 96,
-        power: 7200,
-        badges: 6,
-        elo: 1480,
-        dex: 194,
-        gender: 'female',
-        outfit: 'tuxedo',
-        aceSlug: 'espeon',
-        aceShiny: true,
-      },
-      {
-        name: 'Brock_Plateada',
-        isPlayer: false,
-        level: 54,
-        power: 3650,
-        badges: 4,
-        elo: 1240,
-        dex: 120,
-        gender: 'male',
-        outfit: 'knight',
-        aceSlug: 'onix',
-      },
-      {
-        name: 'Misty_Celeste',
-        isPlayer: false,
-        level: 38,
-        power: 2450,
-        badges: 2,
-        elo: 1110,
-        dex: 82,
-        gender: 'female',
-        outfit: 'classic',
-        aceSlug: 'starmie',
-      },
-    ];
-    return entries.sort((a, b) => b.elo + b.power * 0.08 - (a.elo + a.power * 0.08));
+      clanTag?: string;
+    };
+
+    const playerEntry: LeaderboardRow = {
+      key: cloudUid ?? `local:${playerName}`,
+      name: playerName,
+      isPlayer: true,
+      level: playerLevel,
+      power: teamPower,
+      badges: arenaState.defeatedLeaderIds.length,
+      elo: arenaState.elo,
+      dex: discoveredCount,
+      gender: heroGender,
+      outfit: heroOutfit,
+      aceSlug: playerAce,
+      aceShiny: playerAceShiny,
+      clanTag: clanState.activeClan?.tag,
+    };
+
+    if (isCloudSession) {
+      const normalizedSelfName = playerName.trim().toLowerCase();
+      const cloudEntries: LeaderboardRow[] = cloudRankingTrainers
+        .filter(
+          (t) =>
+            (!cloudUid || t.uid !== cloudUid) &&
+            t.playerName.trim().toLowerCase() !== normalizedSelfName
+        )
+        .map((t) => ({
+          key: t.uid,
+          name: t.playerName,
+          isPlayer: false,
+          level: Math.max(1, t.playerLevel),
+          power: t.teamPower ?? Math.max(t.trainerRankScore * 2, t.playerLevel * 45),
+          badges: t.badgesCount ?? 0,
+          elo: t.arenaElo ?? 1000,
+          dex: t.dexCount ?? 0,
+          gender: t.heroGender,
+          outfit: (t.heroOutfit as TrainerOutfitId) || 'classic',
+          aceSlug: t.aceSlug && t.aceSlug in POKEMON_BY_SLUG ? t.aceSlug : 'pikachu',
+          aceShiny: Boolean(t.aceShiny),
+          clanTag: t.clanTag,
+        }));
+      return [playerEntry, ...cloudEntries].sort(
+        (a, b) => b.elo + b.power * 0.08 - (a.elo + a.power * 0.08)
+      );
+    }
+
+    // Keep Ranking Global clean with real cloud players only (no hardcoded NPCs)
+    return [playerEntry];
   }, [
     playerName,
     playerLevel,
@@ -803,6 +796,10 @@ export const CompeteGuildModal: React.FC<CompeteGuildModalProps> = ({
     heroGender,
     heroOutfit,
     team,
+    clanState.activeClan?.tag,
+    isCloudSession,
+    cloudUid,
+    cloudRankingTrainers,
   ]);
 
   return (
@@ -1493,20 +1490,49 @@ export const CompeteGuildModal: React.FC<CompeteGuildModalProps> = ({
           ) : tab === 'ranking' ? (
             <div className="space-y-4">
               <div className="p-3 rounded-xl bg-gradient-to-r from-[#092140] via-[#0d2d57] to-[#092140] border border-cyan-500/35 flex flex-wrap items-center justify-between gap-2 text-xs">
-                <div className="flex items-center gap-2 text-slate-200">
+                <div className="flex items-center gap-2 text-slate-200 min-w-0">
                   <Trophy className="w-4 h-4 text-amber-300 shrink-0" />
                   <span>
-                    Clasificación actualizada en vivo según tu <strong className="text-amber-300">ELO de Arena</strong>,{' '}
-                    <strong className="text-cyan-300">Poder de Equipo</strong>, Medallas de Liga y Pokédex.
+                    {isCloudSession ? (
+                      <>
+                        Clasificación real en la nube según <strong className="text-amber-300">ELO de Arena</strong>,{' '}
+                        <strong className="text-cyan-300">Poder de Equipo</strong>, Medallas y Pokédex.
+                      </>
+                    ) : (
+                      <>
+                        Modo invitado: inicia sesión con <strong className="text-emerald-300">Google</strong> para competir en el Ranking Global real con otros entrenadores.
+                      </>
+                    )}
                   </span>
                 </div>
-                <span className="font-mono-num text-[11px] font-bold text-cyan-200 px-2.5 py-0.5 rounded bg-slate-950/75 border border-cyan-500/30">
-                  Tu puesto: #{leaderboard.findIndex((r) => r.isPlayer) + 1} / {leaderboard.length}
-                </span>
+                <div className="flex items-center gap-2 shrink-0">
+                  {isCloudSession && onRefreshCloudRanking && (
+                    <button
+                      type="button"
+                      disabled={cloudRankingLoading}
+                      onClick={onRefreshCloudRanking}
+                      className="px-2.5 py-1 rounded-lg bg-slate-900 hover:bg-slate-800 border border-cyan-500/40 text-cyan-200 font-bold text-[11px] flex items-center gap-1 cursor-pointer disabled:opacity-50"
+                    >
+                      <RefreshCw className={`w-3 h-3 ${cloudRankingLoading ? 'animate-spin' : ''}`} />
+                      <span>{cloudRankingLoading ? 'Cargando...' : 'Actualizar'}</span>
+                    </button>
+                  )}
+                  <span className="font-mono-num text-[11px] font-bold text-cyan-200 px-2.5 py-0.5 rounded bg-slate-950/75 border border-cyan-500/30">
+                    Tu puesto: #{leaderboard.findIndex((r) => r.isPlayer) + 1} / {leaderboard.length}
+                  </span>
+                </div>
               </div>
 
               {/* Top 3 Podium with Custom Numbered Medal Icons + Trainer & Ace Showcase */}
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 items-end pt-1">
+              <div
+                className={`grid gap-3 items-end pt-1 ${
+                  leaderboard.length === 1
+                    ? 'grid-cols-1 max-w-md mx-auto'
+                    : leaderboard.length === 2
+                      ? 'grid-cols-1 sm:grid-cols-2 max-w-2xl mx-auto'
+                      : 'grid-cols-1 sm:grid-cols-3'
+                }`}
+              >
                 {leaderboard.slice(0, 3).map((row, idx) => {
                   const rankNum = (idx + 1) as 1 | 2 | 3;
                   const medalUrl = assets.rankMedalUrls[rankNum];
@@ -1536,7 +1562,7 @@ export const CompeteGuildModal: React.FC<CompeteGuildModalProps> = ({
                           };
                   return (
                     <div
-                      key={row.name}
+                      key={row.key}
                       className={`p-3.5 rounded-xl border-2 flex flex-col gap-2.5 transition-all ${podiumMeta.ring} ${
                         row.isPlayer ? 'ring-2 ring-cyan-300' : ''
                       }`}
@@ -1578,6 +1604,11 @@ export const CompeteGuildModal: React.FC<CompeteGuildModalProps> = ({
 
                       <div>
                         <div className="font-display font-extrabold text-sm text-white flex items-center gap-1.5 truncate">
+                          {row.clanTag && (
+                            <span className="font-mono-num px-1 py-0.5 rounded bg-slate-950 border border-amber-400/50 text-amber-300 text-[9px] shrink-0">
+                              [{row.clanTag}]
+                            </span>
+                          )}
                           <span className="truncate">{row.name}</span>
                           {row.isPlayer && (
                             <span className="px-1.5 py-0.5 rounded bg-cyan-500 text-slate-950 text-[9px] font-extrabold shrink-0">
@@ -1612,7 +1643,7 @@ export const CompeteGuildModal: React.FC<CompeteGuildModalProps> = ({
                       assets.heroPortraitUrls[row.gender];
                     return (
                       <div
-                        key={row.name}
+                        key={row.key}
                         className={`p-3 rounded-xl border flex items-center justify-between gap-3 ${
                           row.isPlayer
                             ? 'bg-sky-900/55 border-cyan-300 ring-1 ring-cyan-300'
@@ -1632,6 +1663,11 @@ export const CompeteGuildModal: React.FC<CompeteGuildModalProps> = ({
                           </div>
                           <div className="min-w-0">
                             <div className="font-display font-bold text-sm text-white flex items-center gap-2">
+                              {row.clanTag && (
+                                <span className="font-mono-num px-1 py-0.5 rounded bg-slate-950 border border-amber-400/50 text-amber-300 text-[9px] shrink-0">
+                                  [{row.clanTag}]
+                                </span>
+                              )}
                               <span className="truncate">{row.name}</span>
                               {row.isPlayer && (
                                 <span className="px-1.5 py-0.5 rounded bg-cyan-500 text-slate-950 text-[9px] font-extrabold shrink-0">
@@ -1974,12 +2010,20 @@ export const CompeteGuildModal: React.FC<CompeteGuildModalProps> = ({
                       : activeClan.passive === 'exp_boost'
                         ? `+${passiveVal}% EXP Pokémon`
                         : `+${passiveVal}% Tasa de Captura`;
-                  const isLeader = activeClan.leaderName === playerName;
+                  const isLeader =
+                    activeClan.isCloudClan && cloudUid
+                      ? activeClan.leaderUid === cloudUid
+                      : activeClan.leaderName === playerName;
                   const isSubLeader =
-                    activeClan.subLeaderName === playerName ||
-                    activeClan.members.some(
-                      (m) => (m.isPlayer || m.name === playerName) && m.role === 'Oficial'
-                    );
+                    activeClan.isCloudClan && cloudUid
+                      ? activeClan.subLeaderUid === cloudUid ||
+                        activeClan.members.some(
+                          (m) => m.uid === cloudUid && m.role === 'Oficial'
+                        )
+                      : activeClan.subLeaderName === playerName ||
+                        activeClan.members.some(
+                          (m) => (m.isPlayer || m.name === playerName) && m.role === 'Oficial'
+                        );
                   const subLeaderDisplay =
                     activeClan.subLeaderName ||
                     activeClan.members.find((m) => m.role === 'Oficial')?.name ||
@@ -2353,7 +2397,10 @@ export const CompeteGuildModal: React.FC<CompeteGuildModalProps> = ({
 
                         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2 max-h-[300px] overflow-y-auto pr-1">
                           {activeClan.members.map((mem) => {
-                            const isSelf = Boolean(mem.isPlayer || mem.name === playerName);
+                            const isSelf =
+                              mem.uid && cloudUid
+                                ? mem.uid === cloudUid
+                                : Boolean(mem.isPlayer || mem.name === playerName);
                             return (
                               <div
                                 key={mem.id}
@@ -2604,84 +2651,150 @@ export const CompeteGuildModal: React.FC<CompeteGuildModalProps> = ({
                       </button>
                     </div>
 
-                    {/* Existing Beta Clans List */}
+                    {/* Existing Clans List (Real Cloud Clans when authenticated, Catalog for Guest preview) */}
                     <div className="lg:col-span-7 space-y-2.5">
-                      <div className="flex items-center justify-between">
+                      {isCloudSession && cloudUid && (() => {
+                        const myInvites = cloudClans.filter(
+                          (c) => Array.isArray(c.invitedUids) && c.invitedUids.includes(cloudUid)
+                        );
+                        if (myInvites.length === 0) return null;
+                        return (
+                          <div className="p-3 rounded-xl bg-gradient-to-r from-emerald-950/65 via-[#0a2140] to-cyan-950/55 border border-emerald-400/70 space-y-2">
+                            <div className="text-xs font-extrabold text-emerald-300 flex items-center gap-1.5">
+                              <UserPlus className="w-4 h-4" />
+                              <span>INVITACIONES DE CLAN RECIBIDAS ({myInvites.length})</span>
+                            </div>
+                            <div className="space-y-1.5">
+                              {myInvites.map((invClan) => (
+                                <div
+                                  key={`inv-clan-${invClan.id}`}
+                                  className="px-3 py-2 rounded-lg bg-slate-950/75 border border-emerald-500/35 flex flex-wrap items-center justify-between gap-2 text-xs"
+                                >
+                                  <div className="flex items-center gap-2 min-w-0">
+                                    {renderClanEmblemIcon(invClan.emblem, 'w-6 h-6')}
+                                    <div className="min-w-0">
+                                      <div className="font-bold text-white truncate">
+                                        [{invClan.tag}] {invClan.name}{' '}
+                                        <span className="font-mono-num text-cyan-300 text-[10px]">
+                                          Nv.{invClan.level}
+                                        </span>
+                                      </div>
+                                      <div className="text-[10px] text-slate-300">
+                                        Líder: {invClan.leaderName} · {invClan.members.length}/{invClan.maxMembers} miembros
+                                      </div>
+                                    </div>
+                                  </div>
+                                  <button
+                                    type="button"
+                                    disabled={invClan.members.length >= invClan.maxMembers}
+                                    onClick={() => onJoinClan(invClan)}
+                                    className="px-3 py-1.5 rounded-lg bg-emerald-400 hover:bg-emerald-300 disabled:bg-slate-800 disabled:text-slate-500 text-slate-950 font-extrabold text-xs cursor-pointer"
+                                  >
+                                    Aceptar Invitación
+                                  </button>
+                                </div>
+                              ))}
+                            </div>
+                          </div>
+                        );
+                      })()}
+
+                      <div className="flex items-center justify-between gap-2">
                         <h3 className="font-display font-extrabold text-sm text-cyan-200">
-                          CLANES ACTIVOS EN Beta Oficial V1.0 (HASTA {CLAN_MAX_MEMBERS} MIEMBROS)
+                          {isCloudSession
+                            ? `CLANES REALES EN LA NUBE (HASTA ${CLAN_MAX_MEMBERS} MIEMBROS)`
+                            : `CLANES DE PRÁCTICA (HASTA ${CLAN_MAX_MEMBERS} MIEMBROS)`}
                         </h3>
                         <span className="text-[11px] text-slate-400">
                           Únete o funda el tuyo al Nv.{CLAN_CREATE_MIN_LEVEL}
                         </span>
                       </div>
 
-                      <div className="space-y-2.5">
-                        {BETA_CLANS_CATALOG.map((c) => {
-                          const em =
-                            CLAN_EMBLEMS.find((x) => x.id === c.emblem) ?? CLAN_EMBLEMS[0];
-                          const pv =
-                            CLAN_PASSIVES.find((x) => x.id === c.passive) ?? CLAN_PASSIVES[0];
-                          const pvVal = pv.basePct + (c.level - 1) * pv.perLvPct;
-                          const full = c.members.length >= c.maxMembers;
-                          return (
-                            <div
-                              key={c.id}
-                              className="p-3.5 rounded-xl bg-[#0a2140] border border-cyan-500/40 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
-                            >
-                              <div className="flex items-start gap-3 min-w-0">
-                                <div
-                                  className={`w-12 h-12 rounded-xl border-2 p-1 flex items-center justify-center shrink-0 ${em.accentClass}`}
-                                >
-                                  {renderClanEmblemIcon(c.emblem, 'w-9 h-9')}
-                                </div>
-                                <div className="min-w-0">
-                                  <div className="flex items-center gap-2 flex-wrap">
-                                    <span className="font-mono-num px-1.5 py-0.5 rounded bg-slate-950 border border-amber-400/60 text-amber-300 text-[10px] font-extrabold">
-                                      [{c.tag}]
-                                    </span>
-                                    <span className="font-display font-bold text-sm text-white">
-                                      {c.name}
-                                    </span>
-                                    <span className="font-mono-num text-[10px] font-bold text-cyan-300">
-                                      Nv.{c.level}
-                                    </span>
-                                  </div>
-                                  <p className="text-[11px] text-slate-300 mt-0.5">{c.motto}</p>
-                                  {c.description && (
-                                    <p className="text-[10px] text-cyan-200/80 mt-0.5 line-clamp-1">
-                                      {c.description}
-                                    </p>
-                                  )}
-                                  <div className="flex flex-wrap items-center gap-3 mt-1 text-[10px]">
-                                    <span className="text-emerald-300 font-bold">
-                                      {c.passive === 'gold_hunt'
-                                        ? `+${pvVal}% Oro`
-                                        : c.passive === 'exp_boost'
-                                          ? `+${pvVal}% EXP Pokémon`
-                                          : `+${pvVal}% Captura`}
-                                    </span>
-                                    <span className="text-slate-300 font-mono-num">
-                                      Líder: {c.leaderName}
-                                      {c.subLeaderName ? ` · Sub: ${c.subLeaderName}` : ''}
-                                    </span>
-                                    <span className="text-amber-300 font-mono-num font-bold">
-                                      {c.members.length}/{c.maxMembers} Miembros
-                                    </span>
-                                  </div>
-                                </div>
-                              </div>
+                      {!isCloudSession && (
+                        <div className="p-2.5 rounded-lg bg-amber-950/35 border border-amber-400/45 text-[11px] text-amber-200">
+                          Inicia sesión con Google para fundar y compartir un Clan real en la nube con otros jugadores.
+                        </div>
+                      )}
 
-                              <button
-                                type="button"
-                                disabled={full}
-                                onClick={() => onJoinClan(c)}
-                                className="px-4 py-2 rounded-lg bg-cyan-500 hover:bg-cyan-400 disabled:bg-slate-800 disabled:text-slate-500 text-slate-950 font-extrabold text-xs shrink-0 cursor-pointer"
-                              >
-                                {full ? 'Lleno (30/30)' : 'Unirse al Clan'}
-                              </button>
+                      <div className="space-y-2.5">
+                        {isCloudSession && cloudClans.length === 0 ? (
+                          <div className="p-6 rounded-xl bg-[#0a2140] border border-cyan-500/35 text-center space-y-2">
+                            <Shield className="w-8 h-8 text-cyan-400/70 mx-auto" />
+                            <div className="font-display font-bold text-sm text-white">
+                              Aún no hay Clanes fundados en la nube
                             </div>
-                          );
-                        })}
+                            <p className="text-xs text-slate-300 max-w-md mx-auto">
+                              Al alcanzar Entrenador Nv.{CLAN_CREATE_MIN_LEVEL} podrás fundar el primer Clan real de PokeIdleVe e invitar a tus amigos por su nombre de entrenador.
+                            </p>
+                          </div>
+                        ) : (
+                          (isCloudSession ? cloudClans : BETA_CLANS_CATALOG).map((c) => {
+                            const em =
+                              CLAN_EMBLEMS.find((x) => x.id === c.emblem) ?? CLAN_EMBLEMS[0];
+                            const pv =
+                              CLAN_PASSIVES.find((x) => x.id === c.passive) ?? CLAN_PASSIVES[0];
+                            const pvVal = pv.basePct + (c.level - 1) * pv.perLvPct;
+                            const full = c.members.length >= c.maxMembers;
+                            return (
+                              <div
+                                key={c.id}
+                                className="p-3.5 rounded-xl bg-[#0a2140] border border-cyan-500/40 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                              >
+                                <div className="flex items-start gap-3 min-w-0">
+                                  <div
+                                    className={`w-12 h-12 rounded-xl border-2 p-1 flex items-center justify-center shrink-0 ${em.accentClass}`}
+                                  >
+                                    {renderClanEmblemIcon(c.emblem, 'w-9 h-9')}
+                                  </div>
+                                  <div className="min-w-0">
+                                    <div className="flex items-center gap-2 flex-wrap">
+                                      <span className="font-mono-num px-1.5 py-0.5 rounded bg-slate-950 border border-amber-400/60 text-amber-300 text-[10px] font-extrabold">
+                                        [{c.tag}]
+                                      </span>
+                                      <span className="font-display font-bold text-sm text-white">
+                                        {c.name}
+                                      </span>
+                                      <span className="font-mono-num text-[10px] font-bold text-cyan-300">
+                                        Nv.{c.level}
+                                      </span>
+                                    </div>
+                                    <p className="text-[11px] text-slate-300 mt-0.5">{c.motto}</p>
+                                    {c.description && (
+                                      <p className="text-[10px] text-cyan-200/80 mt-0.5 line-clamp-1">
+                                        {c.description}
+                                      </p>
+                                    )}
+                                    <div className="flex flex-wrap items-center gap-3 mt-1 text-[10px]">
+                                      <span className="text-emerald-300 font-bold">
+                                        {c.passive === 'gold_hunt'
+                                          ? `+${pvVal}% Oro`
+                                          : c.passive === 'exp_boost'
+                                            ? `+${pvVal}% EXP Pokémon`
+                                            : `+${pvVal}% Captura`}
+                                      </span>
+                                      <span className="text-slate-300 font-mono-num">
+                                        Líder: {c.leaderName}
+                                        {c.subLeaderName ? ` · Sub: ${c.subLeaderName}` : ''}
+                                      </span>
+                                      <span className="text-amber-300 font-mono-num font-bold">
+                                        {c.members.length}/{c.maxMembers} Miembros
+                                      </span>
+                                    </div>
+                                  </div>
+                                </div>
+
+                                <button
+                                  type="button"
+                                  disabled={full}
+                                  onClick={() => onJoinClan(c)}
+                                  className="px-4 py-2 rounded-lg bg-cyan-500 hover:bg-cyan-400 disabled:bg-slate-800 disabled:text-slate-500 text-slate-950 font-extrabold text-xs shrink-0 cursor-pointer"
+                                >
+                                  {full ? 'Lleno (30/30)' : 'Unirse al Clan'}
+                                </button>
+                              </div>
+                            );
+                          })
+                        )}
                       </div>
                     </div>
                   </div>

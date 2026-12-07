@@ -37,6 +37,7 @@ import {
 } from './components/MarketModal';
 import { MissionClaimKind, MissionsModal } from './components/MissionsModal';
 import { ProfessionsModal } from './components/ProfessionsModal';
+import { VoteModal } from './components/VoteModal';
 import { WikiModal } from './components/WikiModal';
 import { WorldBossModal } from './components/WorldBossModal';
 import { WorldCanvas } from './components/WorldCanvas';
@@ -228,28 +229,48 @@ import {
   CloudAdminGiftRecord,
   CloudPublicTrainer,
   ensureCloudUserProfile,
+  fetchCloudTrainerLeaderboard,
   fetchCloudTrainersForGift,
+  findCloudTrainerByName,
   loadCloudTrainerSave,
   markCloudAdminGiftClaimed,
   saveCloudTrainerSave,
   sendCloudAdminGift,
   subscribeUnclaimedCloudGifts,
 } from './lib/cloudSave';
+import {
+  acceptCloudMarketBid,
+  buyCloudMarketListing,
+  cancelCloudMarketListing,
+  CloudMarketDeliveryRecord,
+  formatListingLabel,
+  markCloudMarketDeliveryClaimed,
+  placeCloudMarketBid,
+  publishCloudMarketListing,
+  subscribeActiveCloudMarketListings,
+  subscribeUnclaimedMarketDeliveries,
+} from './lib/marketCloud';
+import {
+  CloudFriendThreadRecord,
+  createCloudClan,
+  createOrOpenCloudFriendThread,
+  deleteCloudFriendThread,
+  donateToCloudClan,
+  inviteTrainerToCloudClan,
+  joinCloudClan,
+  leaveOrDisbandCloudClan,
+  manageCloudClanMember,
+  sendCloudFriendDirectMessage,
+  subscribeCloudClanById,
+  subscribeCloudClans,
+  subscribeCloudFriendMessages,
+  subscribeCloudFriendThreads,
+} from './lib/socialCloud';
 
 const LEGACY_SAVE_KEY = 'pokeidleve_save_v1';
 const ACCOUNTS_KEY = 'pokeidleve_accounts_v1';
 const SESSION_KEY = 'pokeidleve_session_v1';
-const MARKET_STORAGE_KEY = 'pokeidleve_market_official_beta_v1';
 const PENDING_GIFTS_STORAGE_KEY = 'pokeidleve_pending_gifts_v1';
-
-const MARKET_BETA_BUYERS = [
-  'Kira_Viento',
-  'Red_Kanto',
-  'Lance_Dragon',
-  'Cintia_Shiny',
-  'Misty_Celeste',
-  'Oro_Johto',
-];
 
 function loadPendingGiftsMap(): Record<string, MailMessage[]> {
   try {
@@ -287,36 +308,6 @@ function consumePendingGiftMailsForAccount(username: string): MailMessage[] {
     return pending;
   } catch {
     return [];
-  }
-}
-
-function loadMarketListings(): MarketListing[] {
-  try {
-    const raw = localStorage.getItem(MARKET_STORAGE_KEY);
-    if (!raw) return [];
-    const parsed = JSON.parse(raw);
-    if (!Array.isArray(parsed) || parsed.length === 0) {
-      return [];
-    }
-    return parsed.filter(
-      (item): item is MarketListing =>
-        Boolean(
-          item &&
-            typeof item.id === 'string' &&
-            !item.id.startsWith('mkt-seed-') &&
-            typeof item.price === 'number'
-        )
-    );
-  } catch {
-    return [];
-  }
-}
-
-function persistMarketListings(listings: MarketListing[]): void {
-  try {
-    localStorage.setItem(MARKET_STORAGE_KEY, JSON.stringify(listings));
-  } catch {
-    // ignore storage quota errors
   }
 }
 
@@ -415,6 +406,8 @@ interface SavedGameState {
   afkHuntCheckpoint?: AfkHuntCheckpoint;
   activeProfession?: ProfessionId | null;
   professionCraftJob?: ProfessionCraftJob | null;
+  lastVoteAt?: number;
+  totalVotes?: number;
 }
 
 function createEmptyActiveBoosts(): ActiveBoostState {
@@ -1024,6 +1017,14 @@ function parseSavedStateObject(
             lastActiveAt: parsed.afkHuntCheckpoint.lastActiveAt,
           }
         : undefined,
+    lastVoteAt:
+      typeof parsed.lastVoteAt === 'number' && Number.isFinite(parsed.lastVoteAt)
+        ? parsed.lastVoteAt
+        : 0,
+    totalVotes:
+      typeof parsed.totalVotes === 'number' && Number.isFinite(parsed.totalVotes)
+        ? Math.max(0, Math.floor(parsed.totalVotes))
+        : 0,
   };
 }
 
@@ -1199,10 +1200,10 @@ function createWildMonsterEntity(
   const isBossScale = Boolean(zone.isLegendaryZone && sp.isLegendary);
   const combatStats = computeWildCombatStats(sp, level, rarity, isShiny);
   const scaledMaxHp = isBossScale
-    ? Math.round(combatStats.maxHp * 2)
+    ? Math.round(combatStats.maxHp * 3.4)
     : combatStats.maxHp;
   const scaledAtk = isBossScale
-    ? Math.round(combatStats.atk * 2)
+    ? Math.round(combatStats.atk * 2.75)
     : combatStats.atk;
 
   // +0.5% elite IV roll (1.0% on Legendario rarity) guaranteeing 85%+ total genetics
@@ -1251,7 +1252,7 @@ function createWildMonsterEntity(
     rarityBonusPct: combatStats.rarityBonusPct,
     statPower: {
       atk: scaledAtk,
-      def: combatStats.def,
+      def: isBossScale ? Math.round(combatStats.def * 1.35) : combatStats.def,
       vel: combatStats.vel,
       goldDrop: combatStats.goldDrop,
       expGain: combatStats.expGain,
@@ -1377,8 +1378,8 @@ function createWorldBossMonster(bossSlug: string, playerLv: number): WildMonster
   const sp = POKEMON_BY_SLUG[bossSlug] ?? POKEMON_BY_SLUG.mewtwo;
   const level = Math.max(240, Math.min(265, Math.max(245, playerLv + 12)));
   const baseStats = computeWildCombatStats(sp, level, 'LEGENDARIO', true);
-  const maxHp = Math.max(52_000, Math.round(baseStats.maxHp * 7.2 + playerLv * 280));
-  const atk = Math.round(baseStats.atk * 2.15);
+  const maxHp = Math.max(120_000, Math.round(baseStats.maxHp * 11.5 + playerLv * 450));
+  const atk = Math.round(baseStats.atk * 3.1);
   const wildIvs: BaseStatsBlock = {
     ps: 26 + Math.floor(Math.random() * 6),
     atk: 26 + Math.floor(Math.random() * 6),
@@ -1407,7 +1408,7 @@ function createWorldBossMonster(bossSlug: string, playerLv: number): WildMonster
     rarityBonusPct: Math.max(45, baseStats.rarityBonusPct),
     statPower: {
       atk,
-      def: Math.round(baseStats.def * 1.15),
+      def: Math.round(baseStats.def * 1.45),
       vel: baseStats.vel,
       goldDrop: Math.round(baseStats.goldDrop * 5.5),
       expGain: Math.round(baseStats.expGain * 4.5),
@@ -1573,8 +1574,20 @@ export default function App() {
   const lastCloudSaveAtRef = useRef(0);
   const [pendingCloudGifts, setPendingCloudGifts] = useState<CloudAdminGiftRecord[]>([]);
   const processedCloudGiftIdsRef = useRef<Set<string>>(new Set());
+  const [pendingMarketDeliveries, setPendingMarketDeliveries] = useState<CloudMarketDeliveryRecord[]>([]);
+  const processedMarketDeliveryIdsRef = useRef<Set<string>>(new Set());
+  const [marketActionBusy, setMarketActionBusy] = useState(false);
+  const marketActionBusyRef = useRef(false);
+  const [marketStatusNote, setMarketStatusNote] = useState<{ ok: boolean; text: string } | null>(null);
   const [cloudGiftTrainers, setCloudGiftTrainers] = useState<CloudPublicTrainer[]>([]);
   const [cloudTrainersLoading, setCloudTrainersLoading] = useState(false);
+  const [cloudRankingTrainers, setCloudRankingTrainers] = useState<CloudPublicTrainer[]>([]);
+  const [cloudRankingLoading, setCloudRankingLoading] = useState(false);
+  const [cloudFriendThreads, setCloudFriendThreads] = useState<CloudFriendThreadRecord[]>([]);
+  const [activeFriendThreadId, setActiveFriendThreadId] = useState<string | null>(null);
+  const [activeFriendMessages, setActiveFriendMessages] = useState<FriendChatMessage[]>([]);
+  const [friendsStatusNote, setFriendsStatusNote] = useState<{ ok: boolean; text: string } | null>(null);
+  const [cloudClans, setCloudClans] = useState<ClanDef[]>([]);
 
   const initialSave = useMemo(() => {
     const list = loadStoredAccounts();
@@ -1665,7 +1678,11 @@ export default function App() {
     initialSave?.playerExpPct ?? 0
   );
   const [gold, setGold] = useState(initialSave?.gold ?? 2800);
+  const goldRef = useRef(gold);
+  goldRef.current = gold;
   const [gems, setGems] = useState(initialSave?.gems ?? 5);
+  const gemsRef = useRef(gems);
+  gemsRef.current = gems;
   const [dmenciaBonusGranted, setDmenciaBonusGranted] = useState<boolean>(
     Boolean(initialSave?.dmenciaBonusGranted)
   );
@@ -1714,6 +1731,17 @@ export default function App() {
   const [lastCalendarClaimAt, setLastCalendarClaimAt] = useState<number>(
     initialSave?.lastCalendarClaimAt ?? 0
   );
+  const [lastVoteAt, setLastVoteAt] = useState<number>(
+    initialSave?.lastVoteAt ?? 0
+  );
+  const lastVoteAtRef = useRef(lastVoteAt);
+  lastVoteAtRef.current = lastVoteAt;
+  const [totalVotes, setTotalVotes] = useState<number>(
+    initialSave?.totalVotes ?? 0
+  );
+  const [voteStatusNote, setVoteStatusNote] = useState<string | null>(null);
+  const voteClaimInFlightRef = useRef(false);
+  const deliveredVoteIdsRef = useRef<Set<string>>(new Set());
   const [defeatedLegendaryUntil, setDefeatedLegendaryUntil] = useState<
     Record<string, number>
   >(() => initialSave?.defeatedLegendaryUntil ?? {});
@@ -1926,12 +1954,12 @@ export default function App() {
     }
     setHelper(next);
   }, []);
-  const [marketListings, setMarketListings] = useState<MarketListing[]>(() =>
-    loadMarketListings()
-  );
+  const [marketListings, setMarketListings] = useState<MarketListing[]>([]);
   const [marketSoldHistory, setMarketSoldHistory] = useState<MarketSoldRecord[]>(
     () => initialSave?.marketSoldHistory ?? []
   );
+  const marketSoldHistoryRef = useRef(marketSoldHistory);
+  marketSoldHistoryRef.current = marketSoldHistory;
   const [lastSavedAt, setLastSavedAt] = useState<string | null>(
     initialSave?.savedAt ?? null
   );
@@ -2180,10 +2208,12 @@ export default function App() {
       setWildBanners((prev) => [...prev.slice(-3), entry]);
       window.setTimeout(() => {
         setWildBanners((prev) => prev.filter((b) => b.id !== id));
-      }, 5500);
+      }, 6500);
     },
     []
   );
+  const pushWildBannerRef = useRef(pushWildBanner);
+  pushWildBannerRef.current = pushWildBanner;
 
   const awardPassExp = useCallback((gain: number) => {
     setPassExp((prev) => {
@@ -2396,6 +2426,8 @@ export default function App() {
       missions: missionsState,
       activeProfession,
       professionCraftJob,
+      lastVoteAt,
+      totalVotes,
       afkHuntCheckpoint:
         helper.enabled &&
         helper.autoHunt &&
@@ -2453,6 +2485,8 @@ export default function App() {
     missionsState,
     activeProfession,
     professionCraftJob,
+    lastVoteAt,
+    totalVotes,
   ]);
   const buildSavePayloadRef = useRef(buildSavePayload);
   buildSavePayloadRef.current = buildSavePayload;
@@ -2538,6 +2572,8 @@ export default function App() {
     });
     setClaimedDays(data.claimedDays);
     setLastCalendarClaimAt(data.lastCalendarClaimAt ?? 0);
+    setLastVoteAt(data.lastVoteAt ?? 0);
+    setTotalVotes(data.totalVotes ?? 0);
     setPassLevel(data.passLevel);
     passLevelRef.current = data.passLevel;
     setPassExp(data.passExp);
@@ -2582,6 +2618,16 @@ export default function App() {
           payload.vipState?.activeTier && payload.vipState.expiresAt > Date.now()
             ? payload.vipState.activeTier
             : undefined;
+        const teamCreatures = payload.creatures.filter((c) => c.inTeam);
+        const rosterForPower =
+          teamCreatures.length > 0 ? teamCreatures : payload.creatures.slice(0, 6);
+        const teamPower = rosterForPower.reduce((acc, c) => {
+          const sp = POKEMON_BY_SLUG[c.speciesSlug];
+          if (!sp) return acc;
+          const st = computeEquippedCreatureStats(c, sp);
+          return acc + st.ps + st.atk + st.def + st.spAtk + st.spDef + st.vel;
+        }, 0);
+        const aceCreature = rosterForPower[0];
         await saveCloudTrainerSave(
           uid,
           payload as unknown as Record<string, unknown>,
@@ -2593,6 +2639,14 @@ export default function App() {
             heroOutfit: payload.heroOutfit ?? 'classic',
             heroAura: payload.heroAura ?? 'none',
             heroBanner: payload.heroBanner ?? 'default',
+            arenaElo: payload.arenaState?.elo ?? 1000,
+            teamPower,
+            badgesCount: payload.arenaState?.defeatedLeaderIds?.length ?? 0,
+            dexCount: Array.isArray(payload.discoveredSpecies)
+              ? payload.discoveredSpecies.length
+              : 0,
+            aceSlug: aceCreature?.speciesSlug ?? 'pikachu',
+            aceShiny: Boolean(aceCreature?.isShiny),
             ...(payload.clanState?.activeClan?.tag
               ? { clanTag: payload.clanState.activeClan.tag }
               : {}),
@@ -2861,9 +2915,157 @@ export default function App() {
     refreshCloudGiftTrainers,
   ]);
 
+  const refreshCloudRankingTrainers = useCallback(async () => {
+    if (!cloudUidRef.current && !auth.currentUser?.uid) return;
+    setCloudRankingLoading(true);
+    try {
+      const list = await fetchCloudTrainerLeaderboard(30);
+      setCloudRankingTrainers(list);
+    } catch (err) {
+      console.error('Error cargando Ranking Global en la nube:', err);
+    } finally {
+      setCloudRankingLoading(false);
+    }
+  }, []);
+
   useEffect(() => {
-    persistMarketListings(marketListings);
-  }, [marketListings]);
+    if (!cloudUid) return;
+    if (activeModal === 'compete') {
+      void refreshCloudRankingTrainers();
+    } else if (activeModal === 'friends' || activeModal === 'clan') {
+      void refreshCloudGiftTrainers();
+    }
+  }, [activeModal, cloudUid, refreshCloudGiftTrainers, refreshCloudRankingTrainers]);
+
+  // Live Firestore Market listings + unclaimed deliveries for Google-authenticated trainers
+  useEffect(() => {
+    if (!cloudUid) {
+      setMarketListings([]);
+      setPendingMarketDeliveries([]);
+      return;
+    }
+    const unsubListings = subscribeActiveCloudMarketListings(cloudUid, (listings) => {
+      setMarketListings(listings);
+    });
+    const unsubDeliveries = subscribeUnclaimedMarketDeliveries(cloudUid, (deliveries) => {
+      setPendingMarketDeliveries(deliveries);
+    });
+    return () => {
+      unsubListings();
+      unsubDeliveries();
+    };
+  }, [cloudUid]);
+
+  // Live Firestore Friends & Shared Clans subscriptions
+  useEffect(() => {
+    if (!cloudUid) {
+      setCloudFriendThreads([]);
+      setCloudClans([]);
+      setActiveFriendMessages([]);
+      return;
+    }
+    const unsubThreads = subscribeCloudFriendThreads(cloudUid, (threads) => {
+      setCloudFriendThreads(threads);
+    });
+    const unsubClans = subscribeCloudClans(cloudUid, (clans) => {
+      setCloudClans(clans);
+    });
+    return () => {
+      unsubThreads();
+      unsubClans();
+    };
+  }, [cloudUid]);
+
+  const resolvedActiveFriendId = useMemo(() => {
+    if (
+      activeFriendThreadId &&
+      cloudFriendThreads.some((t) => t.threadId === activeFriendThreadId)
+    ) {
+      return activeFriendThreadId;
+    }
+    return cloudFriendThreads[0]?.threadId ?? null;
+  }, [activeFriendThreadId, cloudFriendThreads]);
+
+  useEffect(() => {
+    if (!cloudUid || activeModal !== 'friends' || !resolvedActiveFriendId) {
+      setActiveFriendMessages([]);
+      return;
+    }
+    return subscribeCloudFriendMessages(resolvedActiveFriendId, cloudUid, (msgs) => {
+      setActiveFriendMessages(msgs);
+    });
+  }, [cloudUid, activeModal, resolvedActiveFriendId]);
+
+  useEffect(() => {
+    const activeClanId = clanState.activeClan?.id;
+    const isCloud = Boolean(clanState.activeClan?.isCloudClan);
+    if (!cloudUid || !activeClanId || !isCloud) return;
+    return subscribeCloudClanById(activeClanId, cloudUid, (updated) => {
+      if (!updated || !(updated.memberUids ?? []).includes(cloudUid)) {
+        setClanState({ ...DEFAULT_CLAN_STATE });
+        pushChat(
+          'Clan',
+          'Sistema',
+          'Tu Clan anterior ya no está activo o fuiste retirado de él.'
+        );
+        return;
+      }
+      setClanState((prev) => {
+        if (!prev.activeClan || prev.activeClan.id !== updated.id) return prev;
+        return { ...prev, activeClan: updated };
+      });
+    });
+  }, [cloudUid, clanState.activeClan?.id, clanState.activeClan?.isCloudClan, pushChat]);
+
+  // Recover membership automatically if the player joined a Cloud Clan from another session/device
+  useEffect(() => {
+    if (!cloudUid || clanState.activeClan) return;
+    const joined = cloudClans.find(
+      (c) => Array.isArray(c.memberUids) && c.memberUids.includes(cloudUid)
+    );
+    if (joined) {
+      setClanState((prev) => ({
+        ...ensureCurrentClanWeekly(prev),
+        activeClan: joined,
+      }));
+    }
+  }, [cloudUid, cloudClans, clanState.activeClan]);
+
+  const effectiveFriends = useMemo<FriendEntry[]>(() => {
+    if (!cloudUid) return friends;
+    const nowMs = Date.now();
+    const byUid = new Map(cloudGiftTrainers.map((t) => [t.uid, t]));
+    return cloudFriendThreads.map((thread) => {
+      const pub = byUid.get(thread.friendUid);
+      const isOnline =
+        typeof pub?.updatedAtMs === 'number' && nowMs - pub.updatedAtMs < 5 * 60_000;
+      const addedDate = new Date(thread.lastMessageAtMs || nowMs).toLocaleDateString('es-ES', {
+        day: '2-digit',
+        month: '2-digit',
+      });
+      return {
+        id: thread.threadId,
+        threadId: thread.threadId,
+        friendUid: thread.friendUid,
+        name: pub?.playerName || thread.friendName,
+        addedAt: addedDate,
+        status: isOnline ? 'En línea' : 'Desconectado',
+        level: pub?.playerLevel ?? thread.friendLevel,
+        avatarGender: pub?.heroGender ?? thread.friendGender,
+        aceSlug: pub?.aceSlug || thread.friendAceSlug || 'pikachu',
+        lastMessageText: thread.lastMessageText,
+        lastMessageAtMs: thread.lastMessageAtMs,
+        messages: thread.threadId === resolvedActiveFriendId ? activeFriendMessages : [],
+      };
+    });
+  }, [
+    cloudUid,
+    friends,
+    cloudGiftTrainers,
+    cloudFriendThreads,
+    resolvedActiveFriendId,
+    activeFriendMessages,
+  ]);
 
   useEffect(() => {
     let cancelled = false;
@@ -2886,6 +3088,31 @@ export default function App() {
       if (finishTimer !== null) window.clearTimeout(finishTimer);
     };
   }, []);
+
+  // Automatically check and deliver confirmed TopIdle vote rewards on entry, focus, and modal open
+  useEffect(() => {
+    if (showIntro || !hasCreatedCharacter || !playerName.trim()) return;
+    void syncAndClaimTopIdleVoteRef.current(false);
+
+    const onFocusOrVisible = () => {
+      if (document.visibilityState === 'visible') {
+        void syncAndClaimTopIdleVoteRef.current(false);
+      }
+    };
+    window.addEventListener('focus', onFocusOrVisible);
+    document.addEventListener('visibilitychange', onFocusOrVisible);
+    return () => {
+      window.removeEventListener('focus', onFocusOrVisible);
+      document.removeEventListener('visibilitychange', onFocusOrVisible);
+    };
+  }, [showIntro, hasCreatedCharacter, playerName]);
+
+  useEffect(() => {
+    if (activeModal === 'vote') {
+      setVoteStatusNote(null);
+      void syncAndClaimTopIdleVoteRef.current(false);
+    }
+  }, [activeModal]);
 
   const handleRegisterAccount = useCallback(
     ({
@@ -2953,7 +3180,7 @@ export default function App() {
         isDmenciaFounder ? 'Botín' : 'Sistema',
         isDmenciaFounder
           ? `¡Bienvenido "${newAcc.username}"! Tu cuenta inició desde 0 con +1.000 Diamantes Rosas acreditados al entrar.`
-          : `Cuenta "${newAcc.username}" creada desde 0. Elige el servidor Beta Oficial V1.0 para entrar.`
+          : `Cuenta "${newAcc.username}" creada desde 0. Elige el servidor Beta Oficial V2.0 para entrar.`
       );
     },
     [accounts, applySavedStateToApp, pushChat]
@@ -3013,6 +3240,10 @@ export default function App() {
       setCloudUid(null);
       processedCloudGiftIdsRef.current.clear();
       setPendingCloudGifts([]);
+      processedMarketDeliveryIdsRef.current.clear();
+      setPendingMarketDeliveries([]);
+      setMarketListings([]);
+      setMarketStatusNote(null);
       setCloudGiftTrainers([]);
       void signOutFirebase();
     }
@@ -3427,6 +3658,102 @@ export default function App() {
     },
     [pushChat]
   );
+
+  const syncAndClaimTopIdleVote = useCallback(
+    async (manual = false) => {
+      const cleanName = (playerName || '').trim();
+      if (!cleanName || cleanName.length < 2) return;
+      if (voteClaimInFlightRef.current) return;
+      voteClaimInFlightRef.current = true;
+      if (manual) {
+        setVoteStatusNote(null);
+      }
+      try {
+        const res = await fetch('/api/votes/claim', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            playerIdentifier: cleanName,
+            clientLastVoteAt: lastVoteAtRef.current,
+          }),
+        });
+        if (!res.ok) {
+          if (manual) {
+            setVoteStatusNote('No se pudo consultar el servidor de votos en este momento.');
+          }
+          return;
+        }
+        const data = (await res.json()) as {
+          claimed?: boolean;
+          lastVoteAt?: number;
+          nextVoteAt?: number;
+          remainingMs?: number;
+          totalVotes?: number;
+          reward?: {
+            voteId: string;
+            confirmedAt: number;
+            gems: number;
+            boosts: string[];
+          };
+        };
+
+        if (typeof data.lastVoteAt === 'number' && data.lastVoteAt > lastVoteAtRef.current) {
+          setLastVoteAt(data.lastVoteAt);
+        }
+        if (typeof data.totalVotes === 'number' && data.totalVotes > 0) {
+          setTotalVotes((prev) => Math.max(prev, data.totalVotes ?? 0));
+        }
+
+        if (data.claimed && data.reward) {
+          const rw = data.reward;
+          if (!deliveredVoteIdsRef.current.has(rw.voteId)) {
+            deliveredVoteIdsRef.current.add(rw.voteId);
+            const gemReward = Math.max(10, Number(rw.gems) || 10);
+            setGems((g) => g + gemReward);
+            activateBoostDirect('boost_poke_exp_1h', 1);
+            activateBoostDirect('boost_trainer_exp_1h', 1);
+            activateBoostDirect('boost_capture_40_1h', 1);
+            setLastVoteAt(rw.confirmedAt || Date.now());
+            soundEngine.playRewardSfx();
+            pushChat(
+              'TopIdle',
+              'Botín',
+              `¡Voto confirmado! Recibiste automáticamente +${gemReward} Gemas Rosadas y Boosts de EXP + Captura (1h).`
+            );
+            setHealBanner(
+              `¡Voto TopIdle confirmado! +${gemReward} Gemas Rosadas y Boosts EXP/Captura 1h activados.`
+            );
+            if (healBannerTimerRef.current) {
+              window.clearTimeout(healBannerTimerRef.current);
+            }
+            healBannerTimerRef.current = window.setTimeout(() => setHealBanner(null), 4600);
+            setVoteStatusNote(
+              `¡Voto confirmado! Se acreditaron +${gemReward} Gemas Rosadas y Boosts EXP + Captura de 1h automáticamente.`
+            );
+          }
+        } else if (manual) {
+          if ((data.remainingMs ?? 0) > 0) {
+            setVoteStatusNote(
+              'Tu voto de 24h ya fue acreditado anteriormente. Vuelve cuando termine el enfriamiento.'
+            );
+          } else {
+            setVoteStatusNote(
+              'Aún no llega la notificación de TopIdle. Completa el voto en topidle.com y vuelve aquí para entrega automática.'
+            );
+          }
+        }
+      } catch {
+        if (manual) {
+          setVoteStatusNote('Error de conexión al verificar el voto con el servidor.');
+        }
+      } finally {
+        voteClaimInFlightRef.current = false;
+      }
+    },
+    [playerName, activateBoostDirect, pushChat]
+  );
+  const syncAndClaimTopIdleVoteRef = useRef(syncAndClaimTopIdleVote);
+  syncAndClaimTopIdleVoteRef.current = syncAndClaimTopIdleVote;
 
   const sendBoostToInventory = useCallback(
     (boostId: BoostItemId, qty = 1) => {
@@ -4137,8 +4464,8 @@ export default function App() {
           status: 'active',
           scheduledStartAt: now,
           includeNpcs,
-          bossHp: worldBossStateRef.current.bossMaxHp ?? 125_000,
-          bossMaxHp: worldBossStateRef.current.bossMaxHp ?? 125_000,
+          bossHp: worldBossStateRef.current.bossMaxHp ?? 220_000,
+          bossMaxHp: worldBossStateRef.current.bossMaxHp ?? 220_000,
           bossLevel: worldBossStateRef.current.bossLevel ?? 250,
           isAuthoritative: true,
           leaderboard: [],
@@ -4202,7 +4529,7 @@ export default function App() {
   );
 
   const handleBuyVipHeldItem = useCallback(
-    (itemId: HeldItemId) => {
+    (itemId: HeldItemId, qty = 1) => {
       if (!isVipActive) {
         pushChat(
           'Tienda VIP',
@@ -4213,34 +4540,36 @@ export default function App() {
       }
       const def = HELD_ITEMS_CATALOG[itemId];
       if (!def) return;
-      if (gems < def.gemCost) {
+      const safeQty = Math.max(1, Math.min(20, Math.floor(qty)));
+      const totalCost = def.gemCost * safeQty;
+      if (gems < totalCost) {
         pushChat(
           'Tienda VIP',
           'Sistema',
-          `Necesitas ${def.gemCost} Gemas Rosadas para comprar ${def.name}.`
+          `Necesitas ${totalCost} Gemas Rosadas para comprar ${safeQty}× ${def.name}.`
         );
         return;
       }
-      setGems((g) => g - def.gemCost);
+      setGems((g) => g - totalCost);
       setInventory((inv) => ({
         ...inv,
         heldItems: {
           ...inv.heldItems,
-          [itemId]: (inv.heldItems[itemId] ?? 0) + 1,
+          [itemId]: (inv.heldItems[itemId] ?? 0) + safeQty,
         },
       }));
       soundEngine.playRewardSfx();
       pushChat(
         'Tienda VIP',
         'Botín',
-        `Compraste 1× ${def.name} por ${def.gemCost} Gemas Rosadas.`
+        `Compraste ${safeQty}× ${def.name} por ${totalCost} Gemas Rosadas.`
       );
     },
     [gems, isVipActive, pushChat]
   );
 
   const handleBuyVipBoost = useCallback(
-    (boostId: BoostItemId) => {
+    (boostId: BoostItemId, qty = 1) => {
       if (!isVipActive) {
         pushChat(
           'Tienda VIP',
@@ -4251,28 +4580,30 @@ export default function App() {
       }
       const def = BOOST_CATALOG[boostId];
       if (!def) return;
-      if (gems < def.gemCost) {
+      const safeQty = Math.max(1, Math.min(20, Math.floor(qty)));
+      const totalCost = def.gemCost * safeQty;
+      if (gems < totalCost) {
         pushChat(
           'Tienda VIP',
           'Sistema',
-          `Necesitas ${def.gemCost} Gemas Rosadas para comprar ${def.name}.`
+          `Necesitas ${totalCost} Gemas Rosadas para comprar ${safeQty}× ${def.name}.`
         );
         return;
       }
-      setGems((g) => g - def.gemCost);
+      setGems((g) => g - totalCost);
       setInventory((inv) => ({
         ...inv,
         boosts: {
           ...createDefaultBoosts(),
           ...(inv.boosts ?? {}),
-          [boostId]: (inv.boosts?.[boostId] ?? 0) + 1,
+          [boostId]: (inv.boosts?.[boostId] ?? 0) + safeQty,
         },
       }));
       soundEngine.playRewardSfx();
       pushChat(
         'Tienda VIP',
         'Botín',
-        `Compraste 1× ${def.name} por ${def.gemCost} Gemas Rosadas (guardado en Mochila → Potenciadores).`
+        `Compraste ${safeQty}× ${def.name} por ${totalCost} Gemas Rosadas (guardado en Mochila → Potenciadores).`
       );
     },
     [gems, isVipActive, pushChat]
@@ -6388,7 +6719,13 @@ export default function App() {
           target.x - heroPosRef.current.x,
           target.y - heroPosRef.current.y
         );
-        if (targetHeroDist > 195) {
+        const maxHeroLeash =
+          currentZone.id === 'world_boss_arena'
+            ? 310
+            : currentZone.isLegendaryZone
+              ? 255
+              : 210;
+        if (targetHeroDist > maxHeroLeash) {
           target = undefined;
           setTargetMonsterId(null);
           if (nowPerf - lastHeroManualMoveAtRef.current < 500) {
@@ -6400,7 +6737,12 @@ export default function App() {
         if (nowPerf - lastHeroManualMoveAtRef.current < 400) {
           return;
         }
-        let bestDist = 135;
+        let bestDist =
+          currentZone.id === 'world_boss_arena'
+            ? 220
+            : currentZone.isLegendaryZone
+              ? 175
+              : 135;
         for (const m of wildMonsters) {
           if (m.hp <= 0 || m.respawnAt > 0) continue;
           const d = Math.hypot(
@@ -6416,7 +6758,11 @@ export default function App() {
       }
       if (!target) return;
 
-      // Enforce strict ~2-meter attack range from companion (~128px) and close hero leash (~170px)
+      const isBigBossTarget =
+        currentZone.id === 'world_boss_arena' ||
+        Boolean(currentZone.isLegendaryZone && target.speciesSlug === currentZone.legendarySlug);
+
+      // Enforce attack range from companion (~128px normal, wider hitbox for big Boss/Legendary sprites)
       const compToTargetDist = Math.hypot(
         target.x - companionPosRef.current.x,
         target.y - companionPosRef.current.y
@@ -6425,7 +6771,9 @@ export default function App() {
         target.x - heroPosRef.current.x,
         target.y - heroPosRef.current.y
       );
-      if (compToTargetDist > 128 || heroToTargetDist > 170) {
+      const maxCompDist = isBigBossTarget ? 185 : 150;
+      const maxHeroDist = isBigBossTarget ? 235 : 190;
+      if (compToTargetDist > maxCompDist || heroToTargetDist > maxHeroDist) {
         if (!isAuto) {
           addFloatText(
             companionPosRef.current.x,
@@ -7494,136 +7842,512 @@ export default function App() {
     []
   );
 
-  const handleBuyMarketListing = useCallback(
-    (listingId: string) => {
-      const target = marketListings.find((l) => l.id === listingId);
-      if (!target) return;
-      if (target.isPlayerSeller || target.sellerName === playerName) return;
+  // Deliver completed real-player Market payouts & won auctions crash-safely
+  useEffect(() => {
+    if (!cloudUid || pendingMarketDeliveries.length === 0) return;
+    const targetUid = cloudUid;
+    const unseen = pendingMarketDeliveries.filter(
+      (d) => !processedMarketDeliveryIdsRef.current.has(d.deliveryId)
+    );
+    if (unseen.length === 0) return;
 
-      if (target.currency === 'gold') {
-        if (gold < target.price) {
-          pushChat('Market', 'Sistema', 'No tienes suficiente Oro para comprar esa oferta.');
-          return;
+    unseen.forEach((d) => processedMarketDeliveryIdsRef.current.add(d.deliveryId));
+
+    let nextGold = goldRef.current;
+    let nextGems = gemsRef.current;
+    let nextCreatures = [...creaturesRef.current];
+    let nextInventory = inventoryRef.current;
+    let nextDiscovered = new Set(discoveredSpecies);
+    let nextShiny = new Set(shinyDiscoveredSpecies);
+    let nextSoldHistory = [...marketSoldHistoryRef.current];
+    let nextMailbox = [...mailboxRef.current];
+    const existingMailIds = new Set(nextMailbox.map((m) => m.id));
+    const existingSoldIds = new Set(nextSoldHistory.map((s) => s.id));
+    let anyChanged = false;
+
+    for (const d of unseen) {
+      const timeLabel = new Date(d.createdAtMs || Date.now()).toLocaleTimeString('es-ES', {
+        hour: '2-digit',
+        minute: '2-digit',
+      });
+      if (d.kind === 'sale_payout') {
+        const mailId = `mkt-payout-${d.deliveryId}`;
+        const soldId = `mkt-sold-${d.deliveryId}`;
+        if (!existingMailIds.has(mailId)) {
+          if (d.currency === 'gold') nextGold += d.amount;
+          else nextGems += d.amount;
+          anyChanged = true;
+
+          if (!existingSoldIds.has(soldId)) {
+            existingSoldIds.add(soldId);
+            nextSoldHistory = [
+              {
+                id: soldId,
+                label: d.label,
+                currency: d.currency,
+                price: d.amount,
+                buyer: d.senderName,
+                at: timeLabel,
+                saleMode: 'instant' as const,
+              },
+              ...nextSoldHistory,
+            ].slice(0, 30);
+          }
+
+          existingMailIds.add(mailId);
+          nextMailbox = [
+            {
+              id: mailId,
+              title: `Venta Completada · ${d.label}`,
+              sender: 'Market Global',
+              body: `${d.senderName} compró tu ${d.label} en el Market por +${d.amount.toLocaleString('es-ES')} ${d.currency === 'gold' ? 'Oro' : 'Gemas Rosadas'}. El pago ya fue acreditado a tu cuenta.`,
+              timestamp: timeLabel,
+              read: false,
+              kind: 'reward',
+              rewardClaimed: true,
+            },
+            ...nextMailbox,
+          ];
+          pushChat(
+            'Market',
+            'Botín',
+            `💰 ¡${d.senderName} compró tu ${d.label} en el Market por +${d.amount.toLocaleString('es-ES')} ${d.currency === 'gold' ? 'Oro' : 'Gemas Rosadas'}!`
+          );
         }
-        setGold((g) => g - target.price);
-      } else {
-        if (gems < target.price) {
-          pushChat('Market', 'Sistema', 'No tienes suficientes Gemas Rosadas para esa compra.');
-          return;
+      } else if (d.kind === 'auction_won') {
+        const mailId = `mkt-win-${d.deliveryId}`;
+        if (!existingMailIds.has(mailId)) {
+          if (d.currency === 'gold') nextGold = Math.max(0, nextGold - d.amount);
+          else nextGems = Math.max(0, nextGems - d.amount);
+          anyChanged = true;
+
+          if (d.pokemon) {
+            const wonPoke = normalizeCreature({
+              ...d.pokemon,
+              uid: `mkt-auc-${d.deliveryId}-${Math.random().toString(36).slice(2, 6)}`,
+              inTeam: false,
+              locked: false,
+            });
+            nextCreatures = [...nextCreatures, wonPoke];
+            nextDiscovered = new Set(nextDiscovered).add(wonPoke.speciesSlug);
+            if (wonPoke.isShiny || wonPoke.hasRainbowGlow) {
+              nextShiny = new Set(nextShiny).add(wonPoke.speciesSlug);
+            }
+          } else if (d.category && d.category !== 'pokemon' && d.itemId) {
+            nextInventory = creditItemToInventory(
+              nextInventory,
+              d.category,
+              d.itemId,
+              Math.max(1, d.quantity ?? 1)
+            );
+          }
+
+          existingMailIds.add(mailId);
+          nextMailbox = [
+            {
+              id: mailId,
+              title: `Subasta Ganada · ${d.label}`,
+              sender: 'Casa de Subastas · Market Global',
+              body: `Ganaste la subasta de ${d.label} de ${d.senderName} por ${d.amount.toLocaleString('es-ES')} ${d.currency === 'gold' ? 'Oro' : 'Gemas Rosadas'}. El premio ya fue entregado en tu cuenta.`,
+              timestamp: timeLabel,
+              read: false,
+              kind: 'reward',
+              rewardClaimed: true,
+            },
+            ...nextMailbox,
+          ];
+          pushChat(
+            'Market',
+            'Botín',
+            `🏆 ¡Ganaste la subasta de ${d.label} de ${d.senderName} por ${d.amount.toLocaleString('es-ES')} ${d.currency === 'gold' ? 'Oro' : 'Gemas'}!`
+          );
         }
-        setGems((gm) => gm - target.price);
+      }
+    }
+
+    if (anyChanged) {
+      goldRef.current = nextGold;
+      gemsRef.current = nextGems;
+      creaturesRef.current = nextCreatures;
+      inventoryRef.current = nextInventory;
+      marketSoldHistoryRef.current = nextSoldHistory;
+      mailboxRef.current = nextMailbox;
+
+      setGold(nextGold);
+      setGems(nextGems);
+      setCreatures(nextCreatures);
+      setInventory(nextInventory);
+      setDiscoveredSpecies(nextDiscovered);
+      setShinyDiscoveredSpecies(nextShiny);
+      setMarketSoldHistory(nextSoldHistory);
+      setMailbox(nextMailbox);
+      soundEngine.playRewardSfx();
+    }
+
+    void (async () => {
+      let safeToAck = !anyChanged;
+      if (anyChanged) {
+        const payload: SavedGameState = {
+          ...buildSavePayloadRef.current(),
+          gold: nextGold,
+          gems: nextGems,
+          creatures: nextCreatures,
+          inventory: nextInventory,
+          discoveredSpecies: Array.from(nextDiscovered),
+          shinyDiscoveredSpecies: Array.from(nextShiny),
+          marketSoldHistory: nextSoldHistory,
+          mailbox: nextMailbox,
+        };
+        if (currentAccountRef.current) {
+          try {
+            localStorage.setItem(
+              getAccountSaveKey(
+                currentAccountRef.current.username,
+                selectedServer ?? 'official_beta'
+              ),
+              JSON.stringify(payload)
+            );
+          } catch {
+            // ignore storage quota errors
+          }
+        }
+        safeToAck = await syncSnapshotToCloud(targetUid, payload, { force: true });
       }
 
-      if (target.category === 'pokemon' && target.pokemon) {
-        const cloned = normalizeCreature({
-          ...target.pokemon,
-          uid: `mkt-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
-          inTeam: false,
-          locked: false,
-        });
-        setCreatures((prev) => [...prev, cloned]);
-        setDiscoveredSpecies((prev) => new Set(prev).add(cloned.speciesSlug));
-        pushChat(
-          'Market',
-          'Botín',
-          `Compraste a ${cloned.nickname} (Nv.${cloned.level}) de ${target.sellerName} por ${target.price.toLocaleString('es-ES')} ${target.currency === 'gold' ? 'Oro' : 'Gemas'}.`
-        );
-      } else if (target.category !== 'pokemon' && target.itemId) {
-        const qty = Math.max(1, target.quantity ?? 1);
-        const cat = target.category;
-        const itemId = target.itemId;
-        setInventory((inv) => creditItemToInventory(inv, cat, itemId, qty));
-        pushChat(
-          'Market',
-          'Botín',
-          `Compraste ${target.itemLabel ?? itemId} x${qty} a ${target.sellerName} por ${target.price.toLocaleString('es-ES')} ${target.currency === 'gold' ? 'Oro' : 'Gemas'}.`
-        );
-      }
-
-      setMarketListings((prev) => prev.filter((l) => l.id !== listingId));
-      soundEngine.playRewardSfx();
-    },
-    [marketListings, playerName, gold, gems, creditItemToInventory, pushChat]
-  );
-
-  const handlePublishMarketPokemon = useCallback(
-    ({ pokemonUid, currency, price, saleMode }: PublishPokemonPayload) => {
-      const cleanPrice = Math.max(1, Math.floor(price));
-      const target = creatures.find((c) => c.uid === pokemonUid);
-      if (!target) return;
-      if (target.locked || target.uid === activeCreatureUid) return;
-      const currentTeamCount = creatures.filter((c) => c.inTeam).length;
-      if (target.inTeam && currentTeamCount <= 1) return;
-
-      setCreatures((prev) => prev.filter((c) => c.uid !== pokemonUid));
-      const mode: MarketSaleMode = saleMode ?? 'instant';
-      const newListing: MarketListing = {
-        id: `mkt-p-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-        category: 'pokemon',
-        currency,
-        price: cleanPrice,
-        saleMode: mode,
-        bids: [],
-        sellerName: playerName,
-        sellerAccount: currentAccount?.username,
-        isPlayerSeller: true,
-        createdAt: Date.now(),
-        pokemon: { ...target, inTeam: false },
-      };
-      setMarketListings((prev) => [newListing, ...prev]);
-      soundEngine.playRewardSfx();
-      pushChat(
-        'Market',
-        'Sistema',
-        `Publicaste a ${target.nickname} (Nv.${target.level}) en ${mode === 'auction' ? 'Subasta' : 'Venta Rápida'} desde ${cleanPrice.toLocaleString('es-ES')} ${currency === 'gold' ? 'Oro' : 'Gemas Rosadas'}.`
-      );
-    },
-    [creatures, activeCreatureUid, playerName, currentAccount?.username, pushChat]
-  );
-
-  const handlePublishMarketItem = useCallback(
-    ({ category, itemId, itemLabel, quantity, currency, price, saleMode }: PublishItemPayload) => {
-      const cleanQty = Math.max(1, Math.floor(quantity));
-      const cleanPrice = Math.max(1, Math.floor(price));
-      let owned = 0;
-
-      if (category === 'ball') owned = inventory.balls[itemId as BallKind] ?? 0;
-      else if (category === 'potion') {
-        if (itemId === 'potion') owned = inventory.potions;
-        else if (itemId === 'super_potion') owned = inventory.superPotions ?? 0;
-        else if (itemId === 'revive_50' || itemId === 'revive_100') {
-          owned = inventory.revives?.[itemId] ?? 0;
-        } else if (itemId === 'antidote' || itemId === 'burn_heal') {
-          owned = inventory.statusHeals?.[itemId] ?? 0;
-        }
-      } else if (category === 'stone') {
-        owned = itemId === 'master_key' ? inventory.masterKeys : (inventory.stones[itemId as EvoStoneId] ?? 0);
-      } else if (category === 'held') owned = inventory.heldItems[itemId as HeldItemId] ?? 0;
-      else if (category === 'berry') owned = inventory.berries[itemId as BerryId] ?? 0;
-      else if (category === 'tm') owned = inventory.tms[itemId] ?? 0;
-      else if (category === 'essence') owned = inventory.essences[itemId as ElementType] ?? 0;
-      else if (category === 'candy') owned = inventory.candies?.[itemId as ElementType] ?? 0;
-
-      if (owned < cleanQty) {
-        pushChat('Market', 'Sistema', 'No tienes suficientes unidades en la mochila.');
+      if (!safeToAck || cloudUidRef.current !== targetUid) {
+        unseen.forEach((d) => processedMarketDeliveryIdsRef.current.delete(d.deliveryId));
         return;
       }
 
-      setInventory((inv) => {
+      await Promise.allSettled(
+        unseen.map((d) => markCloudMarketDeliveryClaimed(targetUid, d.deliveryId))
+      );
+    })();
+  }, [
+    cloudUid,
+    creditItemToInventory,
+    discoveredSpecies,
+    pendingMarketDeliveries,
+    pushChat,
+    selectedServer,
+    shinyDiscoveredSpecies,
+    syncSnapshotToCloud,
+  ]);
+
+  const handleBuyMarketListing = useCallback(
+    async (listingId: string) => {
+      const actorUid = cloudUidRef.current ?? auth.currentUser?.uid;
+      if (!actorUid) {
+        const msg =
+          'Inicia sesión con Google («Continuar con Google») para comprar en el Market Global.';
+        setMarketStatusNote({ ok: false, text: msg });
+        pushChat('Market', 'Sistema', msg);
+        return;
+      }
+      if (marketActionBusyRef.current) return;
+
+      const target = marketListings.find((l) => l.id === listingId);
+      if (!target) {
+        setMarketStatusNote({ ok: false, text: 'Esa publicación ya no está disponible.' });
+        return;
+      }
+      if (target.sellerUid === actorUid || target.isPlayerSeller) {
+        setMarketStatusNote({ ok: false, text: 'No puedes comprar tu propia publicación.' });
+        return;
+      }
+      if (target.saleMode === 'auction') {
+        setMarketStatusNote({ ok: false, text: 'Es una subasta: debes enviar una puja.' });
+        return;
+      }
+
+      if (target.currency === 'gold' && goldRef.current < target.price) {
+        pushChat('Market', 'Sistema', 'No tienes suficiente Oro para comprar esa oferta.');
+        setMarketStatusNote({ ok: false, text: 'No tienes suficiente Oro para comprar esa oferta.' });
+        return;
+      }
+      if (target.currency === 'gems' && gemsRef.current < target.price) {
+        pushChat('Market', 'Sistema', 'No tienes suficientes Gemas Rosadas para esa compra.');
+        setMarketStatusNote({
+          ok: false,
+          text: 'No tienes suficientes Gemas Rosadas para esa compra.',
+        });
+        return;
+      }
+
+      marketActionBusyRef.current = true;
+      setMarketActionBusy(true);
+      setMarketStatusNote(null);
+
+      try {
+        const purchased = await buyCloudMarketListing({
+          listingId,
+          buyerUid: actorUid,
+          buyerName: playerNameRef.current,
+        });
+
+        let nextGold = goldRef.current;
+        let nextGems = gemsRef.current;
+        if (purchased.currency === 'gold') nextGold = Math.max(0, nextGold - purchased.price);
+        else nextGems = Math.max(0, nextGems - purchased.price);
+
+        let nextCreatures = creaturesRef.current;
+        let nextInventory = inventoryRef.current;
+        let nextDiscovered = discoveredSpecies;
+        let nextShiny = shinyDiscoveredSpecies;
+
+        if (purchased.category === 'pokemon' && purchased.pokemon) {
+          const cloned = normalizeCreature({
+            ...purchased.pokemon,
+            uid: `mkt-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+            inTeam: false,
+            locked: false,
+          });
+          nextCreatures = [...nextCreatures, cloned];
+          nextDiscovered = new Set(nextDiscovered).add(cloned.speciesSlug);
+          if (cloned.isShiny || cloned.hasRainbowGlow) {
+            nextShiny = new Set(nextShiny).add(cloned.speciesSlug);
+          }
+          creaturesRef.current = nextCreatures;
+          setCreatures(nextCreatures);
+          setDiscoveredSpecies(nextDiscovered);
+          setShinyDiscoveredSpecies(nextShiny);
+          const msg = `Compraste a ${cloned.nickname} (Nv.${cloned.level}) de ${purchased.sellerName} por ${purchased.price.toLocaleString('es-ES')} ${purchased.currency === 'gold' ? 'Oro' : 'Gemas'}.`;
+          pushChat('Market', 'Botín', msg);
+          setMarketStatusNote({ ok: true, text: msg });
+        } else if (purchased.category !== 'pokemon' && purchased.itemId) {
+          const qty = Math.max(1, purchased.quantity ?? 1);
+          nextInventory = creditItemToInventory(
+            nextInventory,
+            purchased.category,
+            purchased.itemId,
+            qty
+          );
+          inventoryRef.current = nextInventory;
+          setInventory(nextInventory);
+          const msg = `Compraste ${purchased.itemLabel ?? purchased.itemId} x${qty} a ${purchased.sellerName} por ${purchased.price.toLocaleString('es-ES')} ${purchased.currency === 'gold' ? 'Oro' : 'Gemas'}.`;
+          pushChat('Market', 'Botín', msg);
+          setMarketStatusNote({ ok: true, text: msg });
+        }
+
+        goldRef.current = nextGold;
+        gemsRef.current = nextGems;
+        setGold(nextGold);
+        setGems(nextGems);
+        setMarketListings((prev) => prev.filter((l) => l.id !== listingId));
+        soundEngine.playRewardSfx();
+
+        const payload: SavedGameState = {
+          ...buildSavePayloadRef.current(),
+          gold: nextGold,
+          gems: nextGems,
+          creatures: nextCreatures,
+          inventory: nextInventory,
+          discoveredSpecies: Array.from(nextDiscovered),
+          shinyDiscoveredSpecies: Array.from(nextShiny),
+        };
+        if (currentAccountRef.current) {
+          try {
+            localStorage.setItem(
+              getAccountSaveKey(
+                currentAccountRef.current.username,
+                selectedServer ?? 'official_beta'
+              ),
+              JSON.stringify(payload)
+            );
+          } catch {
+            // ignore
+          }
+        }
+        void syncSnapshotToCloud(actorUid, payload, { force: true });
+      } catch (err) {
+        const msg =
+          err instanceof Error
+            ? err.message
+            : 'No se pudo completar la compra en el Market Global.';
+        setMarketStatusNote({ ok: false, text: msg });
+        pushChat('Market', 'Sistema', msg);
+      } finally {
+        marketActionBusyRef.current = false;
+        setMarketActionBusy(false);
+      }
+    },
+    [
+      creditItemToInventory,
+      discoveredSpecies,
+      marketListings,
+      pushChat,
+      selectedServer,
+      shinyDiscoveredSpecies,
+      syncSnapshotToCloud,
+    ]
+  );
+
+  const handlePublishMarketPokemon = useCallback(
+    async ({ pokemonUid, currency, price, saleMode }: PublishPokemonPayload) => {
+      const actorUid = cloudUidRef.current ?? auth.currentUser?.uid;
+      if (!actorUid) {
+        const msg =
+          'Inicia sesión con Google («Continuar con Google») para publicar en el Market Global.';
+        setMarketStatusNote({ ok: false, text: msg });
+        pushChat('Market', 'Sistema', msg);
+        return;
+      }
+      if (marketActionBusyRef.current) return;
+
+      const cleanPrice = Math.max(1, Math.floor(price));
+      const target = creaturesRef.current.find((c) => c.uid === pokemonUid);
+      if (!target) return;
+      if (target.locked || target.uid === activeCreatureUid) return;
+      const currentTeamCount = creaturesRef.current.filter((c) => c.inTeam).length;
+      if (target.inTeam && currentTeamCount <= 1) return;
+
+      const mode: MarketSaleMode = saleMode ?? 'instant';
+      marketActionBusyRef.current = true;
+      setMarketActionBusy(true);
+      setMarketStatusNote(null);
+
+      try {
+        const created = await publishCloudMarketListing({
+          sellerUid: actorUid,
+          sellerName: playerNameRef.current,
+          category: 'pokemon',
+          currency,
+          price: cleanPrice,
+          saleMode: mode,
+          pokemon: { ...target, inTeam: false },
+        });
+
+        const nextCreatures = creaturesRef.current.filter((c) => c.uid !== pokemonUid);
+        creaturesRef.current = nextCreatures;
+        setCreatures(nextCreatures);
+        setMarketListings((prev) =>
+          prev.some((l) => l.id === created.id) ? prev : [created, ...prev]
+        );
+        soundEngine.playRewardSfx();
+        const msg = `Publicaste a ${target.nickname} (Nv.${target.level}) en ${mode === 'auction' ? 'Subasta' : 'Venta Rápida'} por ${cleanPrice.toLocaleString('es-ES')} ${currency === 'gold' ? 'Oro' : 'Gemas Rosadas'}. Ya es visible para todos los jugadores.`;
+        pushChat('Market', 'Sistema', msg);
+        setMarketStatusNote({ ok: true, text: msg });
+
+        const payload: SavedGameState = {
+          ...buildSavePayloadRef.current(),
+          creatures: nextCreatures,
+        };
+        if (currentAccountRef.current) {
+          try {
+            localStorage.setItem(
+              getAccountSaveKey(
+                currentAccountRef.current.username,
+                selectedServer ?? 'official_beta'
+              ),
+              JSON.stringify(payload)
+            );
+          } catch {
+            // ignore
+          }
+        }
+        void syncSnapshotToCloud(actorUid, payload, { force: true });
+      } catch (err) {
+        const msg =
+          err instanceof Error
+            ? err.message
+            : 'No se pudo publicar tu Pokémon en el Market Global.';
+        setMarketStatusNote({ ok: false, text: msg });
+        pushChat('Market', 'Sistema', msg);
+      } finally {
+        marketActionBusyRef.current = false;
+        setMarketActionBusy(false);
+      }
+    },
+    [activeCreatureUid, pushChat, selectedServer, syncSnapshotToCloud]
+  );
+
+  const handlePublishMarketItem = useCallback(
+    async ({
+      category,
+      itemId,
+      itemLabel,
+      quantity,
+      currency,
+      price,
+      saleMode,
+    }: PublishItemPayload) => {
+      const actorUid = cloudUidRef.current ?? auth.currentUser?.uid;
+      if (!actorUid) {
+        const msg =
+          'Inicia sesión con Google («Continuar con Google») para publicar objetos en el Market Global.';
+        setMarketStatusNote({ ok: false, text: msg });
+        pushChat('Market', 'Sistema', msg);
+        return;
+      }
+      if (marketActionBusyRef.current) return;
+
+      const cleanQty = Math.max(1, Math.floor(quantity));
+      const cleanPrice = Math.max(1, Math.floor(price));
+      const inv = inventoryRef.current;
+      let owned = 0;
+
+      if (category === 'ball') owned = inv.balls[itemId as BallKind] ?? 0;
+      else if (category === 'potion') {
+        if (itemId === 'potion') owned = inv.potions;
+        else if (itemId === 'super_potion') owned = inv.superPotions ?? 0;
+        else if (itemId === 'revive_50' || itemId === 'revive_100') {
+          owned = inv.revives?.[itemId] ?? 0;
+        } else if (itemId === 'antidote' || itemId === 'burn_heal') {
+          owned = inv.statusHeals?.[itemId] ?? 0;
+        }
+      } else if (category === 'stone') {
+        owned =
+          itemId === 'master_key'
+            ? inv.masterKeys
+            : (inv.stones[itemId as EvoStoneId] ?? 0);
+      } else if (category === 'held') owned = inv.heldItems[itemId as HeldItemId] ?? 0;
+      else if (category === 'berry') owned = inv.berries[itemId as BerryId] ?? 0;
+      else if (category === 'tm') owned = inv.tms[itemId] ?? 0;
+      else if (category === 'essence') owned = inv.essences[itemId as ElementType] ?? 0;
+      else if (category === 'candy') owned = inv.candies?.[itemId as ElementType] ?? 0;
+
+      if (owned < cleanQty) {
+        const msg = 'No tienes suficientes unidades en la mochila.';
+        pushChat('Market', 'Sistema', msg);
+        setMarketStatusNote({ ok: false, text: msg });
+        return;
+      }
+
+      const mode: MarketSaleMode = saleMode ?? 'instant';
+      marketActionBusyRef.current = true;
+      setMarketActionBusy(true);
+      setMarketStatusNote(null);
+
+      try {
+        const created = await publishCloudMarketListing({
+          sellerUid: actorUid,
+          sellerName: playerNameRef.current,
+          category,
+          currency,
+          price: cleanPrice,
+          saleMode: mode,
+          itemId,
+          itemLabel,
+          quantity: cleanQty,
+        });
+
+        let nextInventory: InventoryState = inv;
         if (category === 'ball') {
           const bk = itemId as BallKind;
-          return {
+          nextInventory = {
             ...inv,
             balls: { ...inv.balls, [bk]: Math.max(0, (inv.balls[bk] ?? 0) - cleanQty) },
           };
-        }
-        if (category === 'potion') {
-          if (itemId === 'potion') return { ...inv, potions: Math.max(0, inv.potions - cleanQty) };
-          if (itemId === 'super_potion') {
-            return { ...inv, superPotions: Math.max(0, (inv.superPotions ?? 0) - cleanQty) };
-          }
-          if (itemId === 'revive_50' || itemId === 'revive_100') {
-            return {
+        } else if (category === 'potion') {
+          if (itemId === 'potion') {
+            nextInventory = { ...inv, potions: Math.max(0, inv.potions - cleanQty) };
+          } else if (itemId === 'super_potion') {
+            nextInventory = {
+              ...inv,
+              superPotions: Math.max(0, (inv.superPotions ?? 0) - cleanQty),
+            };
+          } else if (itemId === 'revive_50' || itemId === 'revive_100') {
+            nextInventory = {
               ...inv,
               revives: {
                 ...createDefaultRevives(),
@@ -7631,9 +8355,8 @@ export default function App() {
                 [itemId]: Math.max(0, (inv.revives?.[itemId] ?? 0) - cleanQty),
               },
             };
-          }
-          if (itemId === 'antidote' || itemId === 'burn_heal') {
-            return {
+          } else if (itemId === 'antidote' || itemId === 'burn_heal') {
+            nextInventory = {
               ...inv,
               statusHeals: {
                 ...createDefaultStatusHeals(),
@@ -7642,422 +8365,372 @@ export default function App() {
               },
             };
           }
-          return inv;
-        }
-        if (category === 'stone') {
+        } else if (category === 'stone') {
           if (itemId === 'master_key') {
-            return { ...inv, masterKeys: Math.max(0, inv.masterKeys - cleanQty) };
+            nextInventory = { ...inv, masterKeys: Math.max(0, inv.masterKeys - cleanQty) };
+          } else {
+            const sid = itemId as EvoStoneId;
+            nextInventory = {
+              ...inv,
+              stones: { ...inv.stones, [sid]: Math.max(0, (inv.stones[sid] ?? 0) - cleanQty) },
+            };
           }
-          const sid = itemId as EvoStoneId;
-          return {
-            ...inv,
-            stones: { ...inv.stones, [sid]: Math.max(0, (inv.stones[sid] ?? 0) - cleanQty) },
-          };
-        }
-        if (category === 'held') {
+        } else if (category === 'held') {
           const hid = itemId as HeldItemId;
-          return {
+          nextInventory = {
             ...inv,
-            heldItems: { ...inv.heldItems, [hid]: Math.max(0, (inv.heldItems[hid] ?? 0) - cleanQty) },
+            heldItems: {
+              ...inv.heldItems,
+              [hid]: Math.max(0, (inv.heldItems[hid] ?? 0) - cleanQty),
+            },
           };
-        }
-        if (category === 'berry') {
+        } else if (category === 'berry') {
           const bid = itemId as BerryId;
-          return {
+          nextInventory = {
             ...inv,
             berries: { ...inv.berries, [bid]: Math.max(0, (inv.berries[bid] ?? 0) - cleanQty) },
           };
-        }
-        if (category === 'tm') {
+        } else if (category === 'tm') {
           const nextCnt = Math.max(0, (inv.tms[itemId] ?? 0) - cleanQty);
           const nextTms = { ...inv.tms };
           if (nextCnt === 0) delete nextTms[itemId];
           else nextTms[itemId] = nextCnt;
-          return { ...inv, tms: nextTms };
-        }
-        if (category === 'essence') {
+          nextInventory = { ...inv, tms: nextTms };
+        } else if (category === 'essence') {
           const el = itemId as ElementType;
-          return {
+          nextInventory = {
             ...inv,
             essences: { ...inv.essences, [el]: Math.max(0, (inv.essences[el] ?? 0) - cleanQty) },
           };
+        } else {
+          const el = itemId as ElementType;
+          nextInventory = {
+            ...inv,
+            candies: {
+              ...createDefaultCandies(),
+              ...(inv.candies ?? {}),
+              [el]: Math.max(0, (inv.candies?.[el] ?? 0) - cleanQty),
+            },
+          };
         }
-        const el = itemId as ElementType;
-        return {
-          ...inv,
-          candies: {
-            ...createDefaultCandies(),
-            ...(inv.candies ?? {}),
-            [el]: Math.max(0, (inv.candies?.[el] ?? 0) - cleanQty),
-          },
-        };
-      });
 
-      const mode: MarketSaleMode = saleMode ?? 'instant';
-      const newListing: MarketListing = {
-        id: `mkt-i-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-        category,
-        currency,
-        price: cleanPrice,
-        saleMode: mode,
-        bids: [],
-        sellerName: playerName,
-        sellerAccount: currentAccount?.username,
-        isPlayerSeller: true,
-        createdAt: Date.now(),
-        itemId,
-        itemLabel,
-        quantity: cleanQty,
-      };
-      setMarketListings((prev) => [newListing, ...prev]);
-      soundEngine.playRewardSfx();
-      pushChat(
-        'Market',
-        'Sistema',
-        `Publicaste ${itemLabel} x${cleanQty} (${mode === 'auction' ? 'Subasta' : 'Venta Rápida'}) por ${cleanPrice.toLocaleString('es-ES')} ${currency === 'gold' ? 'Oro' : 'Gemas Rosadas'}.`
-      );
+        inventoryRef.current = nextInventory;
+        setInventory(nextInventory);
+        setMarketListings((prev) =>
+          prev.some((l) => l.id === created.id) ? prev : [created, ...prev]
+        );
+        soundEngine.playRewardSfx();
+        const msg = `Publicaste ${itemLabel} x${cleanQty} (${mode === 'auction' ? 'Subasta' : 'Venta Rápida'}) por ${cleanPrice.toLocaleString('es-ES')} ${currency === 'gold' ? 'Oro' : 'Gemas Rosadas'}. Ya es visible para todos los jugadores.`;
+        pushChat('Market', 'Sistema', msg);
+        setMarketStatusNote({ ok: true, text: msg });
+
+        const payload: SavedGameState = {
+          ...buildSavePayloadRef.current(),
+          inventory: nextInventory,
+        };
+        if (currentAccountRef.current) {
+          try {
+            localStorage.setItem(
+              getAccountSaveKey(
+                currentAccountRef.current.username,
+                selectedServer ?? 'official_beta'
+              ),
+              JSON.stringify(payload)
+            );
+          } catch {
+            // ignore
+          }
+        }
+        void syncSnapshotToCloud(actorUid, payload, { force: true });
+      } catch (err) {
+        const msg =
+          err instanceof Error
+            ? err.message
+            : 'No se pudo publicar el objeto en el Market Global.';
+        setMarketStatusNote({ ok: false, text: msg });
+        pushChat('Market', 'Sistema', msg);
+      } finally {
+        marketActionBusyRef.current = false;
+        setMarketActionBusy(false);
+      }
     },
-    [inventory, playerName, currentAccount?.username, pushChat]
+    [pushChat, selectedServer, syncSnapshotToCloud]
   );
 
   const handlePlaceMarketBid = useCallback(
-    (listingId: string, amount: number) => {
+    async (listingId: string, amount: number) => {
+      const actorUid = cloudUidRef.current ?? auth.currentUser?.uid;
+      if (!actorUid) {
+        const msg =
+          'Inicia sesión con Google («Continuar con Google») para pujar en el Market Global.';
+        setMarketStatusNote({ ok: false, text: msg });
+        pushChat('Market', 'Sistema', msg);
+        return;
+      }
+      if (marketActionBusyRef.current) return;
+
       const target = marketListings.find((l) => l.id === listingId);
       if (!target || target.saleMode !== 'auction') return;
-      if (target.isPlayerSeller || target.sellerName === playerName) return;
+      if (target.sellerUid === actorUid || target.isPlayerSeller) return;
       const cleanAmt = Math.max(1, Math.floor(amount));
       const existingBids = target.bids ?? [];
       const currentHighest = existingBids.reduce((mx, b) => Math.max(mx, b.amount), target.price);
       if (cleanAmt < target.price || (existingBids.length > 0 && cleanAmt <= currentHighest)) {
-        pushChat('Market', 'Sistema', 'Tu puja debe superar la puja actual más alta.');
+        const msg = 'Tu puja debe superar la puja actual más alta.';
+        pushChat('Market', 'Sistema', msg);
+        setMarketStatusNote({ ok: false, text: msg });
         return;
       }
-      if (target.currency === 'gold' && gold < cleanAmt) {
-        pushChat('Market', 'Sistema', 'No tienes suficiente Oro para realizar esa puja.');
+      if (target.currency === 'gold' && goldRef.current < cleanAmt) {
+        const msg = 'No tienes suficiente Oro para realizar esa puja.';
+        pushChat('Market', 'Sistema', msg);
+        setMarketStatusNote({ ok: false, text: msg });
         return;
       }
-      if (target.currency === 'gems' && gems < cleanAmt) {
-        pushChat('Market', 'Sistema', 'No tienes suficientes Gemas Rosadas para realizar esa puja.');
+      if (target.currency === 'gems' && gemsRef.current < cleanAmt) {
+        const msg = 'No tienes suficientes Gemas Rosadas para realizar esa puja.';
+        pushChat('Market', 'Sistema', msg);
+        setMarketStatusNote({ ok: false, text: msg });
         return;
       }
 
-      const newBid: MarketBid = {
-        id: `bid-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-        bidderName: playerName,
-        amount: cleanAmt,
-        createdAt: new Date().toLocaleTimeString('es-ES', {
-          hour: '2-digit',
-          minute: '2-digit',
-        }),
-        isPlayer: true,
-      };
-      setMarketListings((prev) =>
-        prev.map((l) =>
-          l.id === listingId ? { ...l, bids: [...(l.bids ?? []), newBid] } : l
-        )
-      );
-      soundEngine.playRewardSfx();
-      const label = target.pokemon
-        ? `${target.pokemon.nickname} Nv.${target.pokemon.level}`
-        : `${target.itemLabel ?? target.itemId} x${target.quantity ?? 1}`;
-      pushChat(
-        'Market',
-        'Sistema',
-        `Pujaste ${cleanAmt.toLocaleString('es-ES')} ${target.currency === 'gold' ? 'Oro' : 'Gemas'} por ${label} de ${target.sellerName}.`
-      );
+      marketActionBusyRef.current = true;
+      setMarketActionBusy(true);
+      setMarketStatusNote(null);
+
+      try {
+        await placeCloudMarketBid({
+          listingId,
+          bidderUid: actorUid,
+          bidderName: playerNameRef.current,
+          amount: cleanAmt,
+        });
+        soundEngine.playRewardSfx();
+        const label = formatListingLabel(target);
+        const msg = `Pujaste ${cleanAmt.toLocaleString('es-ES')} ${target.currency === 'gold' ? 'Oro' : 'Gemas'} por ${label} de ${target.sellerName}.`;
+        pushChat('Market', 'Sistema', msg);
+        setMarketStatusNote({ ok: true, text: msg });
+      } catch (err) {
+        const msg =
+          err instanceof Error
+            ? err.message
+            : 'No se pudo enviar tu puja en el Market Global.';
+        setMarketStatusNote({ ok: false, text: msg });
+        pushChat('Market', 'Sistema', msg);
+      } finally {
+        marketActionBusyRef.current = false;
+        setMarketActionBusy(false);
+      }
     },
-    [gems, gold, marketListings, playerName, pushChat]
+    [marketListings, pushChat]
   );
 
   const handleAcceptMarketBid = useCallback(
-    (listingId: string, bidId: string) => {
+    async (listingId: string, bidId: string) => {
+      const actorUid = cloudUidRef.current ?? auth.currentUser?.uid;
+      if (!actorUid) {
+        const msg =
+          'Inicia sesión con Google («Continuar con Google») para adjudicar subastas.';
+        setMarketStatusNote({ ok: false, text: msg });
+        pushChat('Market', 'Sistema', msg);
+        return;
+      }
+      if (marketActionBusyRef.current) return;
+
       const target = marketListings.find((l) => l.id === listingId);
       if (!target) return;
-      if (!(target.isPlayerSeller || target.sellerName === playerName)) return;
-      const chosenBid = (target.bids ?? []).find((b) => b.id === bidId);
-      if (!chosenBid) return;
+      if (target.sellerUid !== actorUid && !target.isPlayerSeller) return;
 
-      const label = target.pokemon
-        ? `${target.pokemon.nickname} Nv.${target.pokemon.level}`
-        : `${target.itemLabel ?? target.itemId} x${target.quantity ?? 1}`;
-      const timeLabel = new Date().toLocaleTimeString('es-ES', {
-        hour: '2-digit',
-        minute: '2-digit',
-      });
+      marketActionBusyRef.current = true;
+      setMarketActionBusy(true);
+      setMarketStatusNote(null);
 
-      if (target.currency === 'gold') setGold((g) => g + chosenBid.amount);
-      else setGems((gm) => gm + chosenBid.amount);
+      try {
+        const { listing, winningBid } = await acceptCloudMarketBid({
+          listingId,
+          sellerUid: actorUid,
+          sellerName: playerNameRef.current,
+          bidId,
+        });
 
-      setMarketListings((prev) => prev.filter((l) => l.id !== listingId));
-      setMarketSoldHistory((prev) => [
-        {
-          id: `sold-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-          label,
-          currency: target.currency,
-          price: chosenBid.amount,
-          buyer: chosenBid.bidderName,
-          at: timeLabel,
-          saleMode: 'auction',
-          bidCount: target.bids?.length ?? 1,
-        },
-        ...prev.slice(0, 29),
-      ]);
-      setMailbox((prevMail) => [
-        {
-          id: `mkt-mail-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-          title: `Subasta Adjudicada · ${label}`,
-          sender: 'Casa de Subastas · Market',
-          body: `Tu subasta de ${label} fue adjudicada a ${chosenBid.bidderName} por +${chosenBid.amount.toLocaleString('es-ES')} ${target.currency === 'gold' ? 'Oro' : 'Gemas Rosadas'}. El pago ya fue acreditado a tu cuenta.`,
-          timestamp: timeLabel,
-          read: false,
-          kind: 'reward',
-          rewardClaimed: true,
-        },
-        ...prevMail,
-      ]);
-      soundEngine.playRewardSfx();
-      pushChat(
-        'Market',
-        'Botín',
-        `¡Subasta adjudicada! Vendiste ${label} a ${chosenBid.bidderName} por +${chosenBid.amount.toLocaleString('es-ES')} ${target.currency === 'gold' ? 'Oro' : 'Gemas Rosadas'}.`
-      );
+        const label = formatListingLabel(listing);
+        const timeLabel = new Date().toLocaleTimeString('es-ES', {
+          hour: '2-digit',
+          minute: '2-digit',
+        });
+
+        let nextGold = goldRef.current;
+        let nextGems = gemsRef.current;
+        if (listing.currency === 'gold') nextGold += winningBid.amount;
+        else nextGems += winningBid.amount;
+
+        const nextSoldHistory: MarketSoldRecord[] = [
+          {
+            id: `sold-${listing.id}`,
+            label,
+            currency: listing.currency,
+            price: winningBid.amount,
+            buyer: winningBid.bidderName,
+            at: timeLabel,
+            saleMode: 'auction' as const,
+            bidCount: listing.bids?.length ?? 1,
+          },
+          ...marketSoldHistoryRef.current,
+        ].slice(0, 30);
+
+        const nextMailbox: MailMessage[] = [
+          {
+            id: `mkt-mail-${listing.id}`,
+            title: `Subasta Adjudicada · ${label}`,
+            sender: 'Casa de Subastas · Market Global',
+            body: `Tu subasta de ${label} fue adjudicada a ${winningBid.bidderName} por +${winningBid.amount.toLocaleString('es-ES')} ${listing.currency === 'gold' ? 'Oro' : 'Gemas Rosadas'}. El pago ya fue acreditado a tu cuenta.`,
+            timestamp: timeLabel,
+            read: false,
+            kind: 'reward',
+            rewardClaimed: true,
+          },
+          ...mailboxRef.current,
+        ];
+
+        goldRef.current = nextGold;
+        gemsRef.current = nextGems;
+        marketSoldHistoryRef.current = nextSoldHistory;
+        mailboxRef.current = nextMailbox;
+
+        setGold(nextGold);
+        setGems(nextGems);
+        setMarketListings((prev) => prev.filter((l) => l.id !== listingId));
+        setMarketSoldHistory(nextSoldHistory);
+        setMailbox(nextMailbox);
+        soundEngine.playRewardSfx();
+
+        const msg = `¡Subasta adjudicada! Vendiste ${label} a ${winningBid.bidderName} por +${winningBid.amount.toLocaleString('es-ES')} ${listing.currency === 'gold' ? 'Oro' : 'Gemas Rosadas'}.`;
+        pushChat('Market', 'Botín', msg);
+        setMarketStatusNote({ ok: true, text: msg });
+
+        const payload: SavedGameState = {
+          ...buildSavePayloadRef.current(),
+          gold: nextGold,
+          gems: nextGems,
+          marketSoldHistory: nextSoldHistory,
+          mailbox: nextMailbox,
+        };
+        if (currentAccountRef.current) {
+          try {
+            localStorage.setItem(
+              getAccountSaveKey(
+                currentAccountRef.current.username,
+                selectedServer ?? 'official_beta'
+              ),
+              JSON.stringify(payload)
+            );
+          } catch {
+            // ignore
+          }
+        }
+        void syncSnapshotToCloud(actorUid, payload, { force: true });
+      } catch (err) {
+        const msg =
+          err instanceof Error
+            ? err.message
+            : 'No se pudo adjudicar la subasta.';
+        setMarketStatusNote({ ok: false, text: msg });
+        pushChat('Market', 'Sistema', msg);
+      } finally {
+        marketActionBusyRef.current = false;
+        setMarketActionBusy(false);
+      }
     },
-    [marketListings, playerName, pushChat]
+    [marketListings, pushChat, selectedServer, syncSnapshotToCloud]
   );
 
   const handleCancelMarketListing = useCallback(
-    (listingId: string) => {
-      const target = marketListings.find((l) => l.id === listingId);
-      if (!target) return;
-      if (!(target.isPlayerSeller || target.sellerName === playerName)) return;
-
-      if (target.category === 'pokemon' && target.pokemon) {
-        const restored = normalizeCreature({ ...target.pokemon, inTeam: false });
-        setCreatures((prev) => [...prev, restored]);
-        pushChat('Market', 'Sistema', `Retiraste a ${restored.nickname} de la venta.`);
-      } else if (target.category !== 'pokemon' && target.itemId) {
-        const qty = Math.max(1, target.quantity ?? 1);
-        const cat = target.category;
-        const itemId = target.itemId;
-        setInventory((inv) => creditItemToInventory(inv, cat, itemId, qty));
-        pushChat('Market', 'Sistema', `Retiraste ${target.itemLabel ?? itemId} x${qty} del Market.`);
-      }
-      setMarketListings((prev) => prev.filter((l) => l.id !== listingId));
-    },
-    [marketListings, playerName, creditItemToInventory, pushChat]
-  );
-
-  const handleTriggerMarketDemand = useCallback(() => {
-    const mine = marketListings.filter((l) => l.isPlayerSeller || l.sellerName === playerName);
-    if (mine.length === 0) return;
-    const picked = mine[Math.floor(Math.random() * mine.length)];
-    const buyer = MARKET_BETA_BUYERS[Math.floor(Math.random() * MARKET_BETA_BUYERS.length)];
-    const label = picked.pokemon
-      ? `${picked.pokemon.nickname} Nv.${picked.pokemon.level}`
-      : `${picked.itemLabel ?? picked.itemId} x${picked.quantity ?? 1}`;
-    const timeLabel = new Date().toLocaleTimeString('es-ES', {
-      hour: '2-digit',
-      minute: '2-digit',
-    });
-
-    if (picked.saleMode === 'auction') {
-      const currentBids = picked.bids ?? [];
-      const topAmt = currentBids.reduce((mx, b) => Math.max(mx, b.amount), picked.price);
-      const increment =
-        picked.currency === 'gold'
-          ? Math.max(250, Math.round(topAmt * (0.08 + Math.random() * 0.08)))
-          : Math.max(1, Math.ceil(topAmt * 0.12));
-      const bidAmount = currentBids.length === 0 ? picked.price + increment : topAmt + increment;
-      const newBid: MarketBid = {
-        id: `bid-beta-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-        bidderName: buyer,
-        amount: bidAmount,
-        createdAt: timeLabel,
-      };
-      setMarketListings((prev) =>
-        prev.map((l) =>
-          l.id === picked.id ? { ...l, bids: [...(l.bids ?? []), newBid] } : l
-        )
-      );
-      soundEngine.playRewardSfx();
-      pushChat(
-        'Market',
-        'Botín',
-        `¡${buyer} pujó ${bidAmount.toLocaleString('es-ES')} ${picked.currency === 'gold' ? 'Oro' : 'Gemas'} por tu subasta de ${label}! Elige a quién vender en «Mis Ventas».`
-      );
-      return;
-    }
-
-    if (picked.currency === 'gold') setGold((g) => g + picked.price);
-    else setGems((gm) => gm + picked.price);
-
-    setMarketListings((prev) => prev.filter((l) => l.id !== picked.id));
-    setMarketSoldHistory((prev) => [
-      {
-        id: `sold-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-        label,
-        currency: picked.currency,
-        price: picked.price,
-        buyer,
-        at: timeLabel,
-        saleMode: 'instant',
-      },
-      ...prev.slice(0, 29),
-    ]);
-    setMailbox((prevMail) => [
-      {
-        id: `mkt-mail-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-        title: `Venta Completada · ${label}`,
-        sender: 'Mercado de Villa Brisa',
-        body: `${buyer} compró tu ${label} por +${picked.price.toLocaleString('es-ES')} ${picked.currency === 'gold' ? 'Oro' : 'Gemas Rosadas'}. El saldo ya fue acreditado a tu cuenta.`,
-        timestamp: timeLabel,
-        read: false,
-        kind: 'reward',
-        rewardClaimed: true,
-      },
-      ...prevMail,
-    ]);
-    soundEngine.playRewardSfx();
-    pushChat(
-      'Market',
-      'Botín',
-      `¡${buyer} compró tu ${label} por +${picked.price.toLocaleString('es-ES')} ${picked.currency === 'gold' ? 'Oro' : 'Gemas Rosadas'}!`
-    );
-  }, [marketListings, playerName, pushChat]);
-
-  // Passive background Market activity: settles aged player listings & sends claimable proceeds to Buzón
-  const marketListingsRef = useRef(marketListings);
-  marketListingsRef.current = marketListings;
-  useEffect(() => {
-    if (!currentAccount || !selectedServer || showIntro) return;
-    const timer = window.setInterval(() => {
-      const now = Date.now();
-      const mine = marketListingsRef.current.filter(
-        (l) =>
-          (l.isPlayerSeller || l.sellerName === playerNameRef.current) &&
-          (!l.sellerAccount || l.sellerAccount === currentAccount.username) &&
-          now - l.createdAt >= 65_000
-      );
-      if (mine.length === 0) return;
-      if (Math.random() > 0.45) return;
-
-      const picked = mine[Math.floor(Math.random() * mine.length)];
-      const buyer = MARKET_BETA_BUYERS[Math.floor(Math.random() * MARKET_BETA_BUYERS.length)];
-      const label = picked.pokemon
-        ? `${picked.pokemon.nickname} Nv.${picked.pokemon.level}`
-        : `${picked.itemLabel ?? picked.itemId} x${picked.quantity ?? 1}`;
-      const timeLabel = new Date().toLocaleTimeString('es-ES', {
-        hour: '2-digit',
-        minute: '2-digit',
-      });
-
-      if (picked.saleMode === 'auction') {
-        const bids = picked.bids ?? [];
-        if (bids.length > 0 && now - picked.createdAt >= 150_000) {
-          const bestBid = [...bids].sort((a, b) => b.amount - a.amount)[0];
-          setMarketListings((prev) => prev.filter((l) => l.id !== picked.id));
-          setMarketSoldHistory((prev) => [
-            {
-              id: `sold-${now}-${Math.random().toString(36).slice(2, 6)}`,
-              label,
-              currency: picked.currency,
-              price: bestBid.amount,
-              buyer: bestBid.bidderName,
-              at: timeLabel,
-              saleMode: 'auction',
-              bidCount: bids.length,
-            },
-            ...prev.slice(0, 29),
-          ]);
-          setMailbox((prevMail) => [
-            {
-              id: `mkt-claim-${now}-${Math.random().toString(36).slice(2, 6)}`,
-              title: `Pago de Subasta · ${label}`,
-              sender: 'Casa de Subastas · Market',
-              body: `Tu subasta de ${label} cerró automáticamente con ${bestBid.bidderName} como ganador (${bids.length} pujas). ¡Reclama tu pago en este correo!`,
-              timestamp: timeLabel,
-              read: false,
-              kind: 'reward',
-              rewardClaimed: false,
-              reward:
-                picked.currency === 'gold'
-                  ? { gold: bestBid.amount }
-                  : { gems: bestBid.amount },
-            },
-            ...prevMail,
-          ]);
-          pushChat(
-            'Market',
-            'Botín',
-            `¡Subasta de ${label} cerrada! ${bestBid.bidderName} ganó por ${bestBid.amount.toLocaleString('es-ES')} ${picked.currency === 'gold' ? 'Oro' : 'Gemas'}. Reclama el pago en tu Buzón.`
-          );
-          return;
-        }
-        if (bids.length < 3) {
-          const topAmt = bids.reduce((mx, b) => Math.max(mx, b.amount), picked.price);
-          const inc =
-            picked.currency === 'gold'
-              ? Math.max(200, Math.round(topAmt * 0.1))
-              : Math.max(1, Math.ceil(topAmt * 0.1));
-          const bidAmt = bids.length === 0 ? picked.price + inc : topAmt + inc;
-          const nextBid: MarketBid = {
-            id: `bid-idle-${now}-${Math.random().toString(36).slice(2, 5)}`,
-            bidderName: buyer,
-            amount: bidAmt,
-            createdAt: timeLabel,
-          };
-          setMarketListings((prev) =>
-            prev.map((l) =>
-              l.id === picked.id ? { ...l, bids: [...(l.bids ?? []), nextBid] } : l
-            )
-          );
-          pushChat(
-            'Market',
-            'Sistema',
-            `${buyer} envió una puja de ${bidAmt.toLocaleString('es-ES')} ${picked.currency === 'gold' ? 'Oro' : 'Gemas'} por tu subasta de ${label}.`
-          );
-        }
+    async (listingId: string) => {
+      const actorUid = cloudUidRef.current ?? auth.currentUser?.uid;
+      if (!actorUid) {
+        const msg =
+          'Inicia sesión con Google («Continuar con Google») para retirar tus publicaciones.';
+        setMarketStatusNote({ ok: false, text: msg });
+        pushChat('Market', 'Sistema', msg);
         return;
       }
+      if (marketActionBusyRef.current) return;
 
-      setMarketListings((prev) => prev.filter((l) => l.id !== picked.id));
-      setMarketSoldHistory((prev) => [
-        {
-          id: `sold-${now}-${Math.random().toString(36).slice(2, 6)}`,
-          label,
-          currency: picked.currency,
-          price: picked.price,
-          buyer,
-          at: timeLabel,
-          saleMode: 'instant',
-        },
-        ...prev.slice(0, 29),
-      ]);
-      setMailbox((prevMail) => [
-        {
-          id: `mkt-claim-${now}-${Math.random().toString(36).slice(2, 6)}`,
-          title: `Pago de Venta · ${label}`,
-          sender: 'Mercado de Villa Brisa',
-          body: `${buyer} compró tu ${label} publicado en el Market. ¡Abre y reclama tus +${picked.price.toLocaleString('es-ES')} ${picked.currency === 'gold' ? 'Oro' : 'Gemas Rosadas'}!`,
-          timestamp: timeLabel,
-          read: false,
-          kind: 'reward',
-          rewardClaimed: false,
-          reward:
-            picked.currency === 'gold'
-              ? { gold: picked.price }
-              : { gems: picked.price },
-        },
-        ...prevMail,
-      ]);
-      pushChat(
-        'Market',
-        'Botín',
-        `¡${buyer} compró tu ${label} en el Market! Reclama el pago en tu Buzón.`
-      );
-    }, 35_000);
-    return () => window.clearInterval(timer);
-  }, [currentAccount, selectedServer, showIntro, pushChat]);
+      const target = marketListings.find((l) => l.id === listingId);
+      if (!target) return;
+      if (target.sellerUid !== actorUid && !target.isPlayerSeller) return;
+
+      marketActionBusyRef.current = true;
+      setMarketActionBusy(true);
+      setMarketStatusNote(null);
+
+      try {
+        const cancelled = await cancelCloudMarketListing({
+          listingId,
+          actorUid,
+        });
+
+        let nextCreatures = creaturesRef.current;
+        let nextInventory = inventoryRef.current;
+
+        if (cancelled.category === 'pokemon' && cancelled.pokemon) {
+          const restored = normalizeCreature({ ...cancelled.pokemon, inTeam: false });
+          nextCreatures = [...nextCreatures, restored];
+          creaturesRef.current = nextCreatures;
+          setCreatures(nextCreatures);
+          const msg = `Retiraste a ${restored.nickname} de la venta.`;
+          pushChat('Market', 'Sistema', msg);
+          setMarketStatusNote({ ok: true, text: msg });
+        } else if (cancelled.category !== 'pokemon' && cancelled.itemId) {
+          const qty = Math.max(1, cancelled.quantity ?? 1);
+          nextInventory = creditItemToInventory(
+            nextInventory,
+            cancelled.category,
+            cancelled.itemId,
+            qty
+          );
+          inventoryRef.current = nextInventory;
+          setInventory(nextInventory);
+          const msg = `Retiraste ${cancelled.itemLabel ?? cancelled.itemId} x${qty} del Market.`;
+          pushChat('Market', 'Sistema', msg);
+          setMarketStatusNote({ ok: true, text: msg });
+        }
+
+        setMarketListings((prev) => prev.filter((l) => l.id !== listingId));
+
+        const payload: SavedGameState = {
+          ...buildSavePayloadRef.current(),
+          creatures: nextCreatures,
+          inventory: nextInventory,
+        };
+        if (currentAccountRef.current) {
+          try {
+            localStorage.setItem(
+              getAccountSaveKey(
+                currentAccountRef.current.username,
+                selectedServer ?? 'official_beta'
+              ),
+              JSON.stringify(payload)
+            );
+          } catch {
+            // ignore
+          }
+        }
+        void syncSnapshotToCloud(actorUid, payload, { force: true });
+      } catch (err) {
+        const msg =
+          err instanceof Error
+            ? err.message
+            : 'No se pudo retirar la publicación del Market.';
+        setMarketStatusNote({ ok: false, text: msg });
+        pushChat('Market', 'Sistema', msg);
+      } finally {
+        marketActionBusyRef.current = false;
+        setMarketActionBusy(false);
+      }
+    },
+    [creditItemToInventory, marketListings, pushChat, selectedServer, syncSnapshotToCloud]
+  );
 
   const handleArenaResult = useCallback(
     (won: boolean, rewardGold: number, eloDelta: number, rewardStone?: EvoStoneId) => {
@@ -8113,72 +8786,139 @@ export default function App() {
   );
 
   const handleAddFriend = useCallback(
-    (rawName: string) => {
-      const cleanName = rawName.trim().slice(0, 18);
+    async (rawName: string) => {
+      const cleanName = rawName.trim().slice(0, 24);
       if (!cleanName) return;
+      if (!cloudUid) {
+        const msg = 'Inicia sesión con Google para agregar y chatear con amigos reales.';
+        setFriendsStatusNote({ ok: false, text: msg });
+        pushChat('Amigos', 'Sistema', msg);
+        return;
+      }
       if (cleanName.toLowerCase() === playerName.trim().toLowerCase()) {
-        pushChat('Amigos', 'Sistema', 'No puedes agregarte a ti mismo a la lista de amigos.');
+        const msg = 'No puedes agregarte a ti mismo a la lista de amigos.';
+        setFriendsStatusNote({ ok: false, text: msg });
+        pushChat('Amigos', 'Sistema', msg);
         return;
       }
-      if (friends.some((f) => f.name.toLowerCase() === cleanName.toLowerCase())) {
-        pushChat('Amigos', 'Sistema', `${cleanName} ya está en tu lista de amigos.`);
+      if (
+        cloudFriendThreads.some(
+          (t) => t.friendName.trim().toLowerCase() === cleanName.toLowerCase()
+        )
+      ) {
+        const msg = `${cleanName} ya está en tu lista de amigos.`;
+        setFriendsStatusNote({ ok: false, text: msg });
+        pushChat('Amigos', 'Sistema', msg);
         return;
       }
-      let seed = 0;
-      for (let i = 0; i < cleanName.length; i++) {
-        seed = (seed * 31 + cleanName.charCodeAt(i)) >>> 0;
-      }
-      const statuses: FriendEntry['status'][] = ['En línea', 'Cazando', 'En Arena'];
-      const acePool = POKEMON_LIST.slice(0, 151);
-      const pickedAce = acePool[seed % acePool.length]?.slug ?? 'pikachu';
-      const nowTime = new Date().toLocaleTimeString('es-ES', {
-        hour: '2-digit',
-        minute: '2-digit',
-      });
-      const addedDate = new Date().toLocaleDateString('es-ES', {
-        day: '2-digit',
-        month: '2-digit',
-      });
-      const newFriend: FriendEntry = {
-        id: `friend-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-        name: cleanName,
-        addedAt: addedDate,
-        status: statuses[seed % statuses.length],
-        level: Math.max(5, Math.min(99, 12 + (seed % 64))),
-        avatarGender: seed % 2 === 0 ? 'male' : 'female',
-        aceSlug: pickedAce,
-        messages: [
+
+      setFriendsStatusNote(null);
+      try {
+        const lower = cleanName.toLowerCase();
+        const target =
+          cloudGiftTrainers.find(
+            (t) => t.uid !== cloudUid && t.playerName.trim().toLowerCase() === lower
+          ) ?? (await findCloudTrainerByName(cleanName));
+
+        if (!target || target.uid === cloudUid) {
+          const msg = `No se encontró ninguna cuenta en la nube con el nombre "${cleanName}". Asegúrate de que haya iniciado sesión con Google.`;
+          setFriendsStatusNote({ ok: false, text: msg });
+          pushChat('Amigos', 'Sistema', msg);
+          return;
+        }
+
+        const threadId = await createOrOpenCloudFriendThread(
           {
-            id: `fmsg-${Date.now()}`,
-            sender: cleanName,
-            text: `¡Hola ${playerName}! Listo para cazar e intercambiar.`,
-            timestamp: nowTime,
-            isMine: false,
+            uid: cloudUid,
+            name: playerName,
+            level: playerLevel,
+            gender: heroGender,
+            aceSlug: activeCreature?.speciesSlug ?? 'pikachu',
           },
-        ],
-      };
-      setFriends((prev) => [newFriend, ...prev]);
-      soundEngine.playRewardSfx();
-      pushChat('Amigos', 'Sistema', `Agregaste a ${cleanName} a tu lista de amigos.`);
+          target
+        );
+        setActiveFriendThreadId(threadId);
+        soundEngine.playRewardSfx();
+        const okMsg = `¡Agregaste a ${target.playerName} a tu lista de amigos en tiempo real!`;
+        setFriendsStatusNote({ ok: true, text: okMsg });
+        pushChat('Amigos', 'Botín', okMsg);
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : 'Error al agregar amigo en la nube.';
+        setFriendsStatusNote({ ok: false, text: msg });
+        pushChat('Amigos', 'Sistema', msg);
+      }
     },
-    [friends, playerName, pushChat]
+    [
+      cloudUid,
+      cloudFriendThreads,
+      cloudGiftTrainers,
+      playerName,
+      playerLevel,
+      heroGender,
+      activeCreature?.speciesSlug,
+      pushChat,
+    ]
   );
 
   const handleRemoveFriend = useCallback(
-    (friendId: string) => {
+    async (friendId: string) => {
+      if (cloudUid) {
+        const target = cloudFriendThreads.find((t) => t.threadId === friendId);
+        try {
+          await deleteCloudFriendThread(friendId);
+          setFriendsStatusNote({
+            ok: true,
+            text: target
+              ? `Eliminaste a ${target.friendName} de tu lista de amigos.`
+              : 'Amigo eliminado.',
+          });
+          if (target) {
+            pushChat('Amigos', 'Sistema', `Eliminaste a ${target.friendName} de tu lista de amigos.`);
+          }
+        } catch (err) {
+          setFriendsStatusNote({
+            ok: false,
+            text: err instanceof Error ? err.message : 'No se pudo eliminar el amigo.',
+          });
+        }
+        return;
+      }
+
       const target = friends.find((f) => f.id === friendId);
       setFriends((prev) => prev.filter((f) => f.id !== friendId));
       if (target) {
         pushChat('Amigos', 'Sistema', `Eliminaste a ${target.name} de tu lista de amigos.`);
       }
     },
-    [friends, pushChat]
+    [cloudUid, cloudFriendThreads, friends, pushChat]
   );
 
   const handleSendFriendMessage = useCallback(
-    (friendId: string, text: string) => {
+    async (friendId: string, text: string) => {
       const trimmed = text.trim().slice(0, 200);
       if (!trimmed) return;
+      if (cloudUid) {
+        try {
+          await sendCloudFriendDirectMessage(
+            friendId,
+            {
+              uid: cloudUid,
+              name: playerName,
+              level: playerLevel,
+              gender: heroGender,
+              aceSlug: activeCreature?.speciesSlug ?? 'pikachu',
+            },
+            trimmed
+          );
+        } catch (err) {
+          setFriendsStatusNote({
+            ok: false,
+            text: err instanceof Error ? err.message : 'No se pudo enviar el mensaje.',
+          });
+        }
+        return;
+      }
+
       const nowTime = new Date().toLocaleTimeString('es-ES', {
         hour: '2-digit',
         minute: '2-digit',
@@ -8196,7 +8936,7 @@ export default function App() {
         )
       );
     },
-    [playerName]
+    [cloudUid, playerName, playerLevel, heroGender, activeCreature?.speciesSlug]
   );
 
   const handleJoinGuild = useCallback(
@@ -8285,7 +9025,7 @@ export default function App() {
   }, [claimedDays.length, guildState.joinedGuildId, guildState.lastSupplyDay, pushChat]);
 
   const handleCreateClan = useCallback(
-    (draft: {
+    async (draft: {
       name: string;
       tag: string;
       motto: string;
@@ -8312,6 +9052,42 @@ export default function App() {
       }
       if (cleanName.length < 3 || cleanTag.length < 2) {
         pushChat('Clan', 'Sistema', 'Ingresa un nombre válido (3+) y sigla (2-4 caracteres).');
+        return;
+      }
+
+      if (cloudUid) {
+        setGold((g) => g - CLAN_CREATE_GOLD_COST);
+        try {
+          const createdClan = await createCloudClan({
+            leaderUid: cloudUid,
+            leaderName: playerName,
+            leaderLevel: playerLevel,
+            leaderAceSlug: activeCreature?.speciesSlug ?? 'charmander',
+            name: cleanName,
+            tag: cleanTag,
+            motto: draft.motto,
+            emblem: draft.emblem,
+            passive: draft.passive,
+          });
+          setClanState({
+            activeClan: createdClan,
+            contributionPoints: 0,
+            lastChestDay: 0,
+          });
+          soundEngine.playRewardSfx();
+          pushChat(
+            'Clan',
+            'Botín',
+            `¡Has fundado el Clan en la nube [${cleanTag}] ${cleanName}! Ya puedes invitar a otros jugadores.`
+          );
+        } catch (err) {
+          setGold((g) => g + CLAN_CREATE_GOLD_COST);
+          pushChat(
+            'Clan',
+            'Sistema',
+            err instanceof Error ? err.message : 'No se pudo fundar el Clan en la nube.'
+          );
+        }
         return;
       }
 
@@ -8352,15 +9128,41 @@ export default function App() {
         `¡Has fundado el Clan [${cleanTag}] ${cleanName}! Tope: ${CLAN_MAX_MEMBERS} miembros.`
       );
     },
-    [activeCreature?.speciesSlug, gold, playerLevel, playerName, pushChat]
+    [activeCreature?.speciesSlug, cloudUid, gold, playerLevel, playerName, pushChat]
   );
 
   const handleJoinClan = useCallback(
-    (clan: ClanDef) => {
+    async (clan: ClanDef) => {
       if (clan.members.length >= CLAN_MAX_MEMBERS) {
         pushChat('Clan', 'Sistema', `El Clan [${clan.tag}] está lleno (${CLAN_MAX_MEMBERS}/${CLAN_MAX_MEMBERS}).`);
         return;
       }
+
+      if (cloudUid && clan.isCloudClan) {
+        try {
+          const joined = await joinCloudClan(clan.id, {
+            uid: cloudUid,
+            name: playerName,
+            level: playerLevel,
+            aceSlug: activeCreature?.speciesSlug ?? 'pikachu',
+          });
+          setClanState((prev) => ({
+            ...ensureCurrentClanWeekly(prev),
+            activeClan: joined,
+            contributionPoints: 0,
+          }));
+          soundEngine.playRewardSfx();
+          pushChat('Clan', 'Botín', `¡Te uniste al Clan en la nube [${joined.tag}] ${joined.name}!`);
+        } catch (err) {
+          pushChat(
+            'Clan',
+            'Sistema',
+            err instanceof Error ? err.message : 'No se pudo unir al Clan en la nube.'
+          );
+        }
+        return;
+      }
+
       const alreadyIn = clan.members.some((m) => m.isPlayer);
       const playerMember: ClanMember = {
         id: 'cm-player',
@@ -8383,12 +9185,33 @@ export default function App() {
       }));
       pushChat('Clan', 'Sistema', `¡Te uniste al Clan [${clan.tag}] ${clan.name}!`);
     },
-    [activeCreature?.speciesSlug, playerLevel, playerName, pushChat]
+    [activeCreature?.speciesSlug, cloudUid, playerLevel, playerName, pushChat]
   );
 
-  const handleLeaveClan = useCallback(() => {
+  const handleLeaveClan = useCallback(async () => {
     const cur = clanState.activeClan;
     if (!cur) return;
+    if (cloudUid && cur.isCloudClan) {
+      try {
+        const result = await leaveOrDisbandCloudClan(cur.id, cloudUid);
+        setClanState({ ...DEFAULT_CLAN_STATE });
+        pushChat(
+          'Clan',
+          'Sistema',
+          result === 'disbanded'
+            ? `Disolviste el Clan [${cur.tag}] ${cur.name}.`
+            : `Saliste del Clan [${cur.tag}] ${cur.name}.`
+        );
+      } catch (err) {
+        pushChat(
+          'Clan',
+          'Sistema',
+          err instanceof Error ? err.message : 'No se pudo abandonar el Clan.'
+        );
+      }
+      return;
+    }
+
     const isLeader = cur.leaderName === playerName;
     setClanState({ ...DEFAULT_CLAN_STATE });
     pushChat(
@@ -8398,11 +9221,12 @@ export default function App() {
         ? `Disolviste el Clan [${cur.tag}] ${cur.name}.`
         : `Saliste del Clan [${cur.tag}] ${cur.name}.`
     );
-  }, [clanState.activeClan, playerName, pushChat]);
+  }, [clanState.activeClan, cloudUid, playerName, pushChat]);
 
   const handleDonateClanGold = useCallback(
-    (cost: number, expGain: number) => {
+    async (cost: number, expGain: number) => {
       if (gold < cost || !clanState.activeClan) return;
+      const cur = clanState.activeClan;
       setGold((g) => g - cost);
       setClanState((prev) => {
         const normC = ensureCurrentClanWeekly(prev);
@@ -8425,30 +9249,58 @@ export default function App() {
             exp: nextExp,
             treasuryGold: normC.activeClan.treasuryGold + cost,
             members: normC.activeClan.members.map((m) =>
-              m.isPlayer
+              (m.uid && cloudUid ? m.uid === cloudUid : m.isPlayer)
                 ? { ...m, level: playerLevel, contribution: m.contribution + expGain }
                 : m
             ),
           },
         };
       });
+
+      if (cloudUid && cur.isCloudClan) {
+        try {
+          await donateToCloudClan({
+            clanId: cur.id,
+            uid: cloudUid,
+            goldCost: cost,
+            expGain,
+            playerLevel,
+            aceSlug: activeCreature?.speciesSlug ?? 'pikachu',
+          });
+        } catch (err) {
+          setGold((g) => g + cost);
+          pushChat(
+            'Clan',
+            'Sistema',
+            err instanceof Error ? err.message : 'Error sincronizando donación al Clan.'
+          );
+          return;
+        }
+      }
+
       pushChat(
         'Clan',
         'Sistema',
         `Aportaste ${cost.toLocaleString('es-ES')} Oro al Clan (+${expGain} EXP).`
       );
     },
-    [clanState.activeClan, gold, playerLevel, pushChat]
+    [activeCreature?.speciesSlug, clanState.activeClan, cloudUid, gold, playerLevel, pushChat]
   );
 
   const handleRecruitClanMember = useCallback(
-    (trainerName: string) => {
+    async (trainerName: string) => {
       const cur = clanState.activeClan;
       if (!cur) return;
-      const isLeader = cur.leaderName === playerName;
+      const isLeader =
+        cur.isCloudClan && cloudUid
+          ? cur.leaderUid === cloudUid
+          : cur.leaderName === playerName;
       const isSubLeader =
-        cur.subLeaderName === playerName ||
-        cur.members.some((m) => (m.isPlayer || m.name === playerName) && m.role === 'Oficial');
+        cur.isCloudClan && cloudUid
+          ? cur.subLeaderUid === cloudUid ||
+            cur.members.some((m) => m.uid === cloudUid && m.role === 'Oficial')
+          : cur.subLeaderName === playerName ||
+            cur.members.some((m) => (m.isPlayer || m.name === playerName) && m.role === 'Oficial');
       if (!isLeader && !isSubLeader) {
         pushChat('Clan', 'Sistema', 'Solo el Líder o Sublíder del Clan puede enviar invitaciones.');
         return;
@@ -8457,13 +9309,49 @@ export default function App() {
         pushChat('Clan', 'Sistema', `El Clan ya alcanzó el máximo de ${CLAN_MAX_MEMBERS} miembros.`);
         return;
       }
-      const cleanName = trainerName.trim().slice(0, 18);
+      const cleanName = trainerName.trim().slice(0, 24);
       if (cleanName.length < 2) {
         pushChat('Clan', 'Sistema', 'Escribe un nombre de entrenador válido (mínimo 2 caracteres).');
         return;
       }
       if (cur.members.some((m) => m.name.toLowerCase() === cleanName.toLowerCase())) {
         pushChat('Clan', 'Sistema', `${cleanName} ya pertenece a tu Clan.`);
+        return;
+      }
+
+      if (cloudUid && cur.isCloudClan) {
+        try {
+          const lower = cleanName.toLowerCase();
+          const target =
+            cloudGiftTrainers.find(
+              (t) => t.uid !== cloudUid && t.playerName.trim().toLowerCase() === lower
+            ) ?? (await findCloudTrainerByName(cleanName));
+          if (!target || target.uid === cloudUid) {
+            pushChat(
+              'Clan',
+              'Sistema',
+              `No se encontró al entrenador "${cleanName}" en la nube.`
+            );
+            return;
+          }
+          await inviteTrainerToCloudClan({
+            clanId: cur.id,
+            target,
+            invitedBy: playerName,
+          });
+          soundEngine.playRewardSfx();
+          pushChat(
+            'Clan',
+            'Botín',
+            `Invitación enviada en la nube a ${target.playerName}. Podrá aceptarla desde su menú de Clan.`
+          );
+        } catch (err) {
+          pushChat(
+            'Clan',
+            'Sistema',
+            err instanceof Error ? err.message : 'No se pudo enviar la invitación.'
+          );
+        }
         return;
       }
 
@@ -8512,15 +9400,50 @@ export default function App() {
         `Invitación enviada por ${playerName} a ${cleanName}: ¡aceptó y se unió a [${cur.tag}] ${cur.name}!`
       );
     },
-    [clanState.activeClan, playerLevel, playerName, pushChat]
+    [clanState.activeClan, cloudGiftTrainers, cloudUid, playerLevel, playerName, pushChat]
   );
 
   const handleManageClanMember = useCallback(
-    (memberId: string, action: 'promote' | 'demote' | 'kick') => {
+    async (memberId: string, action: 'promote' | 'demote' | 'kick') => {
       const cur = clanState.activeClan;
-      if (!cur || cur.leaderName !== playerName) return;
-      const targetMember = cur.members.find((m) => m.id === memberId && !m.isPlayer);
+      if (!cur) return;
+      const isLeader =
+        cur.isCloudClan && cloudUid
+          ? cur.leaderUid === cloudUid
+          : cur.leaderName === playerName;
+      if (!isLeader) return;
+      const targetMember = cur.members.find((m) =>
+        m.uid && cloudUid ? m.id === memberId && m.uid !== cloudUid : m.id === memberId && !m.isPlayer
+      );
       if (!targetMember) return;
+
+      if (cloudUid && cur.isCloudClan) {
+        try {
+          await manageCloudClanMember({
+            clanId: cur.id,
+            actorUid: cloudUid,
+            targetMemberId: targetMember.uid ?? targetMember.id,
+            action,
+          });
+          pushChat(
+            'Clan',
+            'Sistema',
+            action === 'kick'
+              ? `${targetMember.name} fue retirado del Clan.`
+              : action === 'promote'
+                ? `${targetMember.name} ascendió a Oficial del Clan.`
+                : `${targetMember.name} pasó a Miembro.`
+          );
+        } catch (err) {
+          pushChat(
+            'Clan',
+            'Sistema',
+            err instanceof Error ? err.message : 'No se pudo actualizar al miembro.'
+          );
+        }
+        return;
+      }
+
       setClanState((prev) => {
         if (!prev.activeClan) return prev;
         const nextMembers =
@@ -8553,7 +9476,7 @@ export default function App() {
             : `${targetMember.name} pasó a Miembro.`
       );
     },
-    [clanState.activeClan, playerName, pushChat]
+    [clanState.activeClan, cloudUid, playerName, pushChat]
   );
 
   const handleClaimClanChest = useCallback(() => {
@@ -8628,6 +9551,16 @@ export default function App() {
           },
         };
       });
+      if (cloudUid && normC.activeClan.isCloudClan && def.reward.clanExp > 0) {
+        void donateToCloudClan({
+          clanId: normC.activeClan.id,
+          uid: cloudUid,
+          goldCost: 0,
+          expGain: def.reward.clanExp,
+          playerLevel,
+          aceSlug: activeCreature?.speciesSlug ?? 'pikachu',
+        });
+      }
       soundEngine.playRewardSfx();
       pushChat(
         'Clan',
@@ -8635,7 +9568,7 @@ export default function App() {
         `¡Reto Semanal "${def.title}" reclamado! +${def.reward.gold.toLocaleString('es-ES')} Oro${def.reward.gems ? `, +${def.reward.gems} Gema` : ''} y +${def.reward.clanExp} EXP para el Clan.`
       );
     },
-    [clanState, playerLevel, pushChat]
+    [activeCreature?.speciesSlug, clanState, cloudUid, playerLevel, pushChat]
   );
 
   const handleClaimClanWeeklyChest = useCallback(() => {
@@ -8687,13 +9620,30 @@ export default function App() {
         },
       };
     });
+    if (cloudUid && normC.activeClan.isCloudClan && rw.clanExp > 0) {
+      void donateToCloudClan({
+        clanId: normC.activeClan.id,
+        uid: cloudUid,
+        goldCost: 0,
+        expGain: rw.clanExp,
+        playerLevel,
+        aceSlug: activeCreature?.speciesSlug ?? 'pikachu',
+      });
+    }
     soundEngine.playRewardSfx();
     pushChat(
       'Clan',
       'Botín',
       `¡Cofre Semanal del Clan (${weekly.weekKey}) reclamado! +${rw.gold.toLocaleString('es-ES')} Oro, +${rw.gems} Gemas, +${rw.ultraBalls} Ultra, +${rw.premierBalls} Premier${rw.masterBalls > 0 ? `, +${rw.masterBalls} Master` : ''} y +${rw.clanExp} EXP Clan.`
     );
-  }, [clanState, guildState.joinedGuildId, playerLevel, pushChat]);
+  }, [
+    activeCreature?.speciesSlug,
+    clanState,
+    cloudUid,
+    guildState.joinedGuildId,
+    playerLevel,
+    pushChat,
+  ]);
 
   const handleMarkMailRead = useCallback((mailId: string) => {
     setMailbox((prev) =>
@@ -9451,6 +10401,24 @@ export default function App() {
       worldBossStateRef.current = nextBossState;
       setWorldBossState(nextBossState);
 
+      const announceKey = `${incoming.cycleKey}:${incoming.status}`;
+      if (
+        (incoming.status === 'pre1' || incoming.status === 'active') &&
+        worldBossLastAnnouncementRef.current !== announceKey
+      ) {
+        worldBossLastAnnouncementRef.current = announceKey;
+        pushWildBannerRef.current({
+          slug: incoming.bossSlug,
+          name: incoming.bossName,
+          kind: 'spawn',
+          isShiny: true,
+          message:
+            incoming.status === 'pre1'
+              ? `¡FALTA 1 MINUTO! ${incoming.bossName} Legendario Shiny está por abrir su Arena Mundial.`
+              : `¡BOSS MUNDIAL ACTIVO! ${incoming.bossName} Legendario Shiny apareció en la Arena.`,
+        });
+      }
+
       if (currentZoneRef.current.id === 'world_boss_arena') {
         if (incoming.includeNpcs === false) {
           setWorldBossRaiders([]);
@@ -9552,6 +10520,7 @@ export default function App() {
       const speech = trainerSpeechRef.current;
       return {
         sessionId: wsSessionIdRef.current,
+        accountKey: getAccountCheckpointKey() ?? undefined,
         name: m.playerName,
         level: m.playerLevel,
         gender: m.heroGender,
@@ -9791,6 +10760,8 @@ export default function App() {
                 fromRemote: true,
               });
             }
+          } else if (msg.type === 'vote:confirmed') {
+            void syncAndClaimTopIdleVoteRef.current(false);
           }
         } catch {
           // ignore invalid frame
@@ -10149,12 +11120,26 @@ export default function App() {
               'Sistema',
               `¡FALTA 1 MINUTO! El icono del Evento Mundial de ${sched.bossName} Shiny ya está habilitado debajo de Info. De Hunt.`
             );
+            pushWildBannerRef.current({
+              slug: sched.bossSlug,
+              name: sched.bossName,
+              kind: 'spawn',
+              isShiny: true,
+              message: `¡FALTA 1 MINUTO! ${sched.bossName} Legendario Shiny está por abrir su Arena Mundial.`,
+            });
           } else if (sched.status === 'active') {
             pushChatRef.current(
               'Evento Boss',
               'Botín',
               `¡EVENTO ACTIVO! ${sched.bossName} Legendario Shiny apareció. ¡Entra desde el icono debajo de Info. De Hunt!`
             );
+            pushWildBannerRef.current({
+              slug: sched.bossSlug,
+              name: sched.bossName,
+              kind: 'spawn',
+              isShiny: true,
+              message: `¡BOSS MUNDIAL ACTIVO! ${sched.bossName} Legendario Shiny apareció en la Arena.`,
+            });
           }
         }
 
@@ -10340,12 +11325,21 @@ export default function App() {
       if (!target) return;
       // Untouched wild Pokémon stay strictly non-hostile until actually attacked by the player
       if (!target.attackedByPlayer && target.hp >= target.maxHp) return;
+      const isBigBossCounter =
+        currentZoneRef.current.id === 'world_boss_arena' ||
+        Boolean(
+          currentZoneRef.current.isLegendaryZone &&
+            target.speciesSlug === currentZoneRef.current.legendarySlug
+        );
       const dist = Math.hypot(
         target.x - companionPosRef.current.x,
         target.y - companionPosRef.current.y
       );
-      if (dist > 145) return;
-      if (performance.now() - lastHeroManualMoveAtRef.current < 400 && dist > 125) {
+      if (dist > (isBigBossCounter ? 185 : 145)) return;
+      if (
+        performance.now() - lastHeroManualMoveAtRef.current < 400 &&
+        dist > (isBigBossCounter ? 165 : 125)
+      ) {
         return;
       }
 
@@ -10785,7 +11779,8 @@ export default function App() {
       const now = Date.now();
       if (
         (typeof document !== 'undefined' && document.hidden) ||
-        now - lastActiveHuntFrameRef.current > 1500
+        (currentZoneRef.current.id !== 'world_boss_arena' &&
+          now - lastActiveHuntFrameRef.current > 1500)
       ) {
         return;
       }
@@ -10906,6 +11901,8 @@ export default function App() {
       else if (k === 'k') {
         setCompeteInitialTab('clan');
         setActiveModal('clan');
+      } else if (k === 'o') {
+        setActiveModal('vote');
       } else if (k === 'c') handleSelectZone('villa_brisa');
     };
     window.addEventListener('keydown', onKey);
@@ -11004,7 +12001,7 @@ export default function App() {
           </div>
 
           <div className="inline-block px-3 py-1 rounded-full bg-amber-400/15 border border-amber-300/50 text-[11px] font-bold tracking-widest uppercase text-amber-300 mb-3">
-            PokeIdleVe Online · Beta Oficial V1.0
+            PokeIdleVe Online · Beta Oficial V2.0
           </div>
 
           <h1 className="font-adventure font-black text-2xl sm:text-3xl md:text-4xl leading-tight bg-gradient-to-r from-amber-200 via-white to-cyan-200 bg-clip-text text-transparent drop-shadow-[0_4px_14px_rgba(0,0,0,0.85)]">
@@ -11230,7 +12227,7 @@ export default function App() {
         clan={clanState.activeClan}
         vipTier={activeVipTier}
         vipActive={isVipActive}
-        friendsCount={friends.length}
+        friendsCount={effectiveFriends.length}
         onlinePlayersCount={onlinePlayersCount}
         missionsSummary={missionsSummary}
         huntSessionStats={huntSessionStats}
@@ -11244,6 +12241,7 @@ export default function App() {
         canClaimVipDaily={Boolean(
           isVipActive && vipState.claimedDailyDay < Math.max(1, claimedDays.length)
         )}
+        canVoteTopIdle={lastVoteAt <= 0 || Date.now() >= lastVoteAt + 86_400_000}
       />
 
       {healBanner && (
@@ -12005,6 +13003,12 @@ export default function App() {
           onClaimClanChest={handleClaimClanChest}
           onClaimClanWeeklyChallenge={handleClaimClanWeeklyChallenge}
           onClaimClanWeeklyChest={handleClaimClanWeeklyChest}
+          isCloudSession={Boolean(cloudUid)}
+          cloudUid={cloudUid}
+          cloudRankingTrainers={cloudRankingTrainers}
+          cloudRankingLoading={cloudRankingLoading}
+          onRefreshCloudRanking={refreshCloudRankingTrainers}
+          cloudClans={cloudClans}
           onClose={() => {
             setIsCompeteBattleActive(false);
             setActiveModal(null);
@@ -12098,7 +13102,7 @@ export default function App() {
           lastSavedAt={lastSavedAt}
           currentUsername={currentAccount?.username ?? playerName}
           currentUserEmail={currentAccount?.email ?? null}
-          selectedServerLabel="Beta Oficial V1.0"
+          selectedServerLabel="Beta Oficial V2.0"
           lang={language}
           onChangeLang={setLanguage}
           soundSettings={soundSettings}
@@ -12121,7 +13125,10 @@ export default function App() {
           onImportBackup={handleImportBackup}
           onLogoutAccount={handleLogoutAccount}
           onResetSave={handleResetSave}
-          friends={friends}
+          friends={effectiveFriends}
+          activeFriendId={resolvedActiveFriendId}
+          onSelectFriend={setActiveFriendThreadId}
+          friendsStatusNote={friendsStatusNote}
           onAddFriend={handleAddFriend}
           onRemoveFriend={handleRemoveFriend}
           onSendFriendMessage={handleSendFriendMessage}
@@ -12150,14 +13157,20 @@ export default function App() {
           listings={marketListings}
           soldHistory={marketSoldHistory}
           lang={language}
+          isCloudSession={Boolean(cloudUid)}
+          marketActionBusy={marketActionBusy}
+          marketStatusNote={marketStatusNote}
+          onClearMarketStatus={() => setMarketStatusNote(null)}
           onBuyListing={handleBuyMarketListing}
           onPlaceBid={handlePlaceMarketBid}
           onAcceptBid={handleAcceptMarketBid}
           onCancelListing={handleCancelMarketListing}
           onPublishPokemon={handlePublishMarketPokemon}
           onPublishItem={handlePublishMarketItem}
-          onTriggerMarketDemand={handleTriggerMarketDemand}
-          onClose={() => setActiveModal(null)}
+          onClose={() => {
+            setMarketStatusNote(null);
+            setActiveModal(null);
+          }}
         />
       )}
 
@@ -12261,6 +13274,21 @@ export default function App() {
           playerSessionId={wsSessionIdRef.current}
           nowMs={Date.now()}
           onEnterBossArena={handleEnterWorldBossArena}
+          onClose={() => setActiveModal(null)}
+        />
+      )}
+
+      {activeModal === 'vote' && (
+        <VoteModal
+          assets={assets}
+          playerName={playerName}
+          lastVoteAt={lastVoteAt}
+          totalVotes={totalVotes}
+          activeBoosts={activeBoosts}
+          voteStatusNote={voteStatusNote}
+          onCheckVoteNow={() => {
+            void syncAndClaimTopIdleVote(false);
+          }}
           onClose={() => setActiveModal(null)}
         />
       )}
