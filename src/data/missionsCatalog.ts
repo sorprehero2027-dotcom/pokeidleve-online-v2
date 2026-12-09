@@ -26,7 +26,7 @@ export interface MissionItemDef {
   description: string;
   hint?: string;
   permanentBonusLabel?: string;
-  collectionGroup?: 'kanto' | 'johto' | 'shiny';
+  collectionGroup?: 'kanto' | 'johto' | 'hoenn' | 'shiny';
   target: number;
   reward: MissionRewardPayload;
   actionModal?: 'atlas' | 'compete' | 'sheet' | 'clan' | 'bestiary';
@@ -447,6 +447,30 @@ export const COLLECTION_MILESTONES: MissionItemDef[] = [
     actionLabel: 'Ver Pokédex',
   },
   {
+    id: 'col_hoenn_50',
+    title: 'Atlas de Hoenn · 50% (68/135)',
+    description: 'Registra al menos 68 especies únicas de la región de Hoenn en tu Pokédex.',
+    hint: 'Bono Permanente Activo: +1.5% Daño Total en todas tus batallas.',
+    permanentBonusLabel: '+1.5% Daño Total',
+    collectionGroup: 'hoenn',
+    target: 68,
+    reward: { gold: 1800, balls: { ultra: 3 }, passExp: 5 },
+    actionModal: 'bestiary',
+    actionLabel: 'Ver Pokédex',
+  },
+  {
+    id: 'col_hoenn_100',
+    title: 'Campeón Regional Hoenn · 100% (135/135)',
+    description: 'Completa las 135 especies de la región de Hoenn en tu Pokédex.',
+    hint: 'Bono Permanente Activo: +2% EXP Pokémon y +2.5% Daño Total.',
+    permanentBonusLabel: '+2% EXP · +2.5% Daño',
+    collectionGroup: 'hoenn',
+    target: 135,
+    reward: { gold: 4500, gems: 2, balls: { premier: 3 }, passExp: 10 },
+    actionModal: 'bestiary',
+    actionLabel: 'Ver Pokédex',
+  },
+  {
     id: 'col_shiny_5',
     title: 'Cazador Shiny Dex · 5 Especies',
     description: 'Registra 5 especies únicas en versión Shiny en tu Shiny Dex.',
@@ -488,11 +512,13 @@ export function computeCollectionBonuses(
 
   let kantoCount = 0;
   let johtoCount = 0;
+  let hoennCount = 0;
   for (const slug of uniqueDisc) {
     const sp = POKEMON_BY_SLUG[slug];
     if (!sp) continue;
     if (sp.gen === 1) kantoCount += 1;
     else if (sp.gen === 2) johtoCount += 1;
+    else if (sp.gen === 3) hoennCount += 1;
   }
 
   let shinyCount = 0;
@@ -544,6 +570,25 @@ export function computeCollectionBonuses(
       iconKind: 'johto',
     });
   }
+  if (hoennCount >= 68) {
+    damageBonusPct += 1.5;
+    unlockedMilestones.push({
+      id: 'col_hoenn_50',
+      title: 'Hoenn 50%',
+      bonusLabel: '+1.5% Daño',
+      iconKind: 'hoenn',
+    });
+  }
+  if (hoennCount >= 135) {
+    expBonusPct += 2;
+    damageBonusPct += 2.5;
+    unlockedMilestones.push({
+      id: 'col_hoenn_100',
+      title: 'Hoenn 100%',
+      bonusLabel: '+2% EXP · +2.5% Daño',
+      iconKind: 'hoenn',
+    });
+  }
   if (shinyCount >= 5) {
     shinyRateBonusPct += 0.25;
     damageBonusPct += 0.5;
@@ -570,6 +615,8 @@ export function computeCollectionBonuses(
     kantoTotal: 151,
     johtoCount,
     johtoTotal: 100,
+    hoennCount,
+    hoennTotal: 135,
     shinyCount,
     expBonusPct: Math.round(expBonusPct * 100) / 100,
     goldBonusPct: Math.round(goldBonusPct * 100) / 100,
@@ -668,6 +715,9 @@ export function evaluateCollectionProgress(id: string, ctx: MissionLiveContext):
     case 'col_johto_50':
     case 'col_johto_100':
       return stats.johtoCount;
+    case 'col_hoenn_50':
+    case 'col_hoenn_100':
+      return stats.hoennCount;
     case 'col_shiny_5':
     case 'col_shiny_15':
       return shinyTotal;

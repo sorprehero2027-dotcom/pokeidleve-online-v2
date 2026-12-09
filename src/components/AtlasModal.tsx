@@ -46,9 +46,10 @@ interface AtlasModalProps {
   onClose: () => void;
 }
 
-const REGIONS: ('Kanto' | 'Johto' | 'Legendarios' | 'Todas')[] = [
+const REGIONS: ('Kanto' | 'Johto' | 'Hoenn' | 'Legendarios' | 'Todas')[] = [
   'Kanto',
   'Johto',
+  'Hoenn',
   'Legendarios',
   'Todas',
 ];
@@ -288,7 +289,7 @@ export const AtlasModal: React.FC<AtlasModalProps> = ({
                 {tr(lang, '¿A DÓNDE VAMOS? · ATLAS DE CAZA')}
               </h2>
               <p className="text-xs text-slate-300">
-                Kanto (Nv. 1–116) · Johto desde Entrenador Nv. 120 (Nv. 120–220) · 11 Santuarios Legendarios
+                Kanto (Nv. 1–116) · Johto (Nv. 120+) · Hoenn (Nv. 180+) · 21 Santuarios Legendarios
               </p>
             </div>
           </div>
@@ -350,7 +351,9 @@ export const AtlasModal: React.FC<AtlasModalProps> = ({
               const active = regionFilter === reg;
               const isLeg = reg === 'Legendarios';
               const isJohto = reg === 'Johto';
+              const isHoenn = reg === 'Hoenn';
               const johtoLocked = isJohto && playerLevel < 120;
+              const hoennLocked = isHoenn && playerLevel < 180;
               return (
                 <button
                   key={reg}
@@ -368,7 +371,7 @@ export const AtlasModal: React.FC<AtlasModalProps> = ({
                       : 'bg-slate-900/80 border-slate-700 text-slate-300 hover:border-cyan-500/60'
                   }`}
                 >
-                  {isJohto && johtoLocked && <Lock className="w-3.5 h-3.5 text-amber-300" />}
+                  {(johtoLocked || hoennLocked) && <Lock className="w-3.5 h-3.5 text-amber-300" />}
                   {isLeg &&
                     (hasMasterKey && playerLevel >= 120 ? (
                       <Crown className="w-3.5 h-3.5" />
@@ -380,9 +383,11 @@ export const AtlasModal: React.FC<AtlasModalProps> = ({
                       ? 'Región Kanto (Nv. 1–116)'
                       : reg === 'Johto'
                         ? `Región Johto (Nv. 120+ · ${playerLevel >= 120 ? 'Abierto' : 'Req. Nv.120'})`
-                        : reg === 'Legendarios'
-                          ? 'Legendarios (Nv. 220–250)'
-                          : 'Todas las Regiones'}
+                        : reg === 'Hoenn'
+                          ? `Región Hoenn (Nv. 180+ · ${playerLevel >= 180 ? 'Abierto' : 'Req. Nv.180'})`
+                          : reg === 'Legendarios'
+                            ? 'Legendarios (Nv. 220–340)'
+                            : 'Todas las Regiones'}
                   </span>
                 </button>
               );
@@ -486,7 +491,7 @@ export const AtlasModal: React.FC<AtlasModalProps> = ({
         </div>
 
         {/* Johto Level-120 Unlock Banner */}
-        {(regionFilter === 'Johto' || lockAlert === 'level') && (
+        {(regionFilter === 'Johto' || (lockAlert === 'level' && playerLevel < 120)) && (
           <div
             className={`px-5 py-2.5 border-b flex flex-wrap items-center justify-between gap-3 shrink-0 ${
               playerLevel >= 120
@@ -527,6 +532,48 @@ export const AtlasModal: React.FC<AtlasModalProps> = ({
           </div>
         )}
 
+        {/* Hoenn Level-180 Unlock Banner */}
+        {(regionFilter === 'Hoenn' || (lockAlert === 'level' && playerLevel >= 120 && playerLevel < 180)) && (
+          <div
+            className={`px-5 py-2.5 border-b flex flex-wrap items-center justify-between gap-3 shrink-0 ${
+              playerLevel >= 180
+                ? 'bg-emerald-950/50 border-emerald-500/40'
+                : 'bg-sky-950/65 border-cyan-400/50'
+            }`}
+          >
+            <div className="flex items-center gap-2.5 text-xs">
+              {playerLevel >= 180 ? (
+                <Unlock className="w-4 h-4 text-emerald-300 shrink-0" />
+              ) : (
+                <Lock className="w-4 h-4 text-amber-300 shrink-0" />
+              )}
+              <div>
+                <span className="font-bold text-white">
+                  {playerLevel >= 180
+                    ? 'Región Hoenn (Gen 3) desbloqueada — Entrenador Nv. 180+ alcanzado.'
+                    : `Hoenn bloqueado hasta Entrenador Nv. 180 (Progreso actual: Nv. ${playerLevel}/180).`}
+                </span>
+                <span className="text-slate-300 ml-2">
+                  {playerLevel >= 180
+                    ? 'Caza los 135 Pokémon de 3ª Generación agrupados por etapa y clase desde Nv. 220 hasta Nv. 320.'
+                    : 'Entrena en Johto (Nv. 120–220) para alcanzar Nv. 180 y abrir las rutas de Hoenn.'}
+                </span>
+              </div>
+            </div>
+            <div className="flex items-center gap-2 shrink-0">
+              <div className="w-32 h-2 rounded-full bg-slate-950 border border-slate-700 overflow-hidden">
+                <div
+                  className="h-full bg-gradient-to-r from-sky-400 to-emerald-400 transition-all"
+                  style={{ width: `${Math.min(100, Math.round((playerLevel / 180) * 100))}%` }}
+                />
+              </div>
+              <span className="font-mono-num text-[11px] font-bold text-sky-200">
+                {Math.min(100, Math.round((playerLevel / 180) * 100))}%
+              </span>
+            </div>
+          </div>
+        )}
+
         {/* Master Key Banner when viewing Legendarios or triggering a locked Legendary */}
         {(regionFilter === 'Legendarios' || lockAlert === 'key') && (
           <div
@@ -549,8 +596,8 @@ export const AtlasModal: React.FC<AtlasModalProps> = ({
               <div>
                 <span className="font-bold text-white">
                   {hasMasterKey && playerLevel >= 120
-                    ? 'Acceso Legendario verificado — 11 Santuarios Legendarios (Nv. 220–250).'
-                    : 'Requisito: Entrenador Nv. 120 + 1 Llave Maestra para entrar a los Santuarios Legendarios (Nv. 220–250).'}
+                    ? 'Acceso Legendario verificado — 21 Santuarios Legendarios (Kanto/Johto Nv.120+ · Hoenn Nv.180+).'
+                    : 'Requisito: Entrenador Nv. 120 (Nv. 180 Hoenn) + 1 Llave Maestra para los Santuarios Legendarios.'}
                 </span>
                 <span className="text-slate-300 ml-2">
                   {hasMasterKey
@@ -584,7 +631,7 @@ export const AtlasModal: React.FC<AtlasModalProps> = ({
               />
               <div className="relative z-10 flex items-center justify-between flex-wrap gap-2">
                 <h3 className="font-display font-bold text-base text-cyan-200">
-                  Ruta de Progresión Ordenada · Kanto, Johto y Santuario Legendario
+                  Ruta de Progresión Ordenada · Kanto, Johto, Hoenn y Santuario Legendario
                 </h3>
                 <span className="text-xs text-slate-300">
                   Ordenado por dificultad de menor a mayor nivel

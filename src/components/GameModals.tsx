@@ -18,6 +18,7 @@ import {
   LogOut,
   Mail,
   MapPin,
+  Pencil,
   RotateCcw,
   Save,
   Search,
@@ -1733,7 +1734,7 @@ export const GeneralGameModal: React.FC<{
     return next;
   }, [shinyDiscoveredSpecies, creatures]);
 
-  const [dexFilter, setDexFilter] = useState<'ALL' | 1 | 2 | 'SEEN' | 'SHINY'>('ALL');
+  const [dexFilter, setDexFilter] = useState<'ALL' | 1 | 2 | 3 | 'SEEN' | 'SHINY'>('ALL');
   const [dexSearch, setDexSearch] = useState('');
   const [dexPage, setDexPage] = useState(1);
   const [selectedDexSlug, setSelectedDexSlug] = useState<string | null>(null);
@@ -1744,6 +1745,7 @@ export const GeneralGameModal: React.FC<{
     return POKEMON_LIST.filter((sp) => {
       if (dexFilter === 1 && sp.gen !== 1) return false;
       if (dexFilter === 2 && sp.gen !== 2) return false;
+      if (dexFilter === 3 && sp.gen !== 3) return false;
       if (dexFilter === 'SEEN' && !discoveredSpecies.has(sp.slug)) return false;
       if (dexFilter === 'SHINY' && !effectiveShinySet.has(sp.slug)) return false;
       if (q && !sp.name.toLowerCase().includes(q) && !sp.dexNum.toLowerCase().includes(q)) {
@@ -2741,11 +2743,11 @@ export const GeneralGameModal: React.FC<{
           <div className="space-y-3">
             <div className="p-3 rounded-xl bg-[#0a2140]/85 border border-cyan-500/35 text-[11px] text-slate-200 flex flex-wrap items-center justify-between gap-2">
               <span>
-                La Tienda Oficial ofrece <strong className="text-cyan-300">MTs Normales, Raras y Épicas</strong>. Las <strong className="text-amber-300">MTs Legendarias</strong> y <strong className="text-emerald-300">Piedras Evolutivas</strong> solo se obtienen por drop de caza y Arena PvP.
+                La Tienda Oficial ofrece <strong className="text-cyan-300">MTs Normales, Raras y Épicas base</strong>. Las <strong className="text-emerald-300">MTs de Hoenn (MT69–MT78)</strong>, <strong className="text-amber-300">MTs Legendarias</strong> y <strong className="text-emerald-300">Piedras Evolutivas</strong> solo caen en caza y Arena PvP.
               </span>
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3">
-              {TM_CATALOG.filter((tm) => tm.rarity !== 'LEGENDARIO').map((tm) => {
+              {TM_CATALOG.filter((tm) => !tm.hoennExclusive && tm.rarity !== 'LEGENDARIO').map((tm) => {
                 const owned = inventory.tms[tm.id] ?? 0;
                 const rMeta = TM_RARITY_META[tm.rarity];
                 return (
@@ -3100,7 +3102,7 @@ export const GeneralGameModal: React.FC<{
 
     return (
       <ModalShell
-        title="POKÉDEX VERIFICADA · KANTO & JOHTO (#001–#251)"
+        title="POKÉDEX VERIFICADA · KANTO, JOHTO & HOENN (#001–#386)"
         subtitle={`Registrados: ${discoveredSpecies.size} / ${POKEMON_LIST.length} · Shiny Dex: ${colBonuses.shinyCount} · Bonos Permanentes`}
         icon={<img src={assets.dockIconUrls.pokemon} alt="Pokédex" className="w-full h-full object-contain drop-shadow" />}
         onClose={onClose}
@@ -3113,6 +3115,9 @@ export const GeneralGameModal: React.FC<{
             </span>
             <span className="px-2.5 py-1 rounded-lg bg-slate-950/75 border border-emerald-500/35 text-emerald-200 font-bold">
               Johto: <span className="font-mono-num text-white">{colBonuses.johtoCount}/100</span>
+            </span>
+            <span className="px-2.5 py-1 rounded-lg bg-slate-950/75 border border-sky-500/35 text-sky-200 font-bold">
+              Hoenn: <span className="font-mono-num text-white">{colBonuses.hoennCount}/135</span>
             </span>
             <span className="px-2.5 py-1 rounded-lg bg-slate-950/75 border border-fuchsia-500/45 text-fuchsia-200 font-bold">
               ✨ Shiny Dex: <span className="font-mono-num text-amber-300">{colBonuses.shinyCount}</span>
@@ -3179,7 +3184,11 @@ export const GeneralGameModal: React.FC<{
                         {selectedSp.name}
                       </span>
                       <span className="px-2 py-0.5 rounded bg-slate-950/80 border border-cyan-500/35 text-[10px] font-bold text-cyan-200">
-                        {selectedSp.gen === 1 ? 'Kanto · Gen 1' : 'Johto · Gen 2'}
+                        {selectedSp.gen === 1
+                          ? 'Kanto · Gen 1'
+                          : selectedSp.gen === 2
+                            ? 'Johto · Gen 2'
+                            : 'Hoenn · Gen 3'}
                       </span>
                       {selectedSp.isLegendary && (
                         <span className="px-2 py-0.5 rounded bg-amber-500/20 border border-amber-400 text-[10px] font-bold text-amber-300">
@@ -3533,9 +3542,10 @@ export const GeneralGameModal: React.FC<{
           <div className="flex items-center gap-1.5 flex-wrap">
             {(
               [
-                { id: 'ALL', label: 'Todos (251)' },
+                { id: 'ALL', label: `Todos (${POKEMON_LIST.length})` },
                 { id: 1, label: 'Gen 1 Kanto (151)' },
                 { id: 2, label: 'Gen 2 Johto (100)' },
+                { id: 3, label: 'Gen 3 Hoenn (135)' },
                 { id: 'SEEN', label: `Capturados (${discoveredSpecies.size})` },
                 { id: 'SHINY', label: `✨ Shiny Dex (${effectiveShinySet.size})` },
               ] as const
@@ -4254,7 +4264,7 @@ export const GeneralGameModal: React.FC<{
         subtitle={
           isCloudSession
             ? 'Agrega entrenadores reales en la nube y conversa en tiempo real'
-            : 'Inicia sesión con Google para conectar y chatear con amigos reales'
+            : 'Inicia sesión con Google o correo verificado para conectar y chatear con amigos reales'
         }
         icon={
           <img
@@ -5001,7 +5011,9 @@ export const WardrobeModal: React.FC<{
             background:
               aura.id === 'power_obsidian'
                 ? 'radial-gradient(circle at 50% 60%, #e2e8f0 0%, #334155 24%, #090d16 58%, #020617 100%)'
-                : `radial-gradient(circle at 50% 65%, ${aura.coreHex}, ${aura.secondaryHex} 50%, ${aura.primaryHex})`,
+                : aura.id === 'shadow_blue' || aura.id === 'shadow_red' || aura.id === 'shadow_fuchsia'
+                  ? `radial-gradient(circle at 50% 60%, ${aura.coreHex} 0%, ${aura.secondaryHex} 28%, ${aura.primaryHex} 66%, #030712 100%)`
+                  : `radial-gradient(circle at 50% 65%, ${aura.coreHex}, ${aura.secondaryHex} 50%, ${aura.primaryHex})`,
           }}
         />
       ),
@@ -5197,7 +5209,7 @@ export const WardrobeModal: React.FC<{
                   </span>
                 </div>
                 <span className="text-[10px] text-slate-300">
-                  Dorada y Negra exclusivas de Gemas Rosadas
+                  Dorada y Sombras Ondulantes exclusivas de Gemas Rosadas
                 </span>
               </div>
               <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
@@ -5208,6 +5220,11 @@ export const WardrobeModal: React.FC<{
                   const inProfession = PROFESSION_MISSIONS.some(
                     (m) => m.category === 'aura' && m.rewardId === aura.id
                   );
+                  const isShadowVariant =
+                    aura.id === 'power_obsidian' ||
+                    aura.id === 'shadow_blue' ||
+                    aura.id === 'shadow_red' ||
+                    aura.id === 'shadow_fuchsia';
                   return (
                     <button
                       key={aura.id}
@@ -5231,7 +5248,7 @@ export const WardrobeModal: React.FC<{
                       <div className="flex items-center gap-2">
                         <span
                           className={`w-5 h-5 rounded-md border shrink-0 ${
-                            aura.id === 'power_obsidian' ? 'border-slate-300/75' : 'border-white/25'
+                            isShadowVariant ? 'border-slate-300/75' : 'border-white/25'
                           }`}
                           style={{
                             background:
@@ -5239,7 +5256,9 @@ export const WardrobeModal: React.FC<{
                                 ? 'linear-gradient(135deg, #1e293b, #334155)'
                                 : aura.id === 'power_obsidian'
                                   ? 'radial-gradient(circle at 50% 60%, #e2e8f0 0%, #334155 24%, #090d16 58%, #020617 100%)'
-                                  : `radial-gradient(circle at 50% 65%, ${aura.coreHex}, ${aura.secondaryHex} 50%, ${aura.primaryHex})`,
+                                  : isShadowVariant
+                                    ? `radial-gradient(circle at 50% 60%, ${aura.coreHex} 0%, ${aura.secondaryHex} 28%, ${aura.primaryHex} 66%, #030712 100%)`
+                                    : `radial-gradient(circle at 50% 65%, ${aura.coreHex}, ${aura.secondaryHex} 50%, ${aura.primaryHex})`,
                           }}
                         />
                         <span className="font-display font-bold text-[11px] text-white leading-tight truncate">
@@ -6027,6 +6046,7 @@ export const TrainerProfileModal: React.FC<{
   currentZoneName: string;
   onOpenWardrobe: () => void;
   onOpenVip?: () => void;
+  onRenamePlayer?: (newName: string) => { ok: boolean; error?: string } | void;
   onClose: () => void;
 }> = ({
   assets,
@@ -6052,8 +6072,12 @@ export const TrainerProfileModal: React.FC<{
   currentZoneName,
   onOpenWardrobe,
   onOpenVip,
+  onRenamePlayer,
   onClose,
 }) => {
+  const [isRenaming, setIsRenaming] = useState(false);
+  const [renameDraft, setRenameDraft] = useState(playerName);
+  const [renameError, setRenameError] = useState<string | null>(null);
   const outfitDef = OUTFIT_CATALOG.find((o) => o.id === heroOutfit) ?? OUTFIT_CATALOG[0];
   const outfitName = heroGender === 'female' ? outfitDef.femaleName : outfitDef.maleName;
   const activeTeam = creatures.filter((c) => c.inTeam);
@@ -6122,7 +6146,7 @@ export const TrainerProfileModal: React.FC<{
             />
           </div>
 
-          <div>
+          <div className="w-full">
             <div className="flex items-center justify-center gap-2 flex-wrap">
               {activeVipTier && <VipBadge tier={activeVipTier} assets={assets} />}
               <h3 className="font-display font-extrabold text-xl text-white">{playerName}</h3>
@@ -6140,6 +6164,93 @@ export const TrainerProfileModal: React.FC<{
                 </span>
               )}
             </div>
+
+            {onRenamePlayer && (
+              <div className="mt-2.5">
+                {!isRenaming ? (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setRenameDraft(playerName);
+                      setRenameError(null);
+                      setIsRenaming(true);
+                    }}
+                    className="mx-auto px-3 py-1 rounded-lg bg-slate-900/90 hover:bg-slate-800 border border-pink-400/55 text-[11px] font-bold text-pink-200 flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
+                  >
+                    <Pencil className="w-3 h-3 text-cyan-300" />
+                    <span>Cambiar Nombre · 5</span>
+                    <PinkGemIcon className="w-3.5 h-3.5" />
+                  </button>
+                ) : (
+                  <div className="mt-1.5 p-2.5 rounded-xl bg-slate-950/90 border border-pink-400/55 space-y-2 text-left">
+                    <div className="flex items-center justify-between text-[10px] font-bold text-pink-200">
+                      <span>Nuevo Nombre (2–16 caracteres)</span>
+                      <span className="flex items-center gap-1 font-mono-num">
+                        <span>Costo: 5</span>
+                        <PinkGemIcon className="w-3 h-3" />
+                      </span>
+                    </div>
+                    <input
+                      type="text"
+                      maxLength={16}
+                      value={renameDraft}
+                      onChange={(e) => {
+                        setRenameDraft(e.target.value);
+                        if (renameError) setRenameError(null);
+                      }}
+                      placeholder="Nuevo nombre de entrenador"
+                      className="w-full px-2.5 py-1.5 rounded-lg bg-[#07162c] border border-cyan-500/45 focus:border-pink-400 focus:outline-none text-xs font-bold text-white"
+                    />
+                    {renameError && (
+                      <div className="text-[10.5px] font-bold text-rose-300">{renameError}</div>
+                    )}
+                    <div className="flex items-center gap-1.5">
+                      <button
+                        type="button"
+                        disabled={gems < 5}
+                        onClick={() => {
+                          const trimmed = renameDraft.trim().replace(/\s+/g, ' ').slice(0, 16);
+                          if (trimmed.length < 2) {
+                            setRenameError('El nombre debe tener al menos 2 caracteres.');
+                            return;
+                          }
+                          if (trimmed === playerName) {
+                            setRenameError('Escribe un nombre distinto al actual.');
+                            return;
+                          }
+                          if (gems < 5) {
+                            setRenameError('Necesitas al menos 5 Gemas Rosadas.');
+                            return;
+                          }
+                          const res = onRenamePlayer(trimmed);
+                          if (res && res.ok === false) {
+                            setRenameError(res.error ?? 'No se pudo cambiar el nombre.');
+                            return;
+                          }
+                          setIsRenaming(false);
+                          setRenameError(null);
+                        }}
+                        className="flex-1 py-1.5 rounded-lg bg-gradient-to-r from-pink-500 to-fuchsia-500 hover:brightness-110 disabled:opacity-50 text-white font-extrabold text-[11px] flex items-center justify-center gap-1 cursor-pointer"
+                      >
+                        <Check className="w-3.5 h-3.5" />
+                        <span>{gems >= 5 ? 'Confirmar (5 Gemas)' : 'Faltan Gemas'}</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setIsRenaming(false);
+                          setRenameError(null);
+                        }}
+                        aria-label="Cancelar cambio de nombre"
+                        className="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 text-[11px] font-bold cursor-pointer"
+                      >
+                        <X className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
           </div>
 
           <div className="w-full space-y-2 text-[11px]">
@@ -6345,7 +6456,7 @@ export const TrainerProfileModal: React.FC<{
                 <span className="text-fuchsia-200">+{profileCollection.shinyRateBonusPct}% Shiny</span>
               </div>
             </div>
-            <div className="grid grid-cols-3 gap-2 text-[10px]">
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-[10px]">
               <div className="px-2 py-1 rounded bg-slate-950/70 border border-cyan-500/25 flex justify-between">
                 <span className="text-slate-300">Kanto</span>
                 <span className="font-mono-num font-bold text-white">{profileCollection.kantoCount}/151</span>
@@ -6353,6 +6464,10 @@ export const TrainerProfileModal: React.FC<{
               <div className="px-2 py-1 rounded bg-slate-950/70 border border-emerald-500/25 flex justify-between">
                 <span className="text-slate-300">Johto</span>
                 <span className="font-mono-num font-bold text-white">{profileCollection.johtoCount}/100</span>
+              </div>
+              <div className="px-2 py-1 rounded bg-slate-950/70 border border-sky-500/25 flex justify-between">
+                <span className="text-slate-300">Hoenn</span>
+                <span className="font-mono-num font-bold text-white">{profileCollection.hoennCount}/135</span>
               </div>
               <div className="px-2 py-1 rounded bg-slate-950/70 border border-fuchsia-500/30 flex justify-between">
                 <span className="text-slate-300">Shiny Dex</span>
@@ -6367,9 +6482,11 @@ export const TrainerProfileModal: React.FC<{
                     className={`px-2 py-0.5 rounded-md border text-[10px] font-bold ${
                       badge.iconKind === 'shiny'
                         ? 'bg-fuchsia-950/60 border-fuchsia-400/50 text-fuchsia-200'
-                        : badge.iconKind === 'johto'
-                          ? 'bg-emerald-950/60 border-emerald-400/50 text-emerald-200'
-                          : 'bg-cyan-950/60 border-cyan-400/50 text-cyan-200'
+                        : badge.iconKind === 'hoenn'
+                          ? 'bg-sky-950/60 border-sky-400/50 text-sky-200'
+                          : badge.iconKind === 'johto'
+                            ? 'bg-emerald-950/60 border-emerald-400/50 text-emerald-200'
+                            : 'bg-cyan-950/60 border-cyan-400/50 text-cyan-200'
                     }`}
                   >
                     🏅 {badge.title} ({badge.bonusLabel})
@@ -6378,7 +6495,7 @@ export const TrainerProfileModal: React.FC<{
               </div>
             ) : (
               <div className="text-[11px] text-slate-400">
-                Alcanza 50%/100% de Kanto o Johto o 5 Shiny únicas para desbloquear medallas y bonos permanentes.
+                Alcanza 50%/100% de Kanto, Johto o Hoenn, o 5 Shiny únicas para desbloquear medallas y bonos permanentes.
               </div>
             )}
           </div>

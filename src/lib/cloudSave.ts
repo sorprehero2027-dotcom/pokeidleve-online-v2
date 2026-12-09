@@ -151,6 +151,26 @@ export async function ensureCloudUserProfile(
   }
 }
 
+export async function updateCloudUserDisplayName(
+  uid: string,
+  newUsername: string
+): Promise<void> {
+  const cleanName = newUsername.trim().slice(0, 24);
+  if (cleanName.length < 2) {
+    throw new Error('El nombre debe tener al menos 2 caracteres.');
+  }
+  const userPath = `users/${uid}`;
+  const userRef = doc(db, 'users', uid);
+  try {
+    await updateDoc(userRef, {
+      username: cleanName,
+      updatedAt: serverTimestamp(),
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, userPath);
+  }
+}
+
 export async function loadCloudTrainerSave(uid: string): Promise<unknown | null> {
   const savePath = `users/${uid}/saves/official_beta`;
   const saveRef = doc(db, 'users', uid, 'saves', 'official_beta');

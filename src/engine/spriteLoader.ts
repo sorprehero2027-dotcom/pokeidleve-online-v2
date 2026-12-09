@@ -53,6 +53,14 @@ import hudBannerMeteorSrc from '../assets/images/hud_banner_meteor_1796391512571
 import professionMaterialsSheetSrc from '../assets/images/profession_materials_sheet_1796391511632.jpg';
 import professionIconsSheetSrc from '../assets/images/profession_icons_sheet_1796392846339.jpg';
 import voteDockIconSrc from '../assets/images/vote_dock_icon_1796634188901.jpg';
+import hoennTmIconsSrc from '../assets/images/hoenn_tm_icons_1796640994054.jpg';
+import hoennVfxCleanSrc from '../assets/images/hoenn_vfx_clean_1796641015106.jpg';
+import armadaMaleSheetSrc from '../assets/images/armada_male_sheet_1796790230228.jpg';
+import armadaFemaleSheetSrc from '../assets/images/armada_female_sheet_1796790231398.jpg';
+import doctorMaleSheetSrc from '../assets/images/doctor_male_sheet_1796790230808.jpg';
+import doctorFemaleSheetSrc from '../assets/images/doctor_female_sheet_1796790230299.jpg';
+import brawlerMaleSheetSrc from '../assets/images/brawler_male_sheet_1796790234738.jpg';
+import brawlerFemaleSheetSrc from '../assets/images/brawler_female_sheet_1796790234701.jpg';
 
 export interface Rect {
   x: number;
@@ -237,6 +245,74 @@ function sliceSheetSprite(
       ctx.putImageData(imgData, 0, 0);
     }
   }
+  return out;
+}
+
+function sliceBlackBgGridCell(
+  source: HTMLImageElement,
+  col: number,
+  row: number,
+  cols = 4,
+  rows = 4,
+  tolerance = 26
+): HTMLCanvasElement {
+  const cw = Math.floor(source.width / cols);
+  const ch = Math.floor(source.height / rows);
+  const pad = 4;
+  const sx = col * cw + pad;
+  const sy = row * ch + pad;
+  const sw = Math.max(16, cw - pad * 2);
+  const sh = Math.max(16, ch - pad * 2);
+
+  const out = document.createElement('canvas');
+  out.width = sw;
+  out.height = sh;
+  const ctx = out.getContext('2d')!;
+  ctx.imageSmoothingEnabled = false;
+  ctx.drawImage(source, sx, sy, sw, sh, 0, 0, sw, sh);
+
+  const imgData = ctx.getImageData(0, 0, sw, sh);
+  const d = imgData.data;
+  const visited = new Uint8Array(sw * sh);
+  const queue = new Int32Array(sw * sh);
+  let head = 0;
+  let tail = 0;
+
+  const isBlack = (idx: number) =>
+    d[idx + 3] < 20 ||
+    (d[idx] <= tolerance && d[idx + 1] <= tolerance && d[idx + 2] <= tolerance);
+
+  const push = (px: number, py: number) => {
+    if (px < 0 || px >= sw || py < 0 || py >= sh) return;
+    const p = py * sw + px;
+    if (visited[p]) return;
+    if (isBlack(p * 4)) {
+      visited[p] = 1;
+      queue[tail++] = p;
+    }
+  };
+
+  for (let x = 0; x < sw; x++) {
+    push(x, 0);
+    push(x, sh - 1);
+  }
+  for (let y = 0; y < sh; y++) {
+    push(0, y);
+    push(sw - 1, y);
+  }
+
+  while (head < tail) {
+    const cur = queue[head++];
+    d[cur * 4 + 3] = 0;
+    const cx = cur % sw;
+    const cy = (cur / sw) | 0;
+    push(cx + 1, cy);
+    push(cx - 1, cy);
+    push(cx, cy + 1);
+    push(cx, cy - 1);
+  }
+
+  ctx.putImageData(imgData, 0, 0);
   return out;
 }
 
@@ -1727,6 +1803,236 @@ function stripAkatsukiStaffAndRelaxHandSet(set: DirectionalSpriteSet): Direction
   };
 }
 
+function relaxFemaleUnarmedHandFrame(
+  src: HTMLCanvasElement,
+  facing: 'down' | 'left' | 'right' | 'up',
+  options: { fixDownUp?: boolean } = {}
+): HTMLCanvasElement {
+  const { fixDownUp = false } = options;
+  const w = src.width;
+  const h = src.height;
+  const out = document.createElement('canvas');
+  out.width = w;
+  out.height = h;
+  const ctx = out.getContext('2d')!;
+  ctx.imageSmoothingEnabled = false;
+  ctx.drawImage(src, 0, 0);
+
+  const imgData = ctx.getImageData(0, 0, w, h);
+  const d = imgData.data;
+  const anat = measureFrameAnatomy(src);
+
+  if (facing === 'down' || facing === 'up') {
+    if (!fixDownUp) return src;
+    const symAxisX = Math.round((anat.headCenterX + anat.torsoCenterX) * 0.5);
+    const armYStart = Math.max(0, Math.round(anat.shoulderY + 1));
+    const armYEnd = Math.min(h - 1, Math.round(anat.waistY + 2));
+
+    let leftSpan = 0;
+    let rightSpan = 0;
+    for (let y = armYStart; y <= armYEnd; y++) {
+      for (let x = 0; x < w; x++) {
+        if (d[(y * w + x) * 4 + 3] > 30) {
+          if (x < symAxisX) leftSpan = Math.max(leftSpan, symAxisX - x);
+          else rightSpan = Math.max(rightSpan, x - symAxisX);
+        }
+      }
+    }
+    // Only fix if one arm protrudes markedly farther outward (holding invisible staff)
+    if (Math.abs(rightSpan - leftSpan) < 2) {
+      return src;
+    }
+
+    const raisedSide: 'left' | 'right' = rightSpan > leftSpan ? 'right' : 'left';
+    const dir = raisedSide === 'right' ? 1 : -1;
+    const snap = new Uint8ClampedArray(d);
+
+    // 1. Clear the protruding raised arm/hand outside torso core (dx >= 11)
+    for (let y = armYStart; y <= armYEnd; y++) {
+      for (let dx = 11; dx <= 28; dx++) {
+        const tx = symAxisX + dir * dx;
+        if (tx < 0 || tx >= w) continue;
+        const p = (y * w + tx) * 4;
+        if (d[p + 3] > 0) {
+          d[p + 3] = 0;
+        }
+      }
+    }
+
+    // 2. Mirror the relaxed hanging arm from the non-raised side onto the raised side
+    for (let y = armYStart; y <= armYEnd; y++) {
+      for (let dx = 11; dx <= 25; dx++) {
+        const tx = symAxisX + dir * dx;
+        const sx = symAxisX - dir * dx;
+        if (tx < 0 || tx >= w || sx < 0 || sx >= w) continue;
+        const sp = (y * w + sx) * 4;
+        const tp = (y * w + tx) * 4;
+        if (snap[sp + 3] <= 24) continue;
+        d[tp] = snap[sp];
+        d[tp + 1] = snap[sp + 1];
+        d[tp + 2] = snap[sp + 2];
+        d[tp + 3] = snap[sp + 3];
+      }
+    }
+
+    // 3. Gently bridge any 1px vertical seam at dx = 10..11 using adjacent sleeve/arm pixel
+    for (let y = armYStart + 1; y < armYEnd; y++) {
+      for (let dx = 10; dx <= 11; dx++) {
+        const tx = symAxisX + dir * dx;
+        if (tx <= 1 || tx >= w - 2) continue;
+        const tp = (y * w + tx) * 4;
+        if (d[tp + 3] > 24) continue;
+        const innerP = (y * w + (tx - dir)) * 4;
+        const outerP = (y * w + (tx + dir)) * 4;
+        if (d[innerP + 3] > 40 && d[outerP + 3] > 40) {
+          d[tp] = Math.round((d[innerP] + d[outerP]) * 0.5);
+          d[tp + 1] = Math.round((d[innerP + 1] + d[outerP + 1]) * 0.5);
+          d[tp + 2] = Math.round((d[innerP + 2] + d[outerP + 2]) * 0.5);
+          d[tp + 3] = 255;
+        }
+      }
+    }
+
+    ctx.putImageData(imgData, 0, 0);
+    return out;
+  }
+
+  // Side frames ('left' | 'right'): trim ONLY forward-protruding raised empty hand past chest front line
+  const dir = facing === 'right' ? 1 : -1;
+  const collarY0 = Math.max(0, Math.round(anat.shoulderY - 3));
+  const collarY1 = Math.max(collarY0, Math.round(anat.shoulderY));
+  const hipY0 = Math.min(h - 1, Math.round(anat.waistY + 2));
+  const hipY1 = Math.min(h - 1, Math.round(anat.waistY + 6));
+
+  const sampleFrontLine = (y0: number, y1: number, minOff: number, maxOff: number, fallbackOff: number): number => {
+    const vals: number[] = [];
+    for (let y = y0; y <= y1; y++) {
+      let edge: number | null = null;
+      if (facing === 'right') {
+        for (let x = Math.min(w - 1, anat.torsoCenterX + maxOff + 2); x >= anat.torsoCenterX; x--) {
+          if (d[(y * w + x) * 4 + 3] > 40) {
+            edge = x;
+            break;
+          }
+        }
+      } else {
+        for (let x = Math.max(0, anat.torsoCenterX - maxOff - 2); x <= anat.torsoCenterX; x++) {
+          if (d[(y * w + x) * 4 + 3] > 40) {
+            edge = x;
+            break;
+          }
+        }
+      }
+      if (edge !== null) {
+        const clamped =
+          facing === 'right'
+            ? Math.max(anat.torsoCenterX + minOff, Math.min(anat.torsoCenterX + maxOff, edge))
+            : Math.min(anat.torsoCenterX - minOff, Math.max(anat.torsoCenterX - maxOff, edge));
+        vals.push(clamped);
+      }
+    }
+    if (vals.length === 0) return anat.torsoCenterX + dir * fallbackOff;
+    vals.sort((a, b) => a - b);
+    return vals[Math.floor(vals.length / 2)];
+  };
+
+  const collarX = sampleFrontLine(collarY0, collarY1, 5, 10, 8);
+  const hipX = sampleFrontLine(hipY0, hipY1, 6, 11, 9);
+
+  const cutTopY = Math.max(0, Math.round(anat.shoulderY + 1));
+  const cutBotY = Math.min(h - 1, Math.round(anat.waistY + 2));
+  const spanY = Math.max(1, cutBotY - cutTopY);
+
+  // Guard: skip already-clean side idle frames that do not jut horizontally forward past chest line
+  let maxProtrusion = 0;
+  for (let y = cutTopY; y <= cutBotY; y++) {
+    const t = Math.max(0, Math.min(1, (y - cutTopY) / spanY));
+    const lineX = Math.round(collarX + (hipX - collarX) * t);
+    if (facing === 'right') {
+      for (let x = lineX + 2; x < w; x++) {
+        if (d[(y * w + x) * 4 + 3] > 40) {
+          maxProtrusion = Math.max(maxProtrusion, x - lineX);
+        }
+      }
+    } else {
+      for (let x = lineX - 2; x >= 0; x--) {
+        if (d[(y * w + x) * 4 + 3] > 40) {
+          maxProtrusion = Math.max(maxProtrusion, lineX - x);
+        }
+      }
+    }
+  }
+  if (maxProtrusion < 3) {
+    return src;
+  }
+
+  for (let y = cutTopY; y <= cutBotY; y++) {
+    const t = Math.max(0, Math.min(1, (y - cutTopY) / spanY));
+    const lineX = Math.round(collarX + (hipX - collarX) * t);
+    const boundX = lineX + dir;
+    let trimmedCount = 0;
+
+    if (facing === 'right') {
+      for (let x = boundX + 1; x < w; x++) {
+        const p = (y * w + x) * 4;
+        if (d[p + 3] > 0) {
+          d[p + 3] = 0;
+          trimmedCount++;
+        }
+      }
+    } else {
+      for (let x = boundX - 1; x >= 0; x--) {
+        const p = (y * w + x) * 4;
+        if (d[p + 3] > 0) {
+          d[p + 3] = 0;
+          trimmedCount++;
+        }
+      }
+    }
+
+    if (trimmedCount >= 2 && boundX >= 0 && boundX < w) {
+      const ep = (y * w + boundX) * 4;
+      if (d[ep + 3] > 24) {
+        d[ep] = Math.max(14, Math.round(d[ep] * 0.28));
+        d[ep + 1] = Math.max(16, Math.round(d[ep + 1] * 0.28));
+        d[ep + 2] = Math.max(22, Math.round(d[ep + 2] * 0.3));
+        d[ep + 3] = 255;
+      }
+    }
+  }
+
+  ctx.putImageData(imgData, 0, 0);
+  return out;
+}
+
+function relaxFemaleUnarmedHandsSet(
+  set: DirectionalSpriteSet,
+  options: { fixDownUp?: boolean } = {}
+): DirectionalSpriteSet {
+  return {
+    down: [
+      relaxFemaleUnarmedHandFrame(set.down[0], 'down', options),
+      relaxFemaleUnarmedHandFrame(set.down[1], 'down', options),
+      relaxFemaleUnarmedHandFrame(set.down[2], 'down', options),
+    ],
+    left: [
+      relaxFemaleUnarmedHandFrame(set.left[0], 'left', options),
+      relaxFemaleUnarmedHandFrame(set.left[1], 'left', options),
+      relaxFemaleUnarmedHandFrame(set.left[2], 'left', options),
+    ],
+    right: [
+      relaxFemaleUnarmedHandFrame(set.right[0], 'right', options),
+      relaxFemaleUnarmedHandFrame(set.right[1], 'right', options),
+      relaxFemaleUnarmedHandFrame(set.right[2], 'right', options),
+    ],
+    up: [
+      relaxFemaleUnarmedHandFrame(set.up[0], 'up', options),
+      relaxFemaleUnarmedHandFrame(set.up[1], 'up', options),
+      relaxFemaleUnarmedHandFrame(set.up[2], 'up', options),
+    ],
+  };
+}
+
 /* -------------------------------------------------------------------------- */
 /* Animated Gen-5 Pokémon GIF Frame Cache (via WebCodecs ImageDecoder)        */
 /* -------------------------------------------------------------------------- */
@@ -2065,6 +2371,7 @@ export interface LoadedGameAssets {
     lightningBolt: HTMLCanvasElement[];
     iceCrystal: HTMLCanvasElement[];
     holySwordMoon: HTMLCanvasElement[];
+    hoenn: HTMLCanvasElement[];
   };
 }
 
@@ -2554,6 +2861,14 @@ export function loadAllGameAssets(
       professionMaterialsSheetSrc,
       professionIconsSheetSrc,
       voteDockIconSrc,
+      hoennTmIconsSrc,
+      hoennVfxCleanSrc,
+      armadaMaleSheetSrc,
+      armadaFemaleSheetSrc,
+      doctorMaleSheetSrc,
+      doctorFemaleSheetSrc,
+      brawlerMaleSheetSrc,
+      brawlerFemaleSheetSrc,
       ...Object.values(ASSET_URLS.trees),
     ];
     const progressState = { done: 0, total: assetUrls.length };
@@ -2664,6 +2979,14 @@ export function loadAllGameAssets(
       professionMaterialsSheetImg,
       professionIconsSheetImg,
       voteDockIconImg,
+      hoennTmIconsImg,
+      hoennVfxCleanImg,
+      armadaMaleWalkImg,
+      armadaFemaleWalkImg,
+      doctorMaleWalkImg,
+      doctorFemaleWalkImg,
+      brawlerMaleWalkImg,
+      brawlerFemaleWalkImg,
       ...treeImgs
     ] = await Promise.all(assetUrls.map((url) => trackImg(url, progressState)));
     onProgress?.(96);
@@ -2822,6 +3145,9 @@ export function loadAllGameAssets(
         sliceSheetSprite(vfxMultiSheetImg, 268, 355, 30, 30, true, 38),
         sliceSheetSprite(vfxMultiSheetImg, 316, 381, 24, 56, true, 38),
       ],
+      hoenn: Array.from({ length: 16 }, (_, idx) =>
+        trimCanvasBounds(sliceBlackBgGridCell(hoennVfxCleanImg, idx % 4, Math.floor(idx / 4), 4, 4, 26))
+      ),
     };
 
     const treeKeys = Object.keys(ASSET_URLS.trees);
@@ -3035,12 +3361,15 @@ export function loadAllGameAssets(
             clearOuterPockets: true,
           })
         ),
-        female: stripHeldStaffFromSet(
-          buildDirectionalHeroSet(pokeAceFemaleWalkImg, 'female', {
-            cleanInteriorPockets: false,
-            enhanceLighting: true,
-            clearOuterPockets: true,
-          })
+        female: relaxFemaleUnarmedHandsSet(
+          stripHeldStaffFromSet(
+            buildDirectionalHeroSet(pokeAceFemaleWalkImg, 'female', {
+              cleanInteriorPockets: false,
+              enhanceLighting: true,
+              clearOuterPockets: true,
+            })
+          ),
+          { fixDownUp: true }
         ),
       },
       poke_ranger: {
@@ -3064,12 +3393,15 @@ export function loadAllGameAssets(
           enhanceLighting: true,
           clearOuterPockets: false,
         }),
-        female: buildDirectionalHeroSet(astronautFemaleWalkImg, 'female', {
-          cleanInteriorPockets: false,
-          protectColorAdjacent: true,
-          enhanceLighting: true,
-          clearOuterPockets: false,
-        }),
+        female: relaxFemaleUnarmedHandsSet(
+          buildDirectionalHeroSet(astronautFemaleWalkImg, 'female', {
+            cleanInteriorPockets: false,
+            protectColorAdjacent: true,
+            enhanceLighting: true,
+            clearOuterPockets: false,
+          }),
+          { fixDownUp: false }
+        ),
       },
       pikachu_hoodie: {
         male: buildDirectionalHeroSet(pikachuMaleWalkImg, 'male', {
@@ -3078,12 +3410,15 @@ export function loadAllGameAssets(
           enhanceLighting: true,
           clearOuterPockets: true,
         }),
-        female: buildDirectionalHeroSet(pikachuFemaleWalkImg, 'female', {
-          cleanInteriorPockets: true,
-          protectColorAdjacent: true,
-          enhanceLighting: true,
-          clearOuterPockets: true,
-        }),
+        female: relaxFemaleUnarmedHandsSet(
+          buildDirectionalHeroSet(pikachuFemaleWalkImg, 'female', {
+            cleanInteriorPockets: true,
+            protectColorAdjacent: true,
+            enhanceLighting: true,
+            clearOuterPockets: true,
+          }),
+          { fixDownUp: false }
+        ),
       },
       pirate: {
         male: buildDirectionalHeroSet(pirateMaleWalkImg, 'male', {
@@ -3094,14 +3429,17 @@ export function loadAllGameAssets(
           bgThreshold: 210,
           defringePasses: 5,
         }),
-        female: buildDirectionalHeroSet(pirateFemaleWalkImg, 'female', {
-          cleanInteriorPockets: false,
-          protectColorAdjacent: true,
-          enhanceLighting: true,
-          clearOuterPockets: true,
-          bgThreshold: 210,
-          defringePasses: 5,
-        }),
+        female: relaxFemaleUnarmedHandsSet(
+          buildDirectionalHeroSet(pirateFemaleWalkImg, 'female', {
+            cleanInteriorPockets: false,
+            protectColorAdjacent: true,
+            enhanceLighting: true,
+            clearOuterPockets: true,
+            bgThreshold: 210,
+            defringePasses: 5,
+          }),
+          { fixDownUp: true }
+        ),
       },
       sailor: {
         male: buildDirectionalHeroSet(sailorMaleWalkImg, 'male', {
@@ -3112,14 +3450,80 @@ export function loadAllGameAssets(
           bgThreshold: 210,
           defringePasses: 5,
         }),
-        female: buildDirectionalHeroSet(sailorFemaleWalkImg, 'female', {
+        female: relaxFemaleUnarmedHandsSet(
+          buildDirectionalHeroSet(sailorFemaleWalkImg, 'female', {
+            cleanInteriorPockets: false,
+            protectColorAdjacent: true,
+            enhanceLighting: true,
+            clearOuterPockets: false,
+            bgThreshold: 210,
+            defringePasses: 5,
+          }),
+          { fixDownUp: true }
+        ),
+      },
+      armada: {
+        male: buildDirectionalHeroSet(armadaMaleWalkImg, 'male', {
+          cleanInteriorPockets: false,
+          protectColorAdjacent: true,
+          enhanceLighting: true,
+          clearOuterPockets: true,
+          bgThreshold: 218,
+          defringePasses: 4,
+        }),
+        female: relaxFemaleUnarmedHandsSet(
+          buildDirectionalHeroSet(armadaFemaleWalkImg, 'female', {
+            cleanInteriorPockets: false,
+            protectColorAdjacent: true,
+            enhanceLighting: true,
+            clearOuterPockets: true,
+            bgThreshold: 218,
+            defringePasses: 4,
+          }),
+          { fixDownUp: false }
+        ),
+      },
+      doctor: {
+        male: buildDirectionalHeroSet(doctorMaleWalkImg, 'male', {
           cleanInteriorPockets: false,
           protectColorAdjacent: true,
           enhanceLighting: true,
           clearOuterPockets: false,
-          bgThreshold: 210,
-          defringePasses: 5,
+          bgThreshold: 218,
+          defringePasses: 4,
         }),
+        female: relaxFemaleUnarmedHandsSet(
+          buildDirectionalHeroSet(doctorFemaleWalkImg, 'female', {
+            cleanInteriorPockets: false,
+            protectColorAdjacent: true,
+            enhanceLighting: true,
+            clearOuterPockets: false,
+            bgThreshold: 218,
+            defringePasses: 4,
+          }),
+          { fixDownUp: false }
+        ),
+      },
+      brawler: {
+        male: buildDirectionalHeroSet(brawlerMaleWalkImg, 'male', {
+          cleanInteriorPockets: false,
+          protectColorAdjacent: true,
+          enhanceLighting: true,
+          clearOuterPockets: true,
+          bgThreshold: 218,
+          defringePasses: 4,
+        }),
+        female: relaxFemaleUnarmedHandsSet(
+          buildDirectionalHeroSet(brawlerFemaleWalkImg, 'female', {
+            cleanInteriorPockets: false,
+            protectColorAdjacent: true,
+            enhanceLighting: true,
+            clearOuterPockets: true,
+            bgThreshold: 218,
+            defringePasses: 4,
+          }),
+          { fixDownUp: true }
+        ),
       },
     };
 
@@ -3168,6 +3572,18 @@ export function loadAllGameAssets(
       sailor: {
         male: heroOutfitSprites.sailor.male.down[1].toDataURL('image/png'),
         female: heroOutfitSprites.sailor.female.down[1].toDataURL('image/png'),
+      },
+      armada: {
+        male: heroOutfitSprites.armada.male.down[1].toDataURL('image/png'),
+        female: heroOutfitSprites.armada.female.down[1].toDataURL('image/png'),
+      },
+      doctor: {
+        male: heroOutfitSprites.doctor.male.down[1].toDataURL('image/png'),
+        female: heroOutfitSprites.doctor.female.down[1].toDataURL('image/png'),
+      },
+      brawler: {
+        male: heroOutfitSprites.brawler.male.down[1].toDataURL('image/png'),
+        female: heroOutfitSprites.brawler.female.down[1].toDataURL('image/png'),
       },
     };
 
@@ -3393,7 +3809,44 @@ export function loadAllGameAssets(
       terremoto: sliceSkillGrid(skillIconsFImg, 2, 2),
     };
 
-    // Unique 1:1 icon mapping for all 68 TMs (tm01 - tm68), with all 25 Legendary TMs receiving the golden frame
+    const sliceHoennSkillGrid = (col: number, row: number) => {
+      const gw = Math.floor(hoennTmIconsImg.width / 4);
+      const gh = Math.floor(hoennTmIconsImg.height / 4);
+      return normalizeSquareIconCanvas(
+        extractCellWithTransparentBg(
+          hoennTmIconsImg,
+          col * gw + Math.round(gw * 0.03),
+          row * gh + Math.round(gh * 0.03),
+          Math.round(gw * 0.94),
+          Math.round(gh * 0.94),
+          230,
+          { defringePasses: 2, cleanInteriorPockets: false }
+        ),
+        96,
+        0
+      ).toDataURL('image/png');
+    };
+
+    const hoennIcons = {
+      hoja_aguda: sliceHoennSkillGrid(0, 0),
+      patada_ignea: sliceHoennSkillGrid(1, 0),
+      agua_lodosa: sliceHoennSkillGrid(2, 0),
+      puno_meteoro: sliceHoennSkillGrid(3, 0),
+      ascenso_draco: sliceHoennSkillGrid(0, 1),
+      pulso_primigenio: sliceHoennSkillGrid(1, 1),
+      filo_abismo: sliceHoennSkillGrid(2, 1),
+      deseo_oculto: sliceHoennSkillGrid(3, 1),
+      psicoataque: sliceHoennSkillGrid(0, 2),
+      pulso_dragon: sliceHoennSkillGrid(1, 2),
+      prisma_astral: sliceHoennSkillGrid(2, 2),
+      rafaga_estratos: sliceHoennSkillGrid(3, 2),
+      cero_absoluto: sliceHoennSkillGrid(0, 3),
+      anillo_igneo: sliceHoennSkillGrid(1, 3),
+      erupcion_solar: sliceHoennSkillGrid(2, 3),
+      planta_feroz: sliceHoennSkillGrid(3, 3),
+    };
+
+    // Unique 1:1 icon mapping for all 78 TMs (tm01 - tm78), with Legendary TMs receiving the golden frame
     const tmIconUrls: Record<string, string> = {
       tm01: skillIconUrls.PLANTA,
       tm02: extraIcons.gigadrenado,
@@ -3438,6 +3891,9 @@ export function loadAllGameAssets(
       tm47: skillIconUrls.HADA,
       tm48: extraIcons.carantona,
       tm49: skillIconUrls.NORMAL,
+      tm69: hoennIcons.hoja_aguda,
+      tm70: hoennIcons.patada_ignea,
+      tm71: hoennIcons.agua_lodosa,
       ...(await (async () => {
         const pairs: [string, ElementType, string][] = [
           ['tm03', 'PLANTA', extraIcons.lluevehojas],
@@ -3465,6 +3921,13 @@ export function loadAllGameAssets(
           ['tm66', 'LUCHA', extraIcons.a_bocajarro],
           ['tm67', 'HADA', extraIcons.carantona],
           ['tm68', 'NORMAL', extraIcons.giga_impacto],
+          ['tm72', 'ACERO', hoennIcons.puno_meteoro],
+          ['tm73', 'VOLADOR', hoennIcons.ascenso_draco],
+          ['tm74', 'AGUA', hoennIcons.pulso_primigenio],
+          ['tm75', 'TIERRA', hoennIcons.filo_abismo],
+          ['tm76', 'ACERO', hoennIcons.deseo_oculto],
+          ['tm77', 'PSÍQUICO', hoennIcons.psicoataque],
+          ['tm78', 'DRAGÓN', hoennIcons.pulso_dragon],
         ];
         const entries = await Promise.all(
           pairs.map(async ([id, el, baseUrl]) => [id, await createLegendaryTmBadgeIcon(baseUrl, el)] as const)
@@ -3473,64 +3936,100 @@ export function loadAllGameAssets(
       })()),
     };
 
-    // Distinct icon mapping for base Pokémon species skills so bars don't duplicate
+    // Distinct icon mapping for base Pokémon species skills, high-level moves, and Hoenn signatures
     const moveIconUrls: Record<string, string> = {
       latigo_cepa: skillIconUrls.PLANTA,
       hoja_afilada: extraIcons.lluevehojas,
       rayo_solar: extraIcons.gigadrenado,
+      tormenta_floral: hoennIcons.hoja_aguda,
       ascuas: skillIconUrls.FUEGO,
       lanzallamas: extraIcons.lanzallamas,
       llamarada: extraIcons.envite_igneo,
+      erupcion_solar: hoennIcons.erupcion_solar,
       pistola_agua: skillIconUrls.AGUA,
       hidropulso: extraIcons.acua_cola,
       hidrobomba: extraIcons.hidrobomba,
+      marejada_abisal: hoennIcons.agua_lodosa,
       impactrueno: skillIconUrls.ELÉCTRICO,
       rayo: extraIcons.voltiocambio,
       trueno: extraIcons.trueno,
+      supernova_volt: hoennIcons.deseo_oculto,
       ataque_ala: skillIconUrls.VOLADOR,
       tajo_aereo: extraIcons.golpe_aereo,
       vendaval: extraIcons.pajaro_osado,
+      rafaga_estratos: hoennIcons.rafaga_estratos,
       corte_furia: skillIconUrls.BICHO,
       tijera_x: extraIcons.ida_vuelta,
       zumbido: extraIcons.megacuerno,
+      enjambre_alfa: hoennIcons.planta_feroz,
       picotazo_ven: skillIconUrls.VENENO,
       puya_nociva: extraIcons.carga_toxica,
       bomba_lodo: extraIcons.lanza_mugre,
+      marea_acida: extraIcons.carga_toxica,
       bofeton_lodo: skillIconUrls.TIERRA,
       tierra_viva: extraIcons.fuerza_telurica,
       terremoto: extraIcons.terremoto,
+      fisura_tectonica: hoennIcons.filo_abismo,
       lanzarrocas: skillIconUrls.ROCA,
       avalancha: extraIcons.tumba_rocas,
       roca_afilada: extraIcons.testarazo,
+      meteoro_petreo: hoennIcons.puno_meteoro,
       confusion: skillIconUrls.PSÍQUICO,
       psicorrayo: extraIcons.psicocorte,
       psiquico: extraIcons.onda_suprema,
+      distorsion_astral: hoennIcons.prisma_astral,
       canto_helado: skillIconUrls.HIELO,
       rayo_hielo: extraIcons.colmillo_hielo,
       ventisca: extraIcons.frio_polar,
+      cero_absoluto: hoennIcons.cero_absoluto,
       furia_dragon: skillIconUrls.DRAGÓN,
       garra_dragon: extraIcons.enfado_draconico,
       cometa_draco: extraIcons.envite_igneo,
+      aliento_estelar: hoennIcons.pulso_dragon,
       tinieblas: skillIconUrls.FANTASMA,
       bola_sombra: extraIcons.infortunio,
       garra_umb: extraIcons.golpe_fantasma,
+      vacio_espectral: hoennIcons.psicoataque,
       mordisco: skillIconUrls.SINIESTRO,
       triturar: extraIcons.colmillo_igneo,
       pulso_umbrio: extraIcons.tajo_umbrio,
+      filo_nocturno: extraIcons.juego_sucio,
       garra_metal: skillIconUrls.ACERO,
       cola_ferrea: extraIcons.cabeza_hierro,
       foco_respl: extraIcons.canon_destello,
+      canon_orbital: hoennIcons.puno_meteoro,
       golpe_karate: skillIconUrls.LUCHA,
       demolicion: extraIcons.a_bocajarro,
       esfera_aural: extraIcons.voltio_cruel,
+      fuerza_bruta: hoennIcons.patada_ignea,
       viento_feerico: skillIconUrls.HADA,
       brillo_magico: extraIcons.carantona,
       fuerza_lunar: extraIcons.onda_suprema,
+      destello_real: hoennIcons.deseo_oculto,
       placaje: skillIconUrls.NORMAL,
       araniazo: extraIcons.tajo_umbrio,
       golpe_cabeza: extraIcons.cabeza_hierro,
       derribo: extraIcons.testarazo,
       hiperrayo: extraIcons.giga_impacto,
+      pulso_maximo: hoennIcons.prisma_astral,
+      // Firmas Hoenn
+      planta_feroz: hoennIcons.planta_feroz,
+      anillo_igneo: hoennIcons.anillo_igneo,
+      hidrocanon: hoennIcons.agua_lodosa,
+      resplandor_prism: hoennIcons.prisma_astral,
+      giga_colapso: extraIcons.giga_impacto,
+      testarazo_acero: hoennIcons.puno_meteoro,
+      tornado_arena: hoennIcons.rafaga_estratos,
+      oleaje_espejo: hoennIcons.pulso_primigenio,
+      furia_estratos: hoennIcons.ascenso_draco,
+      cometa_acero: hoennIcons.puno_meteoro,
+      bola_neblina: hoennIcons.prisma_astral,
+      resplandor: hoennIcons.deseo_oculto,
+      pulso_primigenio_sig: hoennIcons.pulso_primigenio,
+      filo_abismo_sig: hoennIcons.filo_abismo,
+      ascenso_draco_sig: hoennIcons.ascenso_draco,
+      deseo_oculto_sig: hoennIcons.deseo_oculto,
+      psicoataque_sig: hoennIcons.psicoataque,
     };
 
     // Slice 3x3 Elemental Candy Sheets A + B normalized to uniform 96x96

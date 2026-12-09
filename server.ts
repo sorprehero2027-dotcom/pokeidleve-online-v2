@@ -95,6 +95,16 @@ const WORLD_BOSS_ROTATION = [
   { slug: 'lugia', name: 'Lugia' },
   { slug: 'ho-oh', name: 'Ho-Oh' },
   { slug: 'celebi', name: 'Celebi' },
+  { slug: 'regirock', name: 'Regirock' },
+  { slug: 'regice', name: 'Regice' },
+  { slug: 'registeel', name: 'Registeel' },
+  { slug: 'latias', name: 'Latias' },
+  { slug: 'latios', name: 'Latios' },
+  { slug: 'kyogre', name: 'Kyogre' },
+  { slug: 'groudon', name: 'Groudon' },
+  { slug: 'rayquaza', name: 'Rayquaza' },
+  { slug: 'jirachi', name: 'Jirachi' },
+  { slug: 'deoxys', name: 'Deoxys' },
 ] as const;
 
 const WORLD_BOSS_DAILY_HOURS = [12, 20] as const;
@@ -102,7 +112,7 @@ const WORLD_BOSS_PRE5_MS = 5 * 60_000;
 const WORLD_BOSS_PRE1_MS = 60_000;
 const WORLD_BOSS_ACTIVE_WINDOW_MS = 15 * 60_000;
 const WORLD_BOSS_DEFAULT_LEVEL = 250;
-const WORLD_BOSS_BASE_HP = 220_000;
+const WORLD_BOSS_BASE_HP = 440_000;
 const PRESENCE_STALE_MS = 120_000;
 
 const PORT = Number(process.env.PORT) || 3000;
@@ -1516,7 +1526,7 @@ async function startServer() {
           if (!sessionId) return;
 
           const rawDamage = typeof p.damage === 'number' ? p.damage : 0;
-          const safeDamage = Math.max(1, Math.min(180_000, Math.round(rawDamage)));
+          const safeDamage = Math.max(1, Math.min(360_000, Math.round(rawDamage)));
           const applied = Math.min(serverWorldBoss.bossHp, safeDamage);
           if (applied <= 0) return;
 

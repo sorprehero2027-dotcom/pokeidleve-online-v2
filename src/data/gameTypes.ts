@@ -23,7 +23,7 @@ export type BallKind = 'poke' | 'great' | 'ultra' | 'premier' | 'master';
 export type TraitRank = 'BRONCE' | 'PLATA' | 'ORO';
 export type CreatureRole = 'TANQUE' | 'ATACANTE' | 'VELOZ' | 'MÍSTICO';
 
-export type RegionId = 'Kanto' | 'Johto' | 'Legendarios';
+export type RegionId = 'Kanto' | 'Johto' | 'Hoenn' | 'Legendarios';
 export type CharacterGender = 'male' | 'female';
 export type TrainerOutfitId =
   | 'classic'
@@ -37,7 +37,10 @@ export type TrainerOutfitId =
   | 'astronaut'
   | 'pikachu_hoodie'
   | 'pirate'
-  | 'sailor';
+  | 'sailor'
+  | 'armada'
+  | 'doctor'
+  | 'brawler';
 
 export type HeroBannerId =
   | 'default'
@@ -53,7 +56,10 @@ export type TrainerAuraId =
   | 'power_gold'
   | 'power_crimson'
   | 'power_violet'
-  | 'power_obsidian';
+  | 'power_obsidian'
+  | 'shadow_blue'
+  | 'shadow_red'
+  | 'shadow_fuchsia';
 export type FacingDirection = 'down' | 'up' | 'left' | 'right';
 export type StatusAilment = 'burn' | 'poison';
 export type StatusHealKind = 'burn_heal' | 'antidote';
@@ -183,7 +189,7 @@ export interface PokemonSpeciesDef {
   dexNum: string;
   slug: string;
   name: string;
-  gen: 1 | 2;
+  gen: 1 | 2 | 3;
   isLegendary: boolean;
   elements: ElementType[];
   bst: number;
@@ -511,6 +517,7 @@ export interface BallThrowEffect {
   createdAt: number;
   durationMs: number;
   captured: boolean;
+  mode?: 'capture' | 'deploy';
 }
 
 export interface WorldBossDamageEntry {
@@ -630,6 +637,7 @@ export interface TmDef {
   cooldown: number;
   rarity: TmRarity;
   cost: number;
+  hoennExclusive?: boolean;
   description: string;
 }
 
@@ -925,6 +933,8 @@ export interface CollectionBonuses {
   kantoTotal: number;
   johtoCount: number;
   johtoTotal: number;
+  hoennCount: number;
+  hoennTotal: number;
   shinyCount: number;
   expBonusPct: number;
   goldBonusPct: number;
@@ -934,7 +944,7 @@ export interface CollectionBonuses {
     id: string;
     title: string;
     bonusLabel: string;
-    iconKind: 'kanto' | 'johto' | 'shiny';
+    iconKind: 'kanto' | 'johto' | 'hoenn' | 'shiny';
   }[];
 }
 

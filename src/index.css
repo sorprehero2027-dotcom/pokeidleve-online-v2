@@ -287,3 +287,89 @@
   font-family: 'Trebuchet MS', 'Segoe UI', system-ui, sans-serif;
   letter-spacing: 0.03em;
 }
+
+@keyframes introWallpaperBreathe {
+  0% {
+    transform: scale(1.016) translate3d(0px, 0px, 0);
+  }
+  33% {
+    transform: scale(1.032) translate3d(-6px, -3px, 0);
+  }
+  66% {
+    transform: scale(1.028) translate3d(5px, -2px, 0);
+  }
+  100% {
+    transform: scale(1.016) translate3d(0px, 0px, 0);
+  }
+}
+
+@keyframes introBackdropDrift {
+  0% {
+    transform: scale(1.12) translate3d(0px, 0px, 0);
+  }
+  50% {
+    transform: scale(1.16) translate3d(-10px, -6px, 0);
+  }
+  100% {
+    transform: scale(1.12) translate3d(0px, 0px, 0);
+  }
+}
+
+@keyframes introSunPulse {
+  0%, 100% {
+    opacity: 0.38;
+    transform: scale(0.97);
+  }
+  50% {
+    opacity: 0.62;
+    transform: scale(1.06);
+  }
+}
+
+@keyframes creationHorizonFloat {
+  0% {
+    transform: scale(1.04) translate3d(0px, 0px, 0);
+  }
+  50% {
+    transform: scale(1.08) translate3d(-8px, -4px, 0);
+  }
+  100% {
+    transform: scale(1.04) translate3d(0px, 0px, 0);
+  }
+}
+
+.animate-intro-breathe {
+  animation: introWallpaperBreathe 24s ease-in-out infinite;
+  will-change: transform;
+}
+
+.animate-intro-backdrop {
+  animation: introBackdropDrift 28s ease-in-out infinite;
+  will-change: transform;
+}
+
+.animate-intro-sun {
+  animation: introSunPulse 7.5s ease-in-out infinite;
+  will-change: transform, opacity;
+}
+
+.animate-creation-horizon {
+  animation: creationHorizonFloat 22s ease-in-out infinite;
+  will-change: transform;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-intro-breathe,
+  .animate-intro-backdrop,
+  .animate-intro-sun,
+  .animate-creation-horizon,
+  .animate-hud-banner-drift,
+  .animate-hud-banner-flash,
+  .animate-hud-banner-meteor,
+  .animate-meteor-streak,
+  .animate-loading-shimmer,
+  .animate-loading-float {
+    animation: none !important;
+  }
+}
+

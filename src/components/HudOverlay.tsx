@@ -1223,7 +1223,7 @@ export const HudOverlay: React.FC<HudOverlayProps> = ({
                 <button
                   onClick={() => onOpenModal('bestiary')}
                   className="w-9 h-9 rounded-xl hud-panel border-rose-400/45 hover:border-rose-300 flex items-center justify-center p-1 hover:scale-105 transition-transform cursor-pointer"
-                  title="Pokédex (Gen 1 & 2)"
+                  title="Pokédex (Gen 1, 2 & 3)"
                 >
                   <img
                     src={assets.hudMenuIconUrls.pokedex}
@@ -2184,7 +2184,7 @@ export const HudOverlay: React.FC<HudOverlayProps> = ({
                     { label: 'Ficha Activa', key: 'G', iconUrl: assets.dockIconUrls.sub_sheet, action: () => onOpenModal('sheet', activeCreature?.uid) },
                     { label: 'Equipo y Caja', key: 'T', iconUrl: assets.dockIconUrls.sub_team, action: () => onOpenModal('team') },
                     { label: 'Migración de IV', key: 'I', iconUrl: assets.dockIconUrls.sub_fusion, action: () => onOpenModal('iv_fusion') },
-                    { label: 'Pokédex (251)', key: '1', iconUrl: assets.dockIconUrls.pokemon, action: () => onOpenModal('bestiary') },
+                    { label: 'Pokédex (386)', key: '1', iconUrl: assets.dockIconUrls.pokemon, action: () => onOpenModal('bestiary') },
                   ].map((item) => (
                     <button
                       key={item.label}

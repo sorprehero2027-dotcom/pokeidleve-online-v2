@@ -750,3 +750,36 @@ export async function manageCloudClanMember(input: {
     handleFirestoreError(error, OperationType.UPDATE, path);
   }
 }
+
+export async function renameCloudClanMember(input: {
+  clanId: string;
+  uid: string;
+  newName: string;
+}): Promise<ClanDef | null> {
+  const cleanName = input.newName.trim().slice(0, 24);
+  if (!cleanName) return null;
+  const path = `clans/${input.clanId}`;
+  const clanRef = doc(db, 'clans', input.clanId);
+  try {
+    return await runTransaction(db, async (tx) => {
+      const snap = await tx.get(clanRef);
+      if (!snap.exists()) return null;
+      const mapped = mapCloudClanDoc(snap.id, snap.data(), input.uid);
+      if (!(mapped.memberUids ?? []).includes(input.uid)) return null;
+      const nextMembers = mapped.members.map(({ isPlayer: _ip, ...m }) =>
+        m.uid === input.uid || m.id === input.uid ? { ...m, name: cleanName } : m
+      );
+      tx.update(clanRef, {
+        members: nextMembers,
+        updatedAt: serverTimestamp(),
+      });
+      return {
+        ...mapped,
+        members: nextMembers.map((m) => ({ ...m, isPlayer: m.uid === input.uid })),
+      };
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, path);
+  }
+}
+

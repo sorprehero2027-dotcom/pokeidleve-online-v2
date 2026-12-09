@@ -22,11 +22,16 @@ import {
 } from '../src/data/worldData';
 import { HelperConfig, InventoryState, WildMonsterEntity } from '../src/data/gameTypes';
 import {
+  AURA_CATALOG,
+  HELD_ITEM_ORDER,
+  HELD_ITEMS_CATALOG,
   HUD_BANNER_CATALOG,
+  OUTFIT_CATALOG,
   PROFESSION_CRAFT_DURATION_MS,
   PROFESSION_MIN_TRAINER_LEVEL,
   PROFESSION_MISSIONS,
   rollProfessionMaterialDrop,
+  rollRandomWelcomeHeldItem,
 } from '../src/data/itemsCatalog';
 
 function makeTestInventory(overrides: Partial<InventoryState> = {}): InventoryState {
@@ -467,4 +472,101 @@ test('Professions: background Hunt drops craft materials and preserves Pink-Gem 
     'Stylist and Inventor crafts are subject to the 5-min crafting duration'
   );
 });
+
+test('new Armada, Doctor, and Brawler outfits plus Blue/Red/Fuchsia shadow auras are registered cleanly', () => {
+  for (const id of ['armada', 'doctor', 'brawler'] as const) {
+    const def = OUTFIT_CATALOG.find((o) => o.id === id);
+    assert.ok(def, `Missing outfit ${id} in OUTFIT_CATALOG`);
+    assert.ok(def.gemCost > 0);
+    assert.ok(def.layersMale.length >= 3 && def.layersFemale.length >= 3);
+  }
+
+  const baseShadow = AURA_CATALOG.find((a) => a.id === 'power_obsidian');
+  assert.ok(baseShadow);
+  for (const id of ['shadow_blue', 'shadow_red', 'shadow_fuchsia'] as const) {
+    const aura = AURA_CATALOG.find((a) => a.id === id);
+    assert.ok(aura, `Missing shadow aura ${id} in AURA_CATALOG`);
+    assert.equal(aura.gemCost, baseShadow.gemCost, `${id} should match power_obsidian gemCost`);
+    assert.equal(
+      PROFESSION_MISSIONS.some((m) => m.category === 'aura' && m.rewardId === id),
+      false,
+      `${id} should remain Gemas Rosadas exclusive`
+    );
+  }
+});
+
+test('offline hunt significantly lowers normal Poke Ball drop rate compared to 22%', () => {
+  const earlyZone = HUNT_ZONES.find((z) => !z.isSafeHub && z.id !== 'world_boss_arena')!;
+  const lowBstPool = POKEMON_LIST.filter((p) => !p.isLegendary && p.bst < 360).slice(0, 6);
+  const hero = createCreatureInstance('charizard', 60, { inTeam: true });
+  const sim = simulateBackgroundHuntElapsed({
+    elapsedSec: 3600,
+    mode: 'offline_afk',
+    zone: earlyZone,
+    zonePool: lowBstPool,
+    activeCreature: hero,
+    teamOtherAliveCount: 1,
+    playerLevel: 25,
+    inventory: makeTestInventory(),
+    helper: { ...DEFAULT_TEST_HELPER, autoHunt: true, autoCapture: false },
+    activeBoosts: { poke_exp: null, trainer_exp: null, capture: null, shiny: null },
+    isVipActive: false,
+    goldBonusMult: 1,
+    expBonusMult: 1,
+    stoneDropMult: 1,
+    shinyBonusPct: 0,
+    captureBonusPct: 0,
+    creaturesCount: 1,
+    maxStorageCapacity: 300,
+    nowMs: 1_700_000_000_000,
+    rng: makeSeededRng(778899),
+  });
+  const pokeBallsDropped = sim.gainedInventory.balls.poke ?? 0;
+  const rate = pokeBallsDropped / Math.max(1, sim.defeatedCount);
+  assert.ok(sim.defeatedCount >= 50, `Expected sufficient defeats, got ${sim.defeatedCount}`);
+  assert.ok(rate < 0.13, `Expected reduced normal Poke Ball rate (< 13%), got ${(rate * 100).toFixed(1)}%`);
+});
+
+test('rollRandomWelcomeHeldItem uniformly selects valid equipment across boundaries', () => {
+  const first = rollRandomWelcomeHeldItem(() => 0);
+  const last = rollRandomWelcomeHeldItem(() => 0.999999);
+  assert.equal(first, HELD_ITEM_ORDER[0]);
+  assert.equal(last, HELD_ITEM_ORDER[HELD_ITEM_ORDER.length - 1]);
+  const seen = new Set<string>();
+  for (let i = 0; i < 40; i++) {
+    const id = rollRandomWelcomeHeldItem(() => i / 40);
+    assert.ok(HELD_ITEMS_CATALOG[id], `Invalid held item rolled: ${id}`);
+    seen.add(id);
+  }
+  assert.equal(seen.size, HELD_ITEM_ORDER.length);
+});
+
+test('updated Pink Gem catalog prices match balanced store and wardrobe tiers', () => {
+  for (const auraId of ['power_obsidian', 'shadow_blue', 'shadow_red', 'shadow_fuchsia'] as const) {
+    const aura = AURA_CATALOG.find((a) => a.id === auraId);
+    assert.equal(aura?.gemCost, 15, `${auraId} should cost 15 Pink Gems`);
+  }
+
+  for (const outfitId of [
+    'pikachu_hoodie',
+    'astronaut',
+    'doctor',
+    'armada',
+    'pirate',
+    'brawler',
+  ] as const) {
+    const outfit = OUTFIT_CATALOG.find((o) => o.id === outfitId);
+    assert.equal(outfit?.gemCost, 30, `${outfitId} should cost 30 Pink Gems`);
+  }
+
+  const pokeAce = OUTFIT_CATALOG.find((o) => o.id === 'poke_ace');
+  assert.equal(pokeAce?.gemCost, 25, 'poke_ace (As Estelar) should cost 25 Pink Gems');
+
+  for (const heldId of HELD_ITEM_ORDER) {
+    assert.equal(HELD_ITEMS_CATALOG[heldId].gemCost, 12, `${heldId} should cost 12 Pink Gems`);
+  }
+});
+
+
+
 

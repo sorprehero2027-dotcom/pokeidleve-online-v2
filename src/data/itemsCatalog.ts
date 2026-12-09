@@ -171,6 +171,18 @@ export const TM_CATALOG: TmDef[] = [
   { id: 'tm66', code: 'MT66', name: 'Puño Cataclismo', element: 'LUCHA', category: 'Físico', targeting: 'Objetivo', power: 130, cooldown: 5.9, rarity: 'LEGENDARIO', cost: 64000, description: 'Impacto marcial sónico con onda de choque dorada y estela ígnea (Solo drop de caza).' },
   { id: 'tm67', code: 'MT67', name: 'Resplandor Estelar', element: 'HADA', category: 'Especial', targeting: 'Área', power: 126, cooldown: 6.0, rarity: 'LEGENDARIO', cost: 62000, description: 'Constelación de estrellas feéricas que detonan en un halo prismático (Solo drop de caza).' },
   { id: 'tm68', code: 'MT68', name: 'Colapso Supremo', element: 'NORMAL', category: 'Especial', targeting: 'Área', power: 132, cooldown: 6.4, rarity: 'LEGENDARIO', cost: 66000, description: 'Implosión pura de energía blanca y ondas concéntricas definitivas (Solo drop de caza).' },
+
+  // 10 MTs EMBLEMÁTICAS DE HOENN (Exclusivas de caza en zonas H1–H19 y Santuarios de Hoenn)
+  { id: 'tm69', code: 'MT69', name: 'Hoja Aguda', element: 'PLANTA', category: 'Físico', targeting: 'Área', power: 118, cooldown: 4.2, rarity: 'ÉPICO', cost: 29500, hoennExclusive: true, description: 'Torbellino esmeralda de hojas afiladas insignia de Sceptile (Exclusiva de caza en Hoenn).' },
+  { id: 'tm70', code: 'MT70', name: 'Patada Ígnea', element: 'FUEGO', category: 'Físico', targeting: 'Área', power: 122, cooldown: 4.5, rarity: 'ÉPICO', cost: 31000, hoennExclusive: true, description: 'Patada marcial envuelta en chorros solares de Blaziken (Exclusiva de caza en Hoenn).' },
+  { id: 'tm71', code: 'MT71', name: 'Agua Lodosa', element: 'AGUA', category: 'Especial', targeting: 'Área', power: 120, cooldown: 4.4, rarity: 'ÉPICO', cost: 30500, hoennExclusive: true, description: 'Maelstrom abisal de oleaje y lodo tectónico de Swampert (Exclusiva de caza en Hoenn).' },
+  { id: 'tm72', code: 'MT72', name: 'Puño Meteoro', element: 'ACERO', category: 'Físico', targeting: 'Área', power: 134, cooldown: 5.7, rarity: 'LEGENDARIO', cost: 69000, hoennExclusive: true, description: 'Cometa metálico estelar de impacto colosal insignia de Metagross (Exclusiva de caza en Hoenn).' },
+  { id: 'tm73', code: 'MT73', name: 'Ascenso Draco', element: 'VOLADOR', category: 'Físico', targeting: 'Área', power: 138, cooldown: 6.1, rarity: 'LEGENDARIO', cost: 76000, hoennExclusive: true, description: 'Descenso esmeralda imperial de Rayquaza desde la estratosfera (Exclusiva de caza en Hoenn).' },
+  { id: 'tm74', code: 'MT74', name: 'Pulso Primigenio', element: 'AGUA', category: 'Especial', targeting: 'Área', power: 136, cooldown: 6.0, rarity: 'LEGENDARIO', cost: 75000, hoennExclusive: true, description: 'Orbe oceánico ancestral de Kyogre que desata olas primigenias (Exclusiva de caza en Hoenn).' },
+  { id: 'tm75', code: 'MT75', name: 'Filo del Abismo', element: 'TIERRA', category: 'Físico', targeting: 'Área', power: 136, cooldown: 6.0, rarity: 'LEGENDARIO', cost: 75000, hoennExclusive: true, description: 'Hojas tectónicas de magma de Groudon que parten la corteza (Exclusiva de caza en Hoenn).' },
+  { id: 'tm76', code: 'MT76', name: 'Deseo Oculto', element: 'ACERO', category: 'Especial', targeting: 'Área', power: 135, cooldown: 5.9, rarity: 'LEGENDARIO', cost: 74000, hoennExclusive: true, description: 'Destello celestial dorado invocado desde las estrellas por Jirachi (Exclusiva de caza en Hoenn).' },
+  { id: 'tm77', code: 'MT77', name: 'Psicoataque', element: 'PSÍQUICO', category: 'Especial', targeting: 'Área', power: 138, cooldown: 6.2, rarity: 'LEGENDARIO', cost: 76000, hoennExclusive: true, description: 'Hélice cósmica de energía psíquica pura desatada por Deoxys (Exclusiva de caza en Hoenn).' },
+  { id: 'tm78', code: 'MT78', name: 'Pulso Dragón', element: 'DRAGÓN', category: 'Especial', targeting: 'Área', power: 132, cooldown: 5.6, rarity: 'LEGENDARIO', cost: 71000, hoennExclusive: true, description: 'Onda dracónica prismática de Salamence, Latios y Latias (Exclusiva de caza en Hoenn).' },
 ];
 
 export const TM_BY_ID: Record<string, TmDef> = Object.fromEntries(
@@ -191,7 +203,7 @@ export const HELD_ITEMS_CATALOG: Record<HeldItemId, HeldItemDef> = {
     id: 'item_leftovers',
     name: 'Restos',
     cost: 12500,
-    gemCost: 6,
+    gemCost: 12,
     shortEffect: '+6% PS/turno',
     description: 'Restaura 6% de PS máximos periódicamente durante la caza y Arena. Exclusivo de Tienda VIP y Pase.',
   },
@@ -199,7 +211,7 @@ export const HELD_ITEMS_CATALOG: Record<HeldItemId, HeldItemDef> = {
     id: 'item_choice_band',
     name: 'Cinta Elección',
     cost: 14500,
-    gemCost: 7,
+    gemCost: 12,
     shortEffect: '+20% ATQ / AT.ESP',
     description: 'Incrementa el ataque físico y especial del Pokémon en un 20%. Exclusivo de Tienda VIP y Pase.',
   },
@@ -207,7 +219,7 @@ export const HELD_ITEMS_CATALOG: Record<HeldItemId, HeldItemDef> = {
     id: 'item_life_orb',
     name: 'Vidasfera',
     cost: 18500,
-    gemCost: 9,
+    gemCost: 12,
     shortEffect: '+28% Daño',
     description: 'Potencia un 28% todos los golpes (consume 3% PS al atacar). Exclusivo de Tienda VIP y Pase.',
   },
@@ -215,7 +227,7 @@ export const HELD_ITEMS_CATALOG: Record<HeldItemId, HeldItemDef> = {
     id: 'item_rocky_helmet',
     name: 'Casco Dentado',
     cost: 13800,
-    gemCost: 7,
+    gemCost: 12,
     shortEffect: '+18% DEF · Refleja',
     description: 'Aumenta 18% las defensas y devuelve 15% del daño al atacante. Exclusivo de Tienda VIP y Pase.',
   },
@@ -223,7 +235,7 @@ export const HELD_ITEMS_CATALOG: Record<HeldItemId, HeldItemDef> = {
     id: 'item_focus_sash',
     name: 'Banda Focus',
     cost: 16500,
-    gemCost: 8,
+    gemCost: 12,
     shortEffect: '+12% Esquiva · Focus',
     description: 'Suma +12% Evasión y resiste con 1 PS un golpe letal. Exclusivo de Tienda VIP y Pase.',
   },
@@ -231,7 +243,7 @@ export const HELD_ITEMS_CATALOG: Record<HeldItemId, HeldItemDef> = {
     id: 'item_expert_belt',
     name: 'Cinturón Experto',
     cost: 17200,
-    gemCost: 8,
+    gemCost: 12,
     shortEffect: '+18% VEL · +10% Crít · +22% Sup. Ef.',
     description: 'Aumenta 18% la Velocidad, +10% Prob. Crítica y +22% de daño en golpes Súper Eficaces. Exclusivo de Tienda VIP y Pase.',
   },
@@ -245,6 +257,14 @@ export const HELD_ITEM_ORDER: HeldItemId[] = [
   'item_focus_sash',
   'item_expert_belt',
 ];
+
+export function rollRandomWelcomeHeldItem(rng: () => number = Math.random): HeldItemId {
+  const idx = Math.min(
+    HELD_ITEM_ORDER.length - 1,
+    Math.max(0, Math.floor(rng() * HELD_ITEM_ORDER.length))
+  );
+  return HELD_ITEM_ORDER[idx];
+}
 
 export interface BerryDef {
   id: BerryId;
@@ -965,7 +985,7 @@ export const OUTFIT_CATALOG: OutfitDef[] = [
     maleName: 'As Pokémon',
     femaleName: 'As Estelar',
     tagline: 'Chaqueta escarlata y blanca de entrenador campeón con gorra clásica, manos libres.',
-    gemCost: 10,
+    gemCost: 25,
     accentHex: '#f43f5e',
     badgeClass: 'bg-red-950 border-rose-400 text-rose-100',
     layersMale: [
@@ -1003,7 +1023,7 @@ export const OUTFIT_CATALOG: OutfitDef[] = [
     maleName: 'Astronauta Orbital',
     femaleName: 'Astronauta Estelar',
     tagline: 'Traje espacial blanco presurizado con mochila de oxígeno y visor abierto para lucir tu rostro.',
-    gemCost: 14,
+    gemCost: 30,
     accentHex: '#38bdf8',
     badgeClass: 'bg-sky-950 border-sky-300 text-sky-100',
     layersMale: [
@@ -1022,7 +1042,7 @@ export const OUTFIT_CATALOG: OutfitDef[] = [
     maleName: 'Capucha Pikachu',
     femaleName: 'Capucha Pikachu',
     tagline: 'Sudadera amarilla eléctrica con capucha de orejas negras y cola de rayo dejando tu cara libre.',
-    gemCost: 16,
+    gemCost: 30,
     accentHex: '#facc15',
     badgeClass: 'bg-amber-950 border-yellow-300 text-yellow-200',
     layersMale: [
@@ -1041,7 +1061,7 @@ export const OUTFIT_CATALOG: OutfitDef[] = [
     maleName: 'Capitán Pirata',
     femaleName: 'Capitana Pirata',
     tagline: 'Tricorne marino con emblema calavera, casaca carmesí con botones dorados y botas altas de corsario.',
-    gemCost: 18,
+    gemCost: 30,
     accentHex: '#ef4444',
     badgeClass: 'bg-red-950 border-amber-400 text-amber-200',
     layersMale: [
@@ -1072,6 +1092,63 @@ export const OUTFIT_CATALOG: OutfitDef[] = [
       'Boina: Boina naval blanca con broche dorado de ancla',
       'Uniforme: Blusa marinera blanca y azul con lazo rojo',
       'Falda: Falda plisada azul marino y botas navales',
+    ],
+  },
+  {
+    id: 'armada',
+    maleName: 'Uniforme Armada',
+    femaleName: 'Comandante Armada',
+    tagline: 'Uniforme militar táctico verde oliva y azul marino con boina y botas, totalmente desarmado.',
+    gemCost: 30,
+    accentHex: '#84cc16',
+    badgeClass: 'bg-lime-950 border-lime-400 text-lime-200',
+    layersMale: [
+      'Boina: Boina militar verde oliva con emblema dorado',
+      'Uniforme: Chaqueta táctica con charreteras, insignias y cinturón',
+      'Manos: Manos completamente libres sin armas',
+    ],
+    layersFemale: [
+      'Boina: Boina táctica armada verde oliva con escudo áureo',
+      'Uniforme: Chaqueta militar entallada con solapas y pantalón de campaña',
+      'Manos: Manos libres sin armamento',
+    ],
+  },
+  {
+    id: 'doctor',
+    maleName: 'Doctor Médico',
+    femaleName: 'Doctora Médica',
+    tagline: 'Bata blanca impecable sobre traje quirúrgico azul cielo, estetoscopio y credencial oficial.',
+    gemCost: 30,
+    accentHex: '#38bdf8',
+    badgeClass: 'bg-sky-950 border-sky-300 text-sky-100',
+    layersMale: [
+      'Bata: Bata médica blanca larga con credencial clínica',
+      'Vestimenta: Traje médico azul cielo con estetoscopio plateado',
+      'Calzado: Pantalón azul marino y zapatos clínicos limpios',
+    ],
+    layersFemale: [
+      'Bata: Bata clínica blanca entallada con placa identificativa',
+      'Vestimenta: Pijama quirúrgico celeste con estetoscopio al cuello',
+      'Calzado: Pantalón oscuro y calzado sanitario confortable',
+    ],
+  },
+  {
+    id: 'brawler',
+    maleName: 'Luchador Titán',
+    femaleName: 'Luchadora Titán',
+    tagline: 'Atuendo de combate cuerpo a cuerpo con vendajes de nudillos, faja campeona y pantalones marciales.',
+    gemCost: 30,
+    accentHex: '#ef4444',
+    badgeClass: 'bg-red-950 border-orange-400 text-orange-200',
+    layersMale: [
+      'Torso: Pecho descubierto de entrenador combatiente sin camisa',
+      'Puños: Vendas deportivas blancas y carmesí en muñecas y nudillos',
+      'Combate: Pantalón marcial oscuro con faja campeona roja y oro',
+    ],
+    layersFemale: [
+      'Top: Top deportivo marcial grafito y carmesí de alta movilidad',
+      'Puños: Vendajes de entrenamiento en antebrazos y puños libres',
+      'Combate: Pantalón ancho de combate con cinta roja y dorada',
     ],
   },
 ];
@@ -1208,11 +1285,41 @@ export const AURA_CATALOG: AuraDef[] = [
     id: 'power_obsidian',
     name: 'Aura Sombra Ondulante',
     tagline: 'Figuras ondulantes negras finas y estilizadas con silueta azabache y destellos plata.',
-    gemCost: 20,
+    gemCost: 15,
     primaryHex: '#090b10',
     secondaryHex: '#334155',
     coreHex: '#e2e8f0',
     badgeClass: 'bg-zinc-950 border-slate-400 text-slate-200',
+  },
+  {
+    id: 'shadow_blue',
+    name: 'Aura Sombra Ondulante Azul',
+    tagline: 'Cintas sombrías perpendiculares en azul cobalto profundo con destellos cian eléctrico.',
+    gemCost: 15,
+    primaryHex: '#0b2563',
+    secondaryHex: '#2563eb',
+    coreHex: '#7dd3fc',
+    badgeClass: 'bg-blue-950 border-blue-400 text-blue-200',
+  },
+  {
+    id: 'shadow_red',
+    name: 'Aura Sombra Ondulante Roja',
+    tagline: 'Cintas sombrías perpendiculares en rojo carmesí oscuro con filo rubí brillante.',
+    gemCost: 15,
+    primaryHex: '#5c0914',
+    secondaryHex: '#dc2626',
+    coreHex: '#fda4af',
+    badgeClass: 'bg-red-950 border-red-400 text-red-200',
+  },
+  {
+    id: 'shadow_fuchsia',
+    name: 'Aura Sombra Ondulante Fucsia',
+    tagline: 'Cintas sombrías perpendiculares en fucsia intenso y magenta con chispas neón.',
+    gemCost: 15,
+    primaryHex: '#580a4c',
+    secondaryHex: '#d946ef',
+    coreHex: '#f5d0fe',
+    badgeClass: 'bg-fuchsia-950 border-fuchsia-400 text-fuchsia-200',
   },
 ];
 
@@ -2534,4 +2641,42 @@ export const VIP_TIERS_CATALOG: VipTierDef[] = [
   },
 ];
 
+export function getShopTms(): TmDef[] {
+  return TM_CATALOG.filter((tm) => !tm.hoennExclusive && tm.rarity !== 'LEGENDARIO');
+}
+
+export function selectHuntTmDrop(
+  elements: ElementType[],
+  rolledRarity: TmRarity,
+  isHoennContext: boolean,
+  rng: () => number = Math.random
+): TmDef | null {
+  const eligible = TM_CATALOG.filter((t) => !t.hoennExclusive || isHoennContext);
+  if (eligible.length === 0) return null;
+
+  const hoennPool = isHoennContext
+    ? eligible.filter((t) => t.hoennExclusive && t.rarity === rolledRarity)
+    : [];
+  const hoennSameElem = hoennPool.filter((t) => elements.includes(t.element));
+  if (isHoennContext && (hoennSameElem.length > 0 || hoennPool.length > 0) && rng() < 0.45) {
+    const hPool = hoennSameElem.length > 0 ? hoennSameElem : hoennPool;
+    return hPool[Math.floor(rng() * hPool.length)] ?? null;
+  }
+
+  const sameElemRarity = eligible.filter(
+    (t) => t.rarity === rolledRarity && elements.includes(t.element)
+  );
+  const sameRarityAny = eligible.filter((t) => t.rarity === rolledRarity);
+  const sameElemAny = eligible.filter((t) => elements.includes(t.element));
+  const pool =
+    sameElemRarity.length > 0
+      ? sameElemRarity
+      : sameRarityAny.length > 0
+        ? sameRarityAny
+        : sameElemAny.length > 0
+          ? sameElemAny
+          : eligible;
+
+  return pool[Math.floor(rng() * pool.length)] ?? null;
+}
 

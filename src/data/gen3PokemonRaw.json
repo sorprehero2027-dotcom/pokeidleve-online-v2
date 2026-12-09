@@ -1,0 +1,2228 @@
+[
+  {
+    "id": 252,
+    "slug": "treecko",
+    "name": "Treecko",
+    "types": [
+      "Grass"
+    ],
+    "baseStats": {
+      "ps": 40,
+      "atk": 45,
+      "def": 35,
+      "spAtk": 65,
+      "spDef": 55,
+      "vel": 70
+    }
+  },
+  {
+    "id": 253,
+    "slug": "grovyle",
+    "name": "Grovyle",
+    "types": [
+      "Grass"
+    ],
+    "baseStats": {
+      "ps": 50,
+      "atk": 65,
+      "def": 45,
+      "spAtk": 85,
+      "spDef": 65,
+      "vel": 95
+    }
+  },
+  {
+    "id": 254,
+    "slug": "sceptile",
+    "name": "Sceptile",
+    "types": [
+      "Grass"
+    ],
+    "baseStats": {
+      "ps": 70,
+      "atk": 85,
+      "def": 65,
+      "spAtk": 105,
+      "spDef": 85,
+      "vel": 120
+    }
+  },
+  {
+    "id": 255,
+    "slug": "torchic",
+    "name": "Torchic",
+    "types": [
+      "Fire"
+    ],
+    "baseStats": {
+      "ps": 45,
+      "atk": 60,
+      "def": 40,
+      "spAtk": 70,
+      "spDef": 50,
+      "vel": 45
+    }
+  },
+  {
+    "id": 256,
+    "slug": "combusken",
+    "name": "Combusken",
+    "types": [
+      "Fire",
+      "Fighting"
+    ],
+    "baseStats": {
+      "ps": 60,
+      "atk": 85,
+      "def": 60,
+      "spAtk": 85,
+      "spDef": 60,
+      "vel": 55
+    }
+  },
+  {
+    "id": 257,
+    "slug": "blaziken",
+    "name": "Blaziken",
+    "types": [
+      "Fire",
+      "Fighting"
+    ],
+    "baseStats": {
+      "ps": 80,
+      "atk": 120,
+      "def": 70,
+      "spAtk": 110,
+      "spDef": 70,
+      "vel": 80
+    }
+  },
+  {
+    "id": 258,
+    "slug": "mudkip",
+    "name": "Mudkip",
+    "types": [
+      "Water"
+    ],
+    "baseStats": {
+      "ps": 50,
+      "atk": 70,
+      "def": 50,
+      "spAtk": 50,
+      "spDef": 50,
+      "vel": 40
+    }
+  },
+  {
+    "id": 259,
+    "slug": "marshtomp",
+    "name": "Marshtomp",
+    "types": [
+      "Water",
+      "Ground"
+    ],
+    "baseStats": {
+      "ps": 70,
+      "atk": 85,
+      "def": 70,
+      "spAtk": 60,
+      "spDef": 70,
+      "vel": 50
+    }
+  },
+  {
+    "id": 260,
+    "slug": "swampert",
+    "name": "Swampert",
+    "types": [
+      "Water",
+      "Ground"
+    ],
+    "baseStats": {
+      "ps": 100,
+      "atk": 110,
+      "def": 90,
+      "spAtk": 85,
+      "spDef": 90,
+      "vel": 60
+    }
+  },
+  {
+    "id": 261,
+    "slug": "poochyena",
+    "name": "Poochyena",
+    "types": [
+      "Dark"
+    ],
+    "baseStats": {
+      "ps": 35,
+      "atk": 55,
+      "def": 35,
+      "spAtk": 30,
+      "spDef": 30,
+      "vel": 35
+    }
+  },
+  {
+    "id": 262,
+    "slug": "mightyena",
+    "name": "Mightyena",
+    "types": [
+      "Dark"
+    ],
+    "baseStats": {
+      "ps": 70,
+      "atk": 90,
+      "def": 70,
+      "spAtk": 60,
+      "spDef": 60,
+      "vel": 70
+    }
+  },
+  {
+    "id": 263,
+    "slug": "zigzagoon",
+    "name": "Zigzagoon",
+    "types": [
+      "Normal"
+    ],
+    "baseStats": {
+      "ps": 38,
+      "atk": 30,
+      "def": 41,
+      "spAtk": 30,
+      "spDef": 41,
+      "vel": 60
+    }
+  },
+  {
+    "id": 264,
+    "slug": "linoone",
+    "name": "Linoone",
+    "types": [
+      "Normal"
+    ],
+    "baseStats": {
+      "ps": 78,
+      "atk": 70,
+      "def": 61,
+      "spAtk": 50,
+      "spDef": 61,
+      "vel": 100
+    }
+  },
+  {
+    "id": 265,
+    "slug": "wurmple",
+    "name": "Wurmple",
+    "types": [
+      "Bug"
+    ],
+    "baseStats": {
+      "ps": 45,
+      "atk": 45,
+      "def": 35,
+      "spAtk": 20,
+      "spDef": 30,
+      "vel": 20
+    }
+  },
+  {
+    "id": 266,
+    "slug": "silcoon",
+    "name": "Silcoon",
+    "types": [
+      "Bug"
+    ],
+    "baseStats": {
+      "ps": 50,
+      "atk": 35,
+      "def": 55,
+      "spAtk": 25,
+      "spDef": 25,
+      "vel": 15
+    }
+  },
+  {
+    "id": 267,
+    "slug": "beautifly",
+    "name": "Beautifly",
+    "types": [
+      "Bug",
+      "Flying"
+    ],
+    "baseStats": {
+      "ps": 60,
+      "atk": 70,
+      "def": 50,
+      "spAtk": 100,
+      "spDef": 50,
+      "vel": 65
+    }
+  },
+  {
+    "id": 268,
+    "slug": "cascoon",
+    "name": "Cascoon",
+    "types": [
+      "Bug"
+    ],
+    "baseStats": {
+      "ps": 50,
+      "atk": 35,
+      "def": 55,
+      "spAtk": 25,
+      "spDef": 25,
+      "vel": 15
+    }
+  },
+  {
+    "id": 269,
+    "slug": "dustox",
+    "name": "Dustox",
+    "types": [
+      "Bug",
+      "Poison"
+    ],
+    "baseStats": {
+      "ps": 60,
+      "atk": 50,
+      "def": 70,
+      "spAtk": 50,
+      "spDef": 90,
+      "vel": 65
+    }
+  },
+  {
+    "id": 270,
+    "slug": "lotad",
+    "name": "Lotad",
+    "types": [
+      "Water",
+      "Grass"
+    ],
+    "baseStats": {
+      "ps": 40,
+      "atk": 30,
+      "def": 30,
+      "spAtk": 40,
+      "spDef": 50,
+      "vel": 30
+    }
+  },
+  {
+    "id": 271,
+    "slug": "lombre",
+    "name": "Lombre",
+    "types": [
+      "Water",
+      "Grass"
+    ],
+    "baseStats": {
+      "ps": 60,
+      "atk": 50,
+      "def": 50,
+      "spAtk": 60,
+      "spDef": 70,
+      "vel": 50
+    }
+  },
+  {
+    "id": 272,
+    "slug": "ludicolo",
+    "name": "Ludicolo",
+    "types": [
+      "Water",
+      "Grass"
+    ],
+    "baseStats": {
+      "ps": 80,
+      "atk": 70,
+      "def": 70,
+      "spAtk": 90,
+      "spDef": 100,
+      "vel": 70
+    }
+  },
+  {
+    "id": 273,
+    "slug": "seedot",
+    "name": "Seedot",
+    "types": [
+      "Grass"
+    ],
+    "baseStats": {
+      "ps": 40,
+      "atk": 40,
+      "def": 50,
+      "spAtk": 30,
+      "spDef": 30,
+      "vel": 30
+    }
+  },
+  {
+    "id": 274,
+    "slug": "nuzleaf",
+    "name": "Nuzleaf",
+    "types": [
+      "Grass",
+      "Dark"
+    ],
+    "baseStats": {
+      "ps": 70,
+      "atk": 70,
+      "def": 40,
+      "spAtk": 60,
+      "spDef": 40,
+      "vel": 60
+    }
+  },
+  {
+    "id": 275,
+    "slug": "shiftry",
+    "name": "Shiftry",
+    "types": [
+      "Grass",
+      "Dark"
+    ],
+    "baseStats": {
+      "ps": 90,
+      "atk": 100,
+      "def": 60,
+      "spAtk": 90,
+      "spDef": 60,
+      "vel": 80
+    }
+  },
+  {
+    "id": 276,
+    "slug": "taillow",
+    "name": "Taillow",
+    "types": [
+      "Normal",
+      "Flying"
+    ],
+    "baseStats": {
+      "ps": 40,
+      "atk": 55,
+      "def": 30,
+      "spAtk": 30,
+      "spDef": 30,
+      "vel": 85
+    }
+  },
+  {
+    "id": 277,
+    "slug": "swellow",
+    "name": "Swellow",
+    "types": [
+      "Normal",
+      "Flying"
+    ],
+    "baseStats": {
+      "ps": 60,
+      "atk": 85,
+      "def": 60,
+      "spAtk": 75,
+      "spDef": 50,
+      "vel": 125
+    }
+  },
+  {
+    "id": 278,
+    "slug": "wingull",
+    "name": "Wingull",
+    "types": [
+      "Water",
+      "Flying"
+    ],
+    "baseStats": {
+      "ps": 40,
+      "atk": 30,
+      "def": 30,
+      "spAtk": 55,
+      "spDef": 30,
+      "vel": 85
+    }
+  },
+  {
+    "id": 279,
+    "slug": "pelipper",
+    "name": "Pelipper",
+    "types": [
+      "Water",
+      "Flying"
+    ],
+    "baseStats": {
+      "ps": 60,
+      "atk": 50,
+      "def": 100,
+      "spAtk": 95,
+      "spDef": 70,
+      "vel": 65
+    }
+  },
+  {
+    "id": 280,
+    "slug": "ralts",
+    "name": "Ralts",
+    "types": [
+      "Psychic",
+      "Fairy"
+    ],
+    "baseStats": {
+      "ps": 28,
+      "atk": 25,
+      "def": 25,
+      "spAtk": 45,
+      "spDef": 35,
+      "vel": 40
+    }
+  },
+  {
+    "id": 281,
+    "slug": "kirlia",
+    "name": "Kirlia",
+    "types": [
+      "Psychic",
+      "Fairy"
+    ],
+    "baseStats": {
+      "ps": 38,
+      "atk": 35,
+      "def": 35,
+      "spAtk": 65,
+      "spDef": 55,
+      "vel": 50
+    }
+  },
+  {
+    "id": 282,
+    "slug": "gardevoir",
+    "name": "Gardevoir",
+    "types": [
+      "Psychic",
+      "Fairy"
+    ],
+    "baseStats": {
+      "ps": 68,
+      "atk": 65,
+      "def": 65,
+      "spAtk": 125,
+      "spDef": 115,
+      "vel": 80
+    }
+  },
+  {
+    "id": 283,
+    "slug": "surskit",
+    "name": "Surskit",
+    "types": [
+      "Bug",
+      "Water"
+    ],
+    "baseStats": {
+      "ps": 40,
+      "atk": 30,
+      "def": 32,
+      "spAtk": 50,
+      "spDef": 52,
+      "vel": 65
+    }
+  },
+  {
+    "id": 284,
+    "slug": "masquerain",
+    "name": "Masquerain",
+    "types": [
+      "Bug",
+      "Flying"
+    ],
+    "baseStats": {
+      "ps": 70,
+      "atk": 60,
+      "def": 62,
+      "spAtk": 100,
+      "spDef": 82,
+      "vel": 80
+    }
+  },
+  {
+    "id": 285,
+    "slug": "shroomish",
+    "name": "Shroomish",
+    "types": [
+      "Grass"
+    ],
+    "baseStats": {
+      "ps": 60,
+      "atk": 40,
+      "def": 60,
+      "spAtk": 40,
+      "spDef": 60,
+      "vel": 35
+    }
+  },
+  {
+    "id": 286,
+    "slug": "breloom",
+    "name": "Breloom",
+    "types": [
+      "Grass",
+      "Fighting"
+    ],
+    "baseStats": {
+      "ps": 60,
+      "atk": 130,
+      "def": 80,
+      "spAtk": 60,
+      "spDef": 60,
+      "vel": 70
+    }
+  },
+  {
+    "id": 287,
+    "slug": "slakoth",
+    "name": "Slakoth",
+    "types": [
+      "Normal"
+    ],
+    "baseStats": {
+      "ps": 60,
+      "atk": 60,
+      "def": 60,
+      "spAtk": 35,
+      "spDef": 35,
+      "vel": 30
+    }
+  },
+  {
+    "id": 288,
+    "slug": "vigoroth",
+    "name": "Vigoroth",
+    "types": [
+      "Normal"
+    ],
+    "baseStats": {
+      "ps": 80,
+      "atk": 80,
+      "def": 80,
+      "spAtk": 55,
+      "spDef": 55,
+      "vel": 90
+    }
+  },
+  {
+    "id": 289,
+    "slug": "slaking",
+    "name": "Slaking",
+    "types": [
+      "Normal"
+    ],
+    "baseStats": {
+      "ps": 150,
+      "atk": 160,
+      "def": 100,
+      "spAtk": 95,
+      "spDef": 65,
+      "vel": 100
+    }
+  },
+  {
+    "id": 290,
+    "slug": "nincada",
+    "name": "Nincada",
+    "types": [
+      "Bug",
+      "Ground"
+    ],
+    "baseStats": {
+      "ps": 31,
+      "atk": 45,
+      "def": 90,
+      "spAtk": 30,
+      "spDef": 30,
+      "vel": 40
+    }
+  },
+  {
+    "id": 291,
+    "slug": "ninjask",
+    "name": "Ninjask",
+    "types": [
+      "Bug",
+      "Flying"
+    ],
+    "baseStats": {
+      "ps": 61,
+      "atk": 90,
+      "def": 45,
+      "spAtk": 50,
+      "spDef": 50,
+      "vel": 160
+    }
+  },
+  {
+    "id": 292,
+    "slug": "shedinja",
+    "name": "Shedinja",
+    "types": [
+      "Bug",
+      "Ghost"
+    ],
+    "baseStats": {
+      "ps": 1,
+      "atk": 90,
+      "def": 45,
+      "spAtk": 30,
+      "spDef": 30,
+      "vel": 40
+    }
+  },
+  {
+    "id": 293,
+    "slug": "whismur",
+    "name": "Whismur",
+    "types": [
+      "Normal"
+    ],
+    "baseStats": {
+      "ps": 64,
+      "atk": 51,
+      "def": 23,
+      "spAtk": 51,
+      "spDef": 23,
+      "vel": 28
+    }
+  },
+  {
+    "id": 294,
+    "slug": "loudred",
+    "name": "Loudred",
+    "types": [
+      "Normal"
+    ],
+    "baseStats": {
+      "ps": 84,
+      "atk": 71,
+      "def": 43,
+      "spAtk": 71,
+      "spDef": 43,
+      "vel": 48
+    }
+  },
+  {
+    "id": 295,
+    "slug": "exploud",
+    "name": "Exploud",
+    "types": [
+      "Normal"
+    ],
+    "baseStats": {
+      "ps": 104,
+      "atk": 91,
+      "def": 63,
+      "spAtk": 91,
+      "spDef": 73,
+      "vel": 68
+    }
+  },
+  {
+    "id": 296,
+    "slug": "makuhita",
+    "name": "Makuhita",
+    "types": [
+      "Fighting"
+    ],
+    "baseStats": {
+      "ps": 72,
+      "atk": 60,
+      "def": 30,
+      "spAtk": 20,
+      "spDef": 30,
+      "vel": 25
+    }
+  },
+  {
+    "id": 297,
+    "slug": "hariyama",
+    "name": "Hariyama",
+    "types": [
+      "Fighting"
+    ],
+    "baseStats": {
+      "ps": 144,
+      "atk": 120,
+      "def": 60,
+      "spAtk": 40,
+      "spDef": 60,
+      "vel": 50
+    }
+  },
+  {
+    "id": 298,
+    "slug": "azurill",
+    "name": "Azurill",
+    "types": [
+      "Normal",
+      "Fairy"
+    ],
+    "baseStats": {
+      "ps": 50,
+      "atk": 20,
+      "def": 40,
+      "spAtk": 20,
+      "spDef": 40,
+      "vel": 20
+    }
+  },
+  {
+    "id": 299,
+    "slug": "nosepass",
+    "name": "Nosepass",
+    "types": [
+      "Rock"
+    ],
+    "baseStats": {
+      "ps": 30,
+      "atk": 45,
+      "def": 135,
+      "spAtk": 45,
+      "spDef": 90,
+      "vel": 30
+    }
+  },
+  {
+    "id": 300,
+    "slug": "skitty",
+    "name": "Skitty",
+    "types": [
+      "Normal"
+    ],
+    "baseStats": {
+      "ps": 50,
+      "atk": 45,
+      "def": 45,
+      "spAtk": 35,
+      "spDef": 35,
+      "vel": 50
+    }
+  },
+  {
+    "id": 301,
+    "slug": "delcatty",
+    "name": "Delcatty",
+    "types": [
+      "Normal"
+    ],
+    "baseStats": {
+      "ps": 70,
+      "atk": 65,
+      "def": 65,
+      "spAtk": 55,
+      "spDef": 55,
+      "vel": 90
+    }
+  },
+  {
+    "id": 302,
+    "slug": "sableye",
+    "name": "Sableye",
+    "types": [
+      "Dark",
+      "Ghost"
+    ],
+    "baseStats": {
+      "ps": 50,
+      "atk": 75,
+      "def": 75,
+      "spAtk": 65,
+      "spDef": 65,
+      "vel": 50
+    }
+  },
+  {
+    "id": 303,
+    "slug": "mawile",
+    "name": "Mawile",
+    "types": [
+      "Steel",
+      "Fairy"
+    ],
+    "baseStats": {
+      "ps": 50,
+      "atk": 85,
+      "def": 85,
+      "spAtk": 55,
+      "spDef": 55,
+      "vel": 50
+    }
+  },
+  {
+    "id": 304,
+    "slug": "aron",
+    "name": "Aron",
+    "types": [
+      "Steel",
+      "Rock"
+    ],
+    "baseStats": {
+      "ps": 50,
+      "atk": 70,
+      "def": 100,
+      "spAtk": 40,
+      "spDef": 40,
+      "vel": 30
+    }
+  },
+  {
+    "id": 305,
+    "slug": "lairon",
+    "name": "Lairon",
+    "types": [
+      "Steel",
+      "Rock"
+    ],
+    "baseStats": {
+      "ps": 60,
+      "atk": 90,
+      "def": 140,
+      "spAtk": 50,
+      "spDef": 50,
+      "vel": 40
+    }
+  },
+  {
+    "id": 306,
+    "slug": "aggron",
+    "name": "Aggron",
+    "types": [
+      "Steel",
+      "Rock"
+    ],
+    "baseStats": {
+      "ps": 70,
+      "atk": 110,
+      "def": 180,
+      "spAtk": 60,
+      "spDef": 60,
+      "vel": 50
+    }
+  },
+  {
+    "id": 307,
+    "slug": "meditite",
+    "name": "Meditite",
+    "types": [
+      "Fighting",
+      "Psychic"
+    ],
+    "baseStats": {
+      "ps": 30,
+      "atk": 40,
+      "def": 55,
+      "spAtk": 40,
+      "spDef": 55,
+      "vel": 60
+    }
+  },
+  {
+    "id": 308,
+    "slug": "medicham",
+    "name": "Medicham",
+    "types": [
+      "Fighting",
+      "Psychic"
+    ],
+    "baseStats": {
+      "ps": 60,
+      "atk": 60,
+      "def": 75,
+      "spAtk": 60,
+      "spDef": 75,
+      "vel": 80
+    }
+  },
+  {
+    "id": 309,
+    "slug": "electrike",
+    "name": "Electrike",
+    "types": [
+      "Electric"
+    ],
+    "baseStats": {
+      "ps": 40,
+      "atk": 45,
+      "def": 40,
+      "spAtk": 65,
+      "spDef": 40,
+      "vel": 65
+    }
+  },
+  {
+    "id": 310,
+    "slug": "manectric",
+    "name": "Manectric",
+    "types": [
+      "Electric"
+    ],
+    "baseStats": {
+      "ps": 70,
+      "atk": 75,
+      "def": 60,
+      "spAtk": 105,
+      "spDef": 60,
+      "vel": 105
+    }
+  },
+  {
+    "id": 311,
+    "slug": "plusle",
+    "name": "Plusle",
+    "types": [
+      "Electric"
+    ],
+    "baseStats": {
+      "ps": 60,
+      "atk": 50,
+      "def": 40,
+      "spAtk": 85,
+      "spDef": 75,
+      "vel": 95
+    }
+  },
+  {
+    "id": 312,
+    "slug": "minun",
+    "name": "Minun",
+    "types": [
+      "Electric"
+    ],
+    "baseStats": {
+      "ps": 60,
+      "atk": 40,
+      "def": 50,
+      "spAtk": 75,
+      "spDef": 85,
+      "vel": 95
+    }
+  },
+  {
+    "id": 313,
+    "slug": "volbeat",
+    "name": "Volbeat",
+    "types": [
+      "Bug"
+    ],
+    "baseStats": {
+      "ps": 65,
+      "atk": 73,
+      "def": 75,
+      "spAtk": 47,
+      "spDef": 85,
+      "vel": 85
+    }
+  },
+  {
+    "id": 314,
+    "slug": "illumise",
+    "name": "Illumise",
+    "types": [
+      "Bug"
+    ],
+    "baseStats": {
+      "ps": 65,
+      "atk": 47,
+      "def": 75,
+      "spAtk": 73,
+      "spDef": 85,
+      "vel": 85
+    }
+  },
+  {
+    "id": 315,
+    "slug": "roselia",
+    "name": "Roselia",
+    "types": [
+      "Grass",
+      "Poison"
+    ],
+    "baseStats": {
+      "ps": 50,
+      "atk": 60,
+      "def": 45,
+      "spAtk": 100,
+      "spDef": 80,
+      "vel": 65
+    }
+  },
+  {
+    "id": 316,
+    "slug": "gulpin",
+    "name": "Gulpin",
+    "types": [
+      "Poison"
+    ],
+    "baseStats": {
+      "ps": 70,
+      "atk": 43,
+      "def": 53,
+      "spAtk": 43,
+      "spDef": 53,
+      "vel": 40
+    }
+  },
+  {
+    "id": 317,
+    "slug": "swalot",
+    "name": "Swalot",
+    "types": [
+      "Poison"
+    ],
+    "baseStats": {
+      "ps": 100,
+      "atk": 73,
+      "def": 83,
+      "spAtk": 73,
+      "spDef": 83,
+      "vel": 55
+    }
+  },
+  {
+    "id": 318,
+    "slug": "carvanha",
+    "name": "Carvanha",
+    "types": [
+      "Water",
+      "Dark"
+    ],
+    "baseStats": {
+      "ps": 45,
+      "atk": 90,
+      "def": 20,
+      "spAtk": 65,
+      "spDef": 20,
+      "vel": 65
+    }
+  },
+  {
+    "id": 319,
+    "slug": "sharpedo",
+    "name": "Sharpedo",
+    "types": [
+      "Water",
+      "Dark"
+    ],
+    "baseStats": {
+      "ps": 70,
+      "atk": 120,
+      "def": 40,
+      "spAtk": 95,
+      "spDef": 40,
+      "vel": 95
+    }
+  },
+  {
+    "id": 320,
+    "slug": "wailmer",
+    "name": "Wailmer",
+    "types": [
+      "Water"
+    ],
+    "baseStats": {
+      "ps": 130,
+      "atk": 70,
+      "def": 35,
+      "spAtk": 70,
+      "spDef": 35,
+      "vel": 60
+    }
+  },
+  {
+    "id": 321,
+    "slug": "wailord",
+    "name": "Wailord",
+    "types": [
+      "Water"
+    ],
+    "baseStats": {
+      "ps": 170,
+      "atk": 90,
+      "def": 45,
+      "spAtk": 90,
+      "spDef": 45,
+      "vel": 60
+    }
+  },
+  {
+    "id": 322,
+    "slug": "numel",
+    "name": "Numel",
+    "types": [
+      "Fire",
+      "Ground"
+    ],
+    "baseStats": {
+      "ps": 60,
+      "atk": 60,
+      "def": 40,
+      "spAtk": 65,
+      "spDef": 45,
+      "vel": 35
+    }
+  },
+  {
+    "id": 323,
+    "slug": "camerupt",
+    "name": "Camerupt",
+    "types": [
+      "Fire",
+      "Ground"
+    ],
+    "baseStats": {
+      "ps": 70,
+      "atk": 100,
+      "def": 70,
+      "spAtk": 105,
+      "spDef": 75,
+      "vel": 40
+    }
+  },
+  {
+    "id": 324,
+    "slug": "torkoal",
+    "name": "Torkoal",
+    "types": [
+      "Fire"
+    ],
+    "baseStats": {
+      "ps": 70,
+      "atk": 85,
+      "def": 140,
+      "spAtk": 85,
+      "spDef": 70,
+      "vel": 20
+    }
+  },
+  {
+    "id": 325,
+    "slug": "spoink",
+    "name": "Spoink",
+    "types": [
+      "Psychic"
+    ],
+    "baseStats": {
+      "ps": 60,
+      "atk": 25,
+      "def": 35,
+      "spAtk": 70,
+      "spDef": 80,
+      "vel": 60
+    }
+  },
+  {
+    "id": 326,
+    "slug": "grumpig",
+    "name": "Grumpig",
+    "types": [
+      "Psychic"
+    ],
+    "baseStats": {
+      "ps": 80,
+      "atk": 45,
+      "def": 65,
+      "spAtk": 90,
+      "spDef": 110,
+      "vel": 80
+    }
+  },
+  {
+    "id": 327,
+    "slug": "spinda",
+    "name": "Spinda",
+    "types": [
+      "Normal"
+    ],
+    "baseStats": {
+      "ps": 60,
+      "atk": 60,
+      "def": 60,
+      "spAtk": 60,
+      "spDef": 60,
+      "vel": 60
+    }
+  },
+  {
+    "id": 328,
+    "slug": "trapinch",
+    "name": "Trapinch",
+    "types": [
+      "Ground"
+    ],
+    "baseStats": {
+      "ps": 45,
+      "atk": 100,
+      "def": 45,
+      "spAtk": 45,
+      "spDef": 45,
+      "vel": 10
+    }
+  },
+  {
+    "id": 329,
+    "slug": "vibrava",
+    "name": "Vibrava",
+    "types": [
+      "Ground",
+      "Dragon"
+    ],
+    "baseStats": {
+      "ps": 50,
+      "atk": 70,
+      "def": 50,
+      "spAtk": 50,
+      "spDef": 50,
+      "vel": 70
+    }
+  },
+  {
+    "id": 330,
+    "slug": "flygon",
+    "name": "Flygon",
+    "types": [
+      "Ground",
+      "Dragon"
+    ],
+    "baseStats": {
+      "ps": 80,
+      "atk": 100,
+      "def": 80,
+      "spAtk": 80,
+      "spDef": 80,
+      "vel": 100
+    }
+  },
+  {
+    "id": 331,
+    "slug": "cacnea",
+    "name": "Cacnea",
+    "types": [
+      "Grass"
+    ],
+    "baseStats": {
+      "ps": 50,
+      "atk": 85,
+      "def": 40,
+      "spAtk": 85,
+      "spDef": 40,
+      "vel": 35
+    }
+  },
+  {
+    "id": 332,
+    "slug": "cacturne",
+    "name": "Cacturne",
+    "types": [
+      "Grass",
+      "Dark"
+    ],
+    "baseStats": {
+      "ps": 70,
+      "atk": 115,
+      "def": 60,
+      "spAtk": 115,
+      "spDef": 60,
+      "vel": 55
+    }
+  },
+  {
+    "id": 333,
+    "slug": "swablu",
+    "name": "Swablu",
+    "types": [
+      "Normal",
+      "Flying"
+    ],
+    "baseStats": {
+      "ps": 45,
+      "atk": 40,
+      "def": 60,
+      "spAtk": 40,
+      "spDef": 75,
+      "vel": 50
+    }
+  },
+  {
+    "id": 334,
+    "slug": "altaria",
+    "name": "Altaria",
+    "types": [
+      "Dragon",
+      "Flying"
+    ],
+    "baseStats": {
+      "ps": 75,
+      "atk": 70,
+      "def": 90,
+      "spAtk": 70,
+      "spDef": 105,
+      "vel": 80
+    }
+  },
+  {
+    "id": 335,
+    "slug": "zangoose",
+    "name": "Zangoose",
+    "types": [
+      "Normal"
+    ],
+    "baseStats": {
+      "ps": 73,
+      "atk": 115,
+      "def": 60,
+      "spAtk": 60,
+      "spDef": 60,
+      "vel": 90
+    }
+  },
+  {
+    "id": 336,
+    "slug": "seviper",
+    "name": "Seviper",
+    "types": [
+      "Poison"
+    ],
+    "baseStats": {
+      "ps": 73,
+      "atk": 100,
+      "def": 60,
+      "spAtk": 100,
+      "spDef": 60,
+      "vel": 65
+    }
+  },
+  {
+    "id": 337,
+    "slug": "lunatone",
+    "name": "Lunatone",
+    "types": [
+      "Rock",
+      "Psychic"
+    ],
+    "baseStats": {
+      "ps": 90,
+      "atk": 55,
+      "def": 65,
+      "spAtk": 95,
+      "spDef": 85,
+      "vel": 70
+    }
+  },
+  {
+    "id": 338,
+    "slug": "solrock",
+    "name": "Solrock",
+    "types": [
+      "Rock",
+      "Psychic"
+    ],
+    "baseStats": {
+      "ps": 90,
+      "atk": 95,
+      "def": 85,
+      "spAtk": 55,
+      "spDef": 65,
+      "vel": 70
+    }
+  },
+  {
+    "id": 339,
+    "slug": "barboach",
+    "name": "Barboach",
+    "types": [
+      "Water",
+      "Ground"
+    ],
+    "baseStats": {
+      "ps": 50,
+      "atk": 48,
+      "def": 43,
+      "spAtk": 46,
+      "spDef": 41,
+      "vel": 60
+    }
+  },
+  {
+    "id": 340,
+    "slug": "whiscash",
+    "name": "Whiscash",
+    "types": [
+      "Water",
+      "Ground"
+    ],
+    "baseStats": {
+      "ps": 110,
+      "atk": 78,
+      "def": 73,
+      "spAtk": 76,
+      "spDef": 71,
+      "vel": 60
+    }
+  },
+  {
+    "id": 341,
+    "slug": "corphish",
+    "name": "Corphish",
+    "types": [
+      "Water"
+    ],
+    "baseStats": {
+      "ps": 43,
+      "atk": 80,
+      "def": 65,
+      "spAtk": 50,
+      "spDef": 35,
+      "vel": 35
+    }
+  },
+  {
+    "id": 342,
+    "slug": "crawdaunt",
+    "name": "Crawdaunt",
+    "types": [
+      "Water",
+      "Dark"
+    ],
+    "baseStats": {
+      "ps": 63,
+      "atk": 120,
+      "def": 85,
+      "spAtk": 90,
+      "spDef": 55,
+      "vel": 55
+    }
+  },
+  {
+    "id": 343,
+    "slug": "baltoy",
+    "name": "Baltoy",
+    "types": [
+      "Ground",
+      "Psychic"
+    ],
+    "baseStats": {
+      "ps": 40,
+      "atk": 40,
+      "def": 55,
+      "spAtk": 40,
+      "spDef": 70,
+      "vel": 55
+    }
+  },
+  {
+    "id": 344,
+    "slug": "claydol",
+    "name": "Claydol",
+    "types": [
+      "Ground",
+      "Psychic"
+    ],
+    "baseStats": {
+      "ps": 60,
+      "atk": 70,
+      "def": 105,
+      "spAtk": 70,
+      "spDef": 120,
+      "vel": 75
+    }
+  },
+  {
+    "id": 345,
+    "slug": "lileep",
+    "name": "Lileep",
+    "types": [
+      "Rock",
+      "Grass"
+    ],
+    "baseStats": {
+      "ps": 66,
+      "atk": 41,
+      "def": 77,
+      "spAtk": 61,
+      "spDef": 87,
+      "vel": 23
+    }
+  },
+  {
+    "id": 346,
+    "slug": "cradily",
+    "name": "Cradily",
+    "types": [
+      "Rock",
+      "Grass"
+    ],
+    "baseStats": {
+      "ps": 86,
+      "atk": 81,
+      "def": 97,
+      "spAtk": 81,
+      "spDef": 107,
+      "vel": 43
+    }
+  },
+  {
+    "id": 347,
+    "slug": "anorith",
+    "name": "Anorith",
+    "types": [
+      "Rock",
+      "Bug"
+    ],
+    "baseStats": {
+      "ps": 45,
+      "atk": 95,
+      "def": 50,
+      "spAtk": 40,
+      "spDef": 50,
+      "vel": 75
+    }
+  },
+  {
+    "id": 348,
+    "slug": "armaldo",
+    "name": "Armaldo",
+    "types": [
+      "Rock",
+      "Bug"
+    ],
+    "baseStats": {
+      "ps": 75,
+      "atk": 125,
+      "def": 100,
+      "spAtk": 70,
+      "spDef": 80,
+      "vel": 45
+    }
+  },
+  {
+    "id": 349,
+    "slug": "feebas",
+    "name": "Feebas",
+    "types": [
+      "Water"
+    ],
+    "baseStats": {
+      "ps": 20,
+      "atk": 15,
+      "def": 20,
+      "spAtk": 10,
+      "spDef": 55,
+      "vel": 80
+    }
+  },
+  {
+    "id": 350,
+    "slug": "milotic",
+    "name": "Milotic",
+    "types": [
+      "Water"
+    ],
+    "baseStats": {
+      "ps": 95,
+      "atk": 60,
+      "def": 79,
+      "spAtk": 100,
+      "spDef": 125,
+      "vel": 81
+    }
+  },
+  {
+    "id": 351,
+    "slug": "castform",
+    "name": "Castform",
+    "types": [
+      "Normal"
+    ],
+    "baseStats": {
+      "ps": 70,
+      "atk": 70,
+      "def": 70,
+      "spAtk": 70,
+      "spDef": 70,
+      "vel": 70
+    }
+  },
+  {
+    "id": 352,
+    "slug": "kecleon",
+    "name": "Kecleon",
+    "types": [
+      "Normal"
+    ],
+    "baseStats": {
+      "ps": 60,
+      "atk": 90,
+      "def": 70,
+      "spAtk": 60,
+      "spDef": 120,
+      "vel": 40
+    }
+  },
+  {
+    "id": 353,
+    "slug": "shuppet",
+    "name": "Shuppet",
+    "types": [
+      "Ghost"
+    ],
+    "baseStats": {
+      "ps": 44,
+      "atk": 75,
+      "def": 35,
+      "spAtk": 63,
+      "spDef": 33,
+      "vel": 45
+    }
+  },
+  {
+    "id": 354,
+    "slug": "banette",
+    "name": "Banette",
+    "types": [
+      "Ghost"
+    ],
+    "baseStats": {
+      "ps": 64,
+      "atk": 115,
+      "def": 65,
+      "spAtk": 83,
+      "spDef": 63,
+      "vel": 65
+    }
+  },
+  {
+    "id": 355,
+    "slug": "duskull",
+    "name": "Duskull",
+    "types": [
+      "Ghost"
+    ],
+    "baseStats": {
+      "ps": 20,
+      "atk": 40,
+      "def": 90,
+      "spAtk": 30,
+      "spDef": 90,
+      "vel": 25
+    }
+  },
+  {
+    "id": 356,
+    "slug": "dusclops",
+    "name": "Dusclops",
+    "types": [
+      "Ghost"
+    ],
+    "baseStats": {
+      "ps": 40,
+      "atk": 70,
+      "def": 130,
+      "spAtk": 60,
+      "spDef": 130,
+      "vel": 25
+    }
+  },
+  {
+    "id": 357,
+    "slug": "tropius",
+    "name": "Tropius",
+    "types": [
+      "Grass",
+      "Flying"
+    ],
+    "baseStats": {
+      "ps": 99,
+      "atk": 68,
+      "def": 83,
+      "spAtk": 72,
+      "spDef": 87,
+      "vel": 51
+    }
+  },
+  {
+    "id": 358,
+    "slug": "chimecho",
+    "name": "Chimecho",
+    "types": [
+      "Psychic"
+    ],
+    "baseStats": {
+      "ps": 75,
+      "atk": 50,
+      "def": 80,
+      "spAtk": 95,
+      "spDef": 90,
+      "vel": 65
+    }
+  },
+  {
+    "id": 359,
+    "slug": "absol",
+    "name": "Absol",
+    "types": [
+      "Dark"
+    ],
+    "baseStats": {
+      "ps": 65,
+      "atk": 130,
+      "def": 60,
+      "spAtk": 75,
+      "spDef": 60,
+      "vel": 75
+    }
+  },
+  {
+    "id": 360,
+    "slug": "wynaut",
+    "name": "Wynaut",
+    "types": [
+      "Psychic"
+    ],
+    "baseStats": {
+      "ps": 95,
+      "atk": 23,
+      "def": 48,
+      "spAtk": 23,
+      "spDef": 48,
+      "vel": 23
+    }
+  },
+  {
+    "id": 361,
+    "slug": "snorunt",
+    "name": "Snorunt",
+    "types": [
+      "Ice"
+    ],
+    "baseStats": {
+      "ps": 50,
+      "atk": 50,
+      "def": 50,
+      "spAtk": 50,
+      "spDef": 50,
+      "vel": 50
+    }
+  },
+  {
+    "id": 362,
+    "slug": "glalie",
+    "name": "Glalie",
+    "types": [
+      "Ice"
+    ],
+    "baseStats": {
+      "ps": 80,
+      "atk": 80,
+      "def": 80,
+      "spAtk": 80,
+      "spDef": 80,
+      "vel": 80
+    }
+  },
+  {
+    "id": 363,
+    "slug": "spheal",
+    "name": "Spheal",
+    "types": [
+      "Ice",
+      "Water"
+    ],
+    "baseStats": {
+      "ps": 70,
+      "atk": 40,
+      "def": 50,
+      "spAtk": 55,
+      "spDef": 50,
+      "vel": 25
+    }
+  },
+  {
+    "id": 364,
+    "slug": "sealeo",
+    "name": "Sealeo",
+    "types": [
+      "Ice",
+      "Water"
+    ],
+    "baseStats": {
+      "ps": 90,
+      "atk": 60,
+      "def": 70,
+      "spAtk": 75,
+      "spDef": 70,
+      "vel": 45
+    }
+  },
+  {
+    "id": 365,
+    "slug": "walrein",
+    "name": "Walrein",
+    "types": [
+      "Ice",
+      "Water"
+    ],
+    "baseStats": {
+      "ps": 110,
+      "atk": 80,
+      "def": 90,
+      "spAtk": 95,
+      "spDef": 90,
+      "vel": 65
+    }
+  },
+  {
+    "id": 366,
+    "slug": "clamperl",
+    "name": "Clamperl",
+    "types": [
+      "Water"
+    ],
+    "baseStats": {
+      "ps": 35,
+      "atk": 64,
+      "def": 85,
+      "spAtk": 74,
+      "spDef": 55,
+      "vel": 32
+    }
+  },
+  {
+    "id": 367,
+    "slug": "huntail",
+    "name": "Huntail",
+    "types": [
+      "Water"
+    ],
+    "baseStats": {
+      "ps": 55,
+      "atk": 104,
+      "def": 105,
+      "spAtk": 94,
+      "spDef": 75,
+      "vel": 52
+    }
+  },
+  {
+    "id": 368,
+    "slug": "gorebyss",
+    "name": "Gorebyss",
+    "types": [
+      "Water"
+    ],
+    "baseStats": {
+      "ps": 55,
+      "atk": 84,
+      "def": 105,
+      "spAtk": 114,
+      "spDef": 75,
+      "vel": 52
+    }
+  },
+  {
+    "id": 369,
+    "slug": "relicanth",
+    "name": "Relicanth",
+    "types": [
+      "Water",
+      "Rock"
+    ],
+    "baseStats": {
+      "ps": 100,
+      "atk": 90,
+      "def": 130,
+      "spAtk": 45,
+      "spDef": 65,
+      "vel": 55
+    }
+  },
+  {
+    "id": 370,
+    "slug": "luvdisc",
+    "name": "Luvdisc",
+    "types": [
+      "Water"
+    ],
+    "baseStats": {
+      "ps": 43,
+      "atk": 30,
+      "def": 55,
+      "spAtk": 40,
+      "spDef": 65,
+      "vel": 97
+    }
+  },
+  {
+    "id": 371,
+    "slug": "bagon",
+    "name": "Bagon",
+    "types": [
+      "Dragon"
+    ],
+    "baseStats": {
+      "ps": 45,
+      "atk": 75,
+      "def": 60,
+      "spAtk": 40,
+      "spDef": 30,
+      "vel": 50
+    }
+  },
+  {
+    "id": 372,
+    "slug": "shelgon",
+    "name": "Shelgon",
+    "types": [
+      "Dragon"
+    ],
+    "baseStats": {
+      "ps": 65,
+      "atk": 95,
+      "def": 100,
+      "spAtk": 60,
+      "spDef": 50,
+      "vel": 50
+    }
+  },
+  {
+    "id": 373,
+    "slug": "salamence",
+    "name": "Salamence",
+    "types": [
+      "Dragon",
+      "Flying"
+    ],
+    "baseStats": {
+      "ps": 95,
+      "atk": 135,
+      "def": 80,
+      "spAtk": 110,
+      "spDef": 80,
+      "vel": 100
+    }
+  },
+  {
+    "id": 374,
+    "slug": "beldum",
+    "name": "Beldum",
+    "types": [
+      "Steel",
+      "Psychic"
+    ],
+    "baseStats": {
+      "ps": 40,
+      "atk": 55,
+      "def": 80,
+      "spAtk": 35,
+      "spDef": 60,
+      "vel": 30
+    }
+  },
+  {
+    "id": 375,
+    "slug": "metang",
+    "name": "Metang",
+    "types": [
+      "Steel",
+      "Psychic"
+    ],
+    "baseStats": {
+      "ps": 60,
+      "atk": 75,
+      "def": 100,
+      "spAtk": 55,
+      "spDef": 80,
+      "vel": 50
+    }
+  },
+  {
+    "id": 376,
+    "slug": "metagross",
+    "name": "Metagross",
+    "types": [
+      "Steel",
+      "Psychic"
+    ],
+    "baseStats": {
+      "ps": 80,
+      "atk": 135,
+      "def": 130,
+      "spAtk": 95,
+      "spDef": 90,
+      "vel": 70
+    }
+  },
+  {
+    "id": 377,
+    "slug": "regirock",
+    "name": "Regirock",
+    "types": [
+      "Rock"
+    ],
+    "baseStats": {
+      "ps": 80,
+      "atk": 100,
+      "def": 200,
+      "spAtk": 50,
+      "spDef": 100,
+      "vel": 50
+    }
+  },
+  {
+    "id": 378,
+    "slug": "regice",
+    "name": "Regice",
+    "types": [
+      "Ice"
+    ],
+    "baseStats": {
+      "ps": 80,
+      "atk": 50,
+      "def": 100,
+      "spAtk": 100,
+      "spDef": 200,
+      "vel": 50
+    }
+  },
+  {
+    "id": 379,
+    "slug": "registeel",
+    "name": "Registeel",
+    "types": [
+      "Steel"
+    ],
+    "baseStats": {
+      "ps": 80,
+      "atk": 75,
+      "def": 150,
+      "spAtk": 75,
+      "spDef": 150,
+      "vel": 50
+    }
+  },
+  {
+    "id": 380,
+    "slug": "latias",
+    "name": "Latias",
+    "types": [
+      "Dragon",
+      "Psychic"
+    ],
+    "baseStats": {
+      "ps": 80,
+      "atk": 80,
+      "def": 90,
+      "spAtk": 110,
+      "spDef": 130,
+      "vel": 110
+    }
+  },
+  {
+    "id": 381,
+    "slug": "latios",
+    "name": "Latios",
+    "types": [
+      "Dragon",
+      "Psychic"
+    ],
+    "baseStats": {
+      "ps": 80,
+      "atk": 90,
+      "def": 80,
+      "spAtk": 130,
+      "spDef": 110,
+      "vel": 110
+    }
+  },
+  {
+    "id": 382,
+    "slug": "kyogre",
+    "name": "Kyogre",
+    "types": [
+      "Water"
+    ],
+    "baseStats": {
+      "ps": 100,
+      "atk": 100,
+      "def": 90,
+      "spAtk": 150,
+      "spDef": 140,
+      "vel": 90
+    }
+  },
+  {
+    "id": 383,
+    "slug": "groudon",
+    "name": "Groudon",
+    "types": [
+      "Ground"
+    ],
+    "baseStats": {
+      "ps": 100,
+      "atk": 150,
+      "def": 140,
+      "spAtk": 100,
+      "spDef": 90,
+      "vel": 90
+    }
+  },
+  {
+    "id": 384,
+    "slug": "rayquaza",
+    "name": "Rayquaza",
+    "types": [
+      "Dragon",
+      "Flying"
+    ],
+    "baseStats": {
+      "ps": 105,
+      "atk": 150,
+      "def": 90,
+      "spAtk": 150,
+      "spDef": 90,
+      "vel": 95
+    }
+  },
+  {
+    "id": 385,
+    "slug": "jirachi",
+    "name": "Jirachi",
+    "types": [
+      "Steel",
+      "Psychic"
+    ],
+    "baseStats": {
+      "ps": 100,
+      "atk": 100,
+      "def": 100,
+      "spAtk": 100,
+      "spDef": 100,
+      "vel": 100
+    }
+  },
+  {
+    "id": 386,
+    "slug": "deoxys",
+    "name": "Deoxys",
+    "types": [
+      "Psychic"
+    ],
+    "baseStats": {
+      "ps": 50,
+      "atk": 150,
+      "def": 50,
+      "spAtk": 150,
+      "spDef": 50,
+      "vel": 150
+    }
+  }
+]

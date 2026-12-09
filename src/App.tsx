@@ -38,6 +38,7 @@ import {
 import { MissionClaimKind, MissionsModal } from './components/MissionsModal';
 import { ProfessionsModal } from './components/ProfessionsModal';
 import { VoteModal } from './components/VoteModal';
+import { WelcomeBetaModal } from './components/WelcomeBetaModal';
 import { WikiModal } from './components/WikiModal';
 import { WorldBossModal } from './components/WorldBossModal';
 import { WorldCanvas } from './components/WorldCanvas';
@@ -152,6 +153,8 @@ import {
   PROFESSION_MISSIONS,
   REVIVE_CATALOG,
   rollProfessionMaterialDrop,
+  rollRandomWelcomeHeldItem,
+  selectHuntTmDrop,
   STATUS_HEAL_CATALOG,
   TM_BY_ID,
   TM_CATALOG,
@@ -222,6 +225,11 @@ import {
 } from './engine/backgroundHuntEngine';
 import {
   auth,
+  registerWithEmailPassword,
+  reloadCurrentAuthUser,
+  resendVerificationEmailForCurrentUser,
+  sendCloudPasswordReset,
+  signInWithEmailPassword,
   signInWithGooglePopup,
   signOutFirebase,
 } from './lib/firebase';
@@ -237,6 +245,7 @@ import {
   saveCloudTrainerSave,
   sendCloudAdminGift,
   subscribeUnclaimedCloudGifts,
+  updateCloudUserDisplayName,
 } from './lib/cloudSave';
 import {
   acceptCloudMarketBid,
@@ -260,6 +269,7 @@ import {
   joinCloudClan,
   leaveOrDisbandCloudClan,
   manageCloudClanMember,
+  renameCloudClanMember,
   sendCloudFriendDirectMessage,
   subscribeCloudClanById,
   subscribeCloudClans,
@@ -271,6 +281,94 @@ const LEGACY_SAVE_KEY = 'pokeidleve_save_v1';
 const ACCOUNTS_KEY = 'pokeidleve_accounts_v1';
 const SESSION_KEY = 'pokeidleve_session_v1';
 const PENDING_GIFTS_STORAGE_KEY = 'pokeidleve_pending_gifts_v1';
+const PENDING_CLOUD_META_KEY = 'pokeidleve_pending_cloud_meta_v1';
+
+interface PendingCloudMeta {
+  email: string;
+  username: string;
+  gender: CharacterGender;
+}
+
+function savePendingCloudMeta(meta: PendingCloudMeta): void {
+  try {
+    localStorage.setItem(PENDING_CLOUD_META_KEY, JSON.stringify(meta));
+  } catch {
+    // ignore
+  }
+}
+
+function loadPendingCloudMeta(): PendingCloudMeta | null {
+  try {
+    const raw = localStorage.getItem(PENDING_CLOUD_META_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    if (
+      parsed &&
+      typeof parsed.email === 'string' &&
+      typeof parsed.username === 'string'
+    ) {
+      return {
+        email: parsed.email,
+        username: parsed.username,
+        gender: parsed.gender === 'female' ? 'female' : 'male',
+      };
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+function clearPendingCloudMeta(): void {
+  try {
+    localStorage.removeItem(PENDING_CLOUD_META_KEY);
+  } catch {
+    // ignore
+  }
+}
+
+function mapCloudAuthErrorMessage(
+  err: unknown,
+  context: 'login' | 'register' | 'reset'
+): string {
+  const code =
+    err && typeof err === 'object' && 'code' in err
+      ? String((err as { code?: unknown }).code ?? '')
+      : '';
+  const msg = err instanceof Error ? err.message : String(err);
+  if (code === 'auth/operation-not-allowed' || msg.includes('operation-not-allowed')) {
+    return 'El acceso con correo aún no está activado en Firebase Console (Authentication → Sign-in method → Correo electrónico/contraseña). Usa Google mientras se activa.';
+  }
+  if (code === 'auth/email-already-in-use' || msg.includes('email-already-in-use')) {
+    return 'Ese correo ya está registrado en la nube. Inicia sesión o usa "¿Olvidaste tu contraseña?".';
+  }
+  if (code === 'auth/weak-password' || msg.includes('weak-password')) {
+    return 'La contraseña en la nube debe tener al menos 6 caracteres.';
+  }
+  if (code === 'auth/invalid-email' || msg.includes('invalid-email')) {
+    return 'El formato del correo electrónico no es válido.';
+  }
+  if (
+    code === 'auth/invalid-credential' ||
+    code === 'auth/wrong-password' ||
+    code === 'auth/user-not-found' ||
+    msg.includes('invalid-credential')
+  ) {
+    return context === 'reset'
+      ? 'No encontramos una cuenta en la nube con ese correo.'
+      : 'Correo o contraseña incorrectos.';
+  }
+  if (code === 'auth/too-many-requests' || msg.includes('too-many-requests')) {
+    return 'Demasiados intentos seguidos. Espera un minuto antes de volver a intentarlo.';
+  }
+  if (context === 'register') {
+    return 'No se pudo completar el registro en la nube. Intenta de nuevo.';
+  }
+  if (context === 'reset') {
+    return 'No se pudo enviar el correo de recuperación. Verifica tu dirección e intenta de nuevo.';
+  }
+  return 'No se pudo iniciar sesión en la nube. Verifica tus datos e intenta de nuevo.';
+}
 
 function loadPendingGiftsMap(): Record<string, MailMessage[]> {
   try {
@@ -361,6 +459,7 @@ interface SavedGameState {
   savedAt: string;
   playerName?: string;
   hasCreatedCharacter?: boolean;
+  welcomeBetaV2Claimed?: boolean;
   currentZoneId: string;
   heroGender: CharacterGender;
   heroOutfit?: TrainerOutfitId;
@@ -673,6 +772,9 @@ const VALID_OUTFITS: TrainerOutfitId[] = [
   'pikachu_hoodie',
   'pirate',
   'sailor',
+  'armada',
+  'doctor',
+  'brawler',
 ];
 
 const VALID_AURAS: TrainerAuraId[] = [
@@ -682,6 +784,9 @@ const VALID_AURAS: TrainerAuraId[] = [
   'power_crimson',
   'power_violet',
   'power_obsidian',
+  'shadow_blue',
+  'shadow_red',
+  'shadow_fuchsia',
 ];
 
 const VALID_BANNERS: HeroBannerId[] = [
@@ -710,6 +815,7 @@ function createFreshSaveState(
     }),
     playerName: cleanUser,
     hasCreatedCharacter: false,
+    welcomeBetaV2Claimed: false,
     currentZoneId: 'villa_brisa',
     heroGender: gender,
     heroOutfit: 'classic',
@@ -829,6 +935,10 @@ function parseSavedStateObject(
         ? parsed.playerName.trim().slice(0, 16)
         : 'Entrenador',
     hasCreatedCharacter: parsed.hasCreatedCharacter ?? true,
+    welcomeBetaV2Claimed:
+      typeof parsed.welcomeBetaV2Claimed === 'boolean'
+        ? parsed.welcomeBetaV2Claimed
+        : (parsed.hasCreatedCharacter ?? true),
     currentZoneId: zoneExists ? parsed.currentZoneId! : 'villa_brisa',
     heroGender: parsed.heroGender === 'female' ? 'female' : 'male',
     heroOutfit: savedOutfit,
@@ -1200,10 +1310,10 @@ function createWildMonsterEntity(
   const isBossScale = Boolean(zone.isLegendaryZone && sp.isLegendary);
   const combatStats = computeWildCombatStats(sp, level, rarity, isShiny);
   const scaledMaxHp = isBossScale
-    ? Math.round(combatStats.maxHp * 3.4)
+    ? Math.round(combatStats.maxHp * 6.8)
     : combatStats.maxHp;
   const scaledAtk = isBossScale
-    ? Math.round(combatStats.atk * 2.75)
+    ? Math.round(combatStats.atk * 5.5)
     : combatStats.atk;
 
   // +0.5% elite IV roll (1.0% on Legendario rarity) guaranteeing 85%+ total genetics
@@ -1378,8 +1488,8 @@ function createWorldBossMonster(bossSlug: string, playerLv: number): WildMonster
   const sp = POKEMON_BY_SLUG[bossSlug] ?? POKEMON_BY_SLUG.mewtwo;
   const level = Math.max(240, Math.min(265, Math.max(245, playerLv + 12)));
   const baseStats = computeWildCombatStats(sp, level, 'LEGENDARIO', true);
-  const maxHp = Math.max(120_000, Math.round(baseStats.maxHp * 11.5 + playerLv * 450));
-  const atk = Math.round(baseStats.atk * 3.1);
+  const maxHp = Math.max(240_000, Math.round((baseStats.maxHp * 11.5 + playerLv * 450) * 2));
+  const atk = Math.round(baseStats.atk * 6.2);
   const wildIvs: BaseStatsBlock = {
     ps: 26 + Math.floor(Math.random() * 6),
     atk: 26 + Math.floor(Math.random() * 6),
@@ -1566,6 +1676,8 @@ export default function App() {
   );
   const [selectedServer, setSelectedServer] = useState<ServerId | null>(null);
   const [authError, setAuthError] = useState<string | null>(null);
+  const [authNotice, setAuthNotice] = useState<string | null>(null);
+  const [pendingVerificationEmail, setPendingVerificationEmail] = useState<string | null>(null);
   const [cloudUid, setCloudUid] = useState<string | null>(null);
   const [cloudAuthBusy, setCloudAuthBusy] = useState(false);
   const cloudUidRef = useRef<string | null>(null);
@@ -1641,6 +1753,18 @@ export default function App() {
   );
   const [hasCreatedCharacter, setHasCreatedCharacter] = useState<boolean>(() =>
     initialSave ? (initialSave.hasCreatedCharacter ?? true) : false
+  );
+  const [welcomeBetaV2Claimed, setWelcomeBetaV2Claimed] = useState<boolean>(() =>
+    initialSave ? (initialSave.welcomeBetaV2Claimed ?? (initialSave.hasCreatedCharacter ?? true)) : false
+  );
+  const welcomeBetaV2ClaimedRef = useRef<boolean>(welcomeBetaV2Claimed);
+  welcomeBetaV2ClaimedRef.current = welcomeBetaV2Claimed;
+  const [showWelcomeBetaModal, setShowWelcomeBetaModal] = useState<boolean>(() =>
+    Boolean(
+      initialSave &&
+        (initialSave.hasCreatedCharacter ?? true) &&
+        !(initialSave.welcomeBetaV2Claimed ?? (initialSave.hasCreatedCharacter ?? true))
+    )
   );
   const [heroGender, setHeroGender] = useState<CharacterGender>(
     initialSave?.heroGender ?? 'male'
@@ -2182,7 +2306,10 @@ export default function App() {
   );
 
   const addBallThrowEffect = useCallback(
-    (ef: Omit<BallThrowEffect, 'id' | 'createdAt' | 'durationMs'>) => {
+    (
+      ef: Omit<BallThrowEffect, 'id' | 'createdAt' | 'durationMs'>,
+      durationMs = 1500
+    ) => {
       const id = `bt-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
       setBallThrowEffects((prev) => [
         ...prev.slice(-6),
@@ -2190,7 +2317,7 @@ export default function App() {
           ...ef,
           id,
           createdAt: performance.now(),
-          durationMs: 1500,
+          durationMs,
         },
       ]);
     },
@@ -2382,6 +2509,7 @@ export default function App() {
       savedAt,
       playerName,
       hasCreatedCharacter,
+      welcomeBetaV2Claimed,
       currentZoneId,
       heroGender,
       heroOutfit,
@@ -2443,6 +2571,7 @@ export default function App() {
   }, [
     playerName,
     hasCreatedCharacter,
+    welcomeBetaV2Claimed,
     currentZoneId,
     heroGender,
     heroOutfit,
@@ -2501,8 +2630,13 @@ export default function App() {
     const nextVipShinyBonus = nextVipActive
       ? VIP_TIERS_CATALOG.find((t) => t.id === nextVipState.activeTier)?.shinyBonusPct ?? 0
       : 0;
+    const resolvedCreated = data.hasCreatedCharacter ?? true;
+    const resolvedWelcomeClaimed = data.welcomeBetaV2Claimed ?? resolvedCreated;
     setPlayerName(data.playerName ?? 'Entrenador');
-    setHasCreatedCharacter(data.hasCreatedCharacter ?? true);
+    setHasCreatedCharacter(resolvedCreated);
+    setWelcomeBetaV2Claimed(resolvedWelcomeClaimed);
+    welcomeBetaV2ClaimedRef.current = resolvedWelcomeClaimed;
+    setShowWelcomeBetaModal(resolvedCreated && !resolvedWelcomeClaimed);
     setCurrentZoneId(z.id);
     setHeroGender(data.heroGender);
     setHeroOutfit(data.heroOutfit ?? 'classic');
@@ -2700,7 +2834,16 @@ export default function App() {
   }, [cloudUid, currentAccount, selectedServer, showIntro, buildSavePayload, syncSnapshotToCloud]);
 
   const hydrateCloudSession = useCallback(
-    async (user: User) => {
+    async (
+      user: User,
+      opts?: { preferredGender?: CharacterGender; preferredUsername?: string }
+    ) => {
+      if (!user.emailVerified) {
+        cloudUidRef.current = null;
+        setCloudUid(null);
+        setPendingVerificationEmail(user.email ?? 'tu correo');
+        return;
+      }
       if (
         cloudUidRef.current === user.uid ||
         hydratingCloudUidRef.current === user.uid
@@ -2710,7 +2853,25 @@ export default function App() {
       hydratingCloudUidRef.current = user.uid;
       setCloudAuthBusy(true);
       try {
-        const profile = await ensureCloudUserProfile(user);
+        const pendingMeta = loadPendingCloudMeta();
+        const userEmailLower = (user.email ?? '').trim().toLowerCase();
+        const matchesPending = Boolean(
+          pendingMeta &&
+            userEmailLower &&
+            pendingMeta.email.trim().toLowerCase() === userEmailLower
+        );
+        const resolvedGender =
+          opts?.preferredGender ?? (matchesPending ? pendingMeta!.gender : 'male');
+        const resolvedUsername =
+          opts?.preferredUsername ??
+          (matchesPending ? pendingMeta!.username : undefined);
+
+        const profile = await ensureCloudUserProfile(
+          user,
+          resolvedGender,
+          resolvedUsername
+        );
+        clearPendingCloudMeta();
         const rawCloudSave = await loadCloudTrainerSave(user.uid);
         const parsedCloud = rawCloudSave
           ? parseSavedStateObject(rawCloudSave, profile.username)
@@ -2741,6 +2902,8 @@ export default function App() {
         }
         cloudUidRef.current = user.uid;
         setCloudUid(user.uid);
+        setPendingVerificationEmail(null);
+        setAuthNotice(null);
         setCurrentAccount({
           username: profile.username,
           password: '',
@@ -2764,10 +2927,17 @@ export default function App() {
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, (user) => {
       if (user) {
+        if (!user.emailVerified) {
+          cloudUidRef.current = null;
+          setCloudUid(null);
+          setPendingVerificationEmail(user.email ?? 'tu correo');
+          return;
+        }
         void hydrateCloudSession(user);
       } else {
         cloudUidRef.current = null;
         setCloudUid(null);
+        setPendingVerificationEmail(null);
       }
     });
     return () => unsubscribe();
@@ -2775,6 +2945,7 @@ export default function App() {
 
   const handleGoogleSignIn = useCallback(async () => {
     setAuthError(null);
+    setAuthNotice(null);
     setCloudAuthBusy(true);
     try {
       const user = await signInWithGooglePopup();
@@ -3115,7 +3286,7 @@ export default function App() {
   }, [activeModal]);
 
   const handleRegisterAccount = useCallback(
-    ({
+    async ({
       username,
       password,
       email,
@@ -3128,76 +3299,79 @@ export default function App() {
     }) => {
       const cleanUser = username.trim().slice(0, 16);
       const cleanEmail = email.trim();
-      if (cleanUser.length < 3) {
-        setAuthError('El usuario debe tener al menos 3 caracteres.');
-        return;
-      }
-      if (password.length < 4) {
-        setAuthError('La contraseña debe tener al menos 4 caracteres.');
-        return;
-      }
-      if (!cleanEmail.includes('@') || !cleanEmail.includes('.')) {
-        setAuthError('Ingresa un correo electrónico válido.');
-        return;
-      }
-      const duplicate = accounts.some(
-        (a) => a.username.toLowerCase() === cleanUser.toLowerCase()
-      );
-      if (duplicate) {
-        setAuthError('Ese usuario ya existe. Elige otro nombre o inicia sesión.');
-        return;
-      }
-
-      const newAcc: UserAccountRecord = {
-        username: cleanUser,
-        password,
-        email: cleanEmail,
-        gender,
-        createdAt: new Date().toISOString(),
-      };
-      const nextAccounts = [...accounts, newAcc];
-      setAccounts(nextAccounts);
-      persistStoredAccounts(nextAccounts);
-      persistStoredSessionUsername(newAcc.username);
-
-      const freshSave = createFreshSaveState(newAcc.username, newAcc.gender);
-      try {
-        localStorage.setItem(
-          getAccountSaveKey(newAcc.username, 'official_beta'),
-          JSON.stringify(freshSave)
-        );
-      } catch {
-        // ignore
-      }
-
       setAuthError(null);
-      setCurrentAccount(newAcc);
-      setSelectedServer(null);
-      applySavedStateToApp(freshSave);
-      const isDmenciaFounder = newAcc.username.toLowerCase() === 'dmencia24';
-      pushChat(
-        'Cuenta',
-        isDmenciaFounder ? 'Botín' : 'Sistema',
-        isDmenciaFounder
-          ? `¡Bienvenido "${newAcc.username}"! Tu cuenta inició desde 0 con +1.000 Diamantes Rosas acreditados al entrar.`
-          : `Cuenta "${newAcc.username}" creada desde 0. Elige el servidor Beta Oficial V2.0 para entrar.`
-      );
+      setAuthNotice(null);
+
+      if (cleanUser.length < 3) {
+        setAuthError('El nombre de entrenador debe tener al menos 3 caracteres.');
+        return;
+      }
+      if (password.length < 6) {
+        setAuthError('La contraseña en la nube debe tener al menos 6 caracteres.');
+        return;
+      }
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+        setAuthError('Ingresa un correo electrónico válido para tu cuenta en la nube.');
+        return;
+      }
+
+      savePendingCloudMeta({
+        email: cleanEmail,
+        username: cleanUser,
+        gender,
+      });
+      setCloudAuthBusy(true);
+      try {
+        await registerWithEmailPassword(cleanEmail, password, cleanUser);
+        setPendingVerificationEmail(cleanEmail);
+        setAuthNotice(
+          `¡Cuenta creada! Enviamos un enlace de verificación a ${cleanEmail}. Confírmalo en tu correo (revisa Spam) y luego pulsa "Ya verifiqué mi correo · Entrar".`
+        );
+      } catch (err) {
+        clearPendingCloudMeta();
+        setAuthError(mapCloudAuthErrorMessage(err, 'register'));
+      } finally {
+        setCloudAuthBusy(false);
+      }
     },
-    [accounts, applySavedStateToApp, pushChat]
+    []
   );
 
   const handleLoginAccount = useCallback(
-    (username: string, password: string) => {
-      const cleanUser = username.trim();
-      if (!cleanUser || !password) {
-        setAuthError('Ingresa tu usuario/ID y contraseña.');
+    async (identifier: string, password: string) => {
+      const cleanId = identifier.trim();
+      setAuthError(null);
+      setAuthNotice(null);
+      if (!cleanId || !password) {
+        setAuthError('Ingresa tu correo (o usuario local) y contraseña.');
         return;
       }
+
+      if (cleanId.includes('@')) {
+        setCloudAuthBusy(true);
+        try {
+          const user = await signInWithEmailPassword(cleanId, password);
+          if (!user.emailVerified) {
+            setPendingVerificationEmail(user.email ?? cleanId);
+            setAuthNotice(
+              'Tu correo aún no ha sido verificado. Confirma el enlace en tu bandeja y pulsa "Ya verifiqué mi correo · Entrar".'
+            );
+            return;
+          }
+          await hydrateCloudSession(user);
+        } catch (err) {
+          setAuthError(mapCloudAuthErrorMessage(err, 'login'));
+        } finally {
+          setCloudAuthBusy(false);
+        }
+        return;
+      }
+
       const found = accounts.find(
-        (a) => a.username.toLowerCase() === cleanUser.toLowerCase()
+        (a) => a.username.toLowerCase() === cleanId.toLowerCase()
       );
       if (!found || found.password !== password) {
-        setAuthError('Usuario o contraseña incorrectos.');
+        setAuthError('Usuario o contraseña incorrectos. Para cuentas en la nube usa tu correo electrónico.');
         return;
       }
 
@@ -3224,8 +3398,84 @@ export default function App() {
         // ignore
       }
     },
-    [accounts, applySavedStateToApp]
+    [accounts, applySavedStateToApp, hydrateCloudSession]
   );
+
+  const handleCheckEmailVerified = useCallback(async () => {
+    setAuthError(null);
+    setAuthNotice(null);
+    setCloudAuthBusy(true);
+    try {
+      const refreshed = await reloadCurrentAuthUser();
+      if (!refreshed) {
+        setPendingVerificationEmail(null);
+        setAuthError('Tu sesión expiró. Inicia sesión con tu correo y contraseña.');
+        return;
+      }
+      if (!refreshed.emailVerified) {
+        setAuthError(
+          'Aún aparece pendiente de verificación. Abre el enlace en tu correo (revisa Spam) y vuelve a pulsar aquí.'
+        );
+        return;
+      }
+      await hydrateCloudSession(refreshed);
+    } catch (err) {
+      setAuthError(mapCloudAuthErrorMessage(err, 'login'));
+    } finally {
+      setCloudAuthBusy(false);
+    }
+  }, [hydrateCloudSession]);
+
+  const handleResendVerification = useCallback(async () => {
+    setAuthError(null);
+    setAuthNotice(null);
+    setCloudAuthBusy(true);
+    try {
+      await resendVerificationEmailForCurrentUser();
+      setAuthNotice(
+        `Reenviamos el correo de verificación a ${pendingVerificationEmail ?? 'tu bandeja'}.`
+      );
+    } catch (err) {
+      setAuthError(mapCloudAuthErrorMessage(err, 'reset'));
+    } finally {
+      setCloudAuthBusy(false);
+    }
+  }, [pendingVerificationEmail]);
+
+  const handleCancelPendingVerification = useCallback(async () => {
+    setAuthError(null);
+    setAuthNotice(null);
+    setPendingVerificationEmail(null);
+    clearPendingCloudMeta();
+    try {
+      await signOutFirebase();
+    } catch {
+      // ignore
+    }
+  }, []);
+
+  const handleSendPasswordReset = useCallback(async (rawEmail: string) => {
+    const cleanEmail = rawEmail.trim();
+    setAuthError(null);
+    setAuthNotice(null);
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+      setAuthError(
+        'Escribe tu correo electrónico en el campo de arriba y luego pulsa "¿Olvidaste tu contraseña?".'
+      );
+      return;
+    }
+    setCloudAuthBusy(true);
+    try {
+      await sendCloudPasswordReset(cleanEmail);
+      setAuthNotice(
+        `Enviamos un correo para restablecer tu contraseña a ${cleanEmail}.`
+      );
+    } catch (err) {
+      setAuthError(mapCloudAuthErrorMessage(err, 'reset'));
+    } finally {
+      setCloudAuthBusy(false);
+    }
+  }, []);
 
   const handleLogoutAccount = useCallback(() => {
     const activeCloudUid = cloudUidRef.current;
@@ -3235,7 +3485,7 @@ export default function App() {
     if (activeCloudUid && payload) {
       void syncSnapshotToCloud(activeCloudUid, payload, { force: true });
     }
-    if (activeCloudUid) {
+    if (activeCloudUid || auth.currentUser) {
       cloudUidRef.current = null;
       setCloudUid(null);
       processedCloudGiftIdsRef.current.clear();
@@ -3277,12 +3527,152 @@ export default function App() {
     offlineAfkClaimedRef.current = false;
     pendingLocalAfkCheckpointRef.current = null;
     setBackgroundHuntSummary(null);
+    setPendingVerificationEmail(null);
+    setAuthNotice(null);
     setCurrentAccount(null);
     setSelectedServer(null);
     setAuthError(null);
     setActiveModal(null);
     setShowIntro(true);
   }, [buildSavePayload, currentAccount, persistSaveSnapshot, selectedServer, syncSnapshotToCloud]);
+
+  const handleRenamePlayer = useCallback(
+    (rawName: string): { ok: boolean; error?: string } => {
+      const cleanName = rawName.trim().slice(0, 16);
+      if (cleanName.length < 2) {
+        return {
+          ok: false,
+          error: 'El nombre debe tener entre 2 y 16 caracteres.',
+        };
+      }
+      const prevName = playerNameRef.current.trim();
+      if (cleanName === prevName) {
+        return {
+          ok: false,
+          error: 'El nuevo nombre debe ser diferente al actual.',
+        };
+      }
+      if (gemsRef.current < 5) {
+        return {
+          ok: false,
+          error: 'Necesitas al menos 5 Gemas Rosadas para cambiar tu nombre.',
+        };
+      }
+
+      const nextGems = Math.max(0, gemsRef.current - 5);
+      gemsRef.current = nextGems;
+      setGems(nextGems);
+
+      playerNameRef.current = cleanName;
+      setPlayerName(cleanName);
+
+      const curAcc = currentAccountRef.current;
+      const activeClanNow = clanStateRef.current.activeClan;
+      const nextClanState: ClanState = activeClanNow
+        ? {
+            ...clanStateRef.current,
+            activeClan: {
+              ...activeClanNow,
+              leaderName:
+                activeClanNow.leaderName === prevName
+                  ? cleanName
+                  : activeClanNow.leaderName,
+              subLeaderName:
+                activeClanNow.subLeaderName === prevName
+                  ? cleanName
+                  : activeClanNow.subLeaderName,
+              members: activeClanNow.members.map((m) =>
+                m.isPlayer || m.uid === cloudUidRef.current
+                  ? { ...m, name: cleanName }
+                  : m
+              ),
+            },
+          }
+        : clanStateRef.current;
+
+      if (activeClanNow) {
+        clanStateRef.current = nextClanState;
+        setClanState(nextClanState);
+      }
+
+      if (curAcc) {
+        const updatedAcc: UserAccountRecord = {
+          ...curAcc,
+          username: cleanName,
+        };
+        currentAccountRef.current = updatedAcc;
+        setCurrentAccount(updatedAcc);
+
+        if (!cloudUidRef.current) {
+          setAccounts((prev) => {
+            const existsLocal = prev.some(
+              (a) => a.username.toLowerCase() === curAcc.username.toLowerCase()
+            );
+            if (!existsLocal) return prev;
+            const next = prev.map((a) =>
+              a.username.toLowerCase() === curAcc.username.toLowerCase()
+                ? { ...a, username: cleanName }
+                : a
+            );
+            persistStoredAccounts(next);
+            persistStoredSessionUsername(cleanName);
+            return next;
+          });
+        }
+      }
+
+      const nextPayload: SavedGameState = {
+        ...buildSavePayloadRef.current(),
+        playerName: cleanName,
+        gems: nextGems,
+        clanState: nextClanState,
+      };
+
+      const storageKeyUser = cloudUidRef.current
+        ? cleanName
+        : curAcc?.username ?? cleanName;
+      try {
+        localStorage.setItem(
+          getAccountSaveKey(storageKeyUser, selectedServer ?? 'official_beta'),
+          JSON.stringify(nextPayload)
+        );
+        if (curAcc && !cloudUidRef.current && curAcc.username !== cleanName) {
+          localStorage.setItem(
+            getAccountSaveKey(cleanName, selectedServer ?? 'official_beta'),
+            JSON.stringify(nextPayload)
+          );
+        }
+      } catch {
+        // ignore local quota errors
+      }
+
+      if (cloudUidRef.current) {
+        const targetUid = cloudUidRef.current;
+        void updateCloudUserDisplayName(targetUid, cleanName).catch((err) => {
+          console.error('Error actualizando nombre en perfil de nube:', err);
+        });
+        void syncSnapshotToCloud(targetUid, nextPayload, { force: true });
+        if (activeClanNow?.isCloudClan) {
+          void renameCloudClanMember({
+            clanId: activeClanNow.id,
+            uid: targetUid,
+            newName: cleanName,
+          }).catch((err) => {
+            console.error('Error actualizando nombre en el clan:', err);
+          });
+        }
+      }
+
+      soundEngine.playRewardSfx();
+      pushChat(
+        'Perfil',
+        'Sistema',
+        `¡Nombre de entrenador cambiado a "${cleanName}" por 5 Gemas Rosadas!`
+      );
+      return { ok: true };
+    },
+    [pushChat, selectedServer, syncSnapshotToCloud]
+  );
 
   const handleExportBackup = useCallback(() => {
     try {
@@ -4464,8 +4854,8 @@ export default function App() {
           status: 'active',
           scheduledStartAt: now,
           includeNpcs,
-          bossHp: worldBossStateRef.current.bossMaxHp ?? 220_000,
-          bossMaxHp: worldBossStateRef.current.bossMaxHp ?? 220_000,
+          bossHp: worldBossStateRef.current.bossMaxHp ?? 440_000,
+          bossMaxHp: worldBossStateRef.current.bossMaxHp ?? 440_000,
           bossLevel: worldBossStateRef.current.bossLevel ?? 250,
           isAuthoritative: true,
           leaderboard: [],
@@ -4853,7 +5243,10 @@ export default function App() {
       setWildMonsters([]);
       setTargetMonsterId(null);
       setMailbox(mergeEvolutionMails(createInitialMailbox(), [starter]));
+      setWelcomeBetaV2Claimed(false);
+      welcomeBetaV2ClaimedRef.current = false;
       setHasCreatedCharacter(true);
+      setShowWelcomeBetaModal(true);
 
       const sp = POKEMON_BY_SLUG[starterSlug];
       pushChat(
@@ -4864,6 +5257,35 @@ export default function App() {
     },
     [currentAccount?.username, dmenciaBonusGranted, pushChat]
   );
+
+  const handleClaimWelcomeBetaReward = useCallback((): HeldItemId => {
+    const rolledItem = rollRandomWelcomeHeldItem();
+    if (welcomeBetaV2ClaimedRef.current) {
+      return rolledItem;
+    }
+    welcomeBetaV2ClaimedRef.current = true;
+    setWelcomeBetaV2Claimed(true);
+    setGems((prev) => prev + 100);
+    setInventory((prev) => ({
+      ...prev,
+      balls: {
+        ...prev.balls,
+        master: (prev.balls.master ?? 0) + 10,
+        premier: (prev.balls.premier ?? 0) + 10,
+      },
+      heldItems: {
+        ...prev.heldItems,
+        [rolledItem]: (prev.heldItems[rolledItem] ?? 0) + 1,
+      },
+    }));
+    soundEngine.playRewardSfx();
+    pushChat(
+      'Bienvenida',
+      'Botín',
+      `¡Recompensa Beta Oficial V2.0 reclamada! +100 Diamantes Rosas, +10 Master Ball, +10 Premier Ball y +1 ${HELD_ITEMS_CATALOG[rolledItem].name}.`
+    );
+    return rolledItem;
+  }, [pushChat]);
 
   const handleHealTeam = useCallback(() => {
     setCreatures((prev) =>
@@ -5170,9 +5592,32 @@ export default function App() {
             : `${target.nickname} pasó de la Caja a tu Equipo activo.`
         );
       }
+      const wasDifferentActive = uid !== activeCreature?.uid;
       setActiveCreatureUid(uid);
+      if (wasDifferentActive && !showIntro && hasCreatedCharacter) {
+        addBallThrowEffect(
+          {
+            ball: target.caughtBall,
+            startX: heroPosRef.current.x,
+            startY: heroPosRef.current.y,
+            targetX: companionPosRef.current.x,
+            targetY: companionPosRef.current.y,
+            captured: true,
+            mode: 'deploy',
+          },
+          820
+        );
+        soundEngine.playDeployBallSfx();
+      }
     },
-    [creatures, activeCreature?.uid, pushChat]
+    [
+      creatures,
+      activeCreature?.uid,
+      showIntro,
+      hasCreatedCharacter,
+      addBallThrowEffect,
+      pushChat,
+    ]
   );
 
   const handleFuseCreatureIvs = useCallback(
@@ -5906,11 +6351,11 @@ export default function App() {
       }
       if (category === 'tm') {
         const tm = TM_BY_ID[id];
-        if (!tm || tm.rarity === 'LEGENDARIO') {
+        if (!tm || tm.rarity === 'LEGENDARIO' || tm.hoennExclusive) {
           pushChat(
             'Tienda',
             'Sistema',
-            'Las MTs Legendarias no se venden en la tienda; solo se consiguen por drop salvaje.'
+            'Las MTs Legendarias y Exclusivas de Hoenn no se venden en la tienda; solo se consiguen por drop salvaje.'
           );
           return;
         }
@@ -7275,6 +7720,13 @@ export default function App() {
                 '¡Has alcanzado Entrenador Nv. 120! Ya puedes viajar a la Región Johto (Gen 2 · Nv. 120+) en el Atlas.'
               );
             }
+            if (lv < 180 && updated >= 180) {
+              pushChat(
+                'Atlas',
+                'Sistema',
+                '¡Has alcanzado Entrenador Nv. 180! Ya puedes viajar a la Región Hoenn (Gen 3 · Nv. 220+) en el Atlas.'
+              );
+            }
             return updated;
           });
         }
@@ -7335,15 +7787,17 @@ export default function App() {
 
         const dropNotices: string[] = [];
         let ballDropKey: BallKind | null = null;
-        if (Math.random() < 0.22) {
-          ballDropKey =
-            wildSp && wildSp.bst >= 520
-              ? 'premier'
-              : wildSp && wildSp.bst >= 440
-                ? 'ultra'
-                : wildSp && wildSp.bst >= 360
-                  ? 'great'
-                  : 'poke';
+        const candidateBallKey: BallKind =
+          wildSp && wildSp.bst >= 520
+            ? 'premier'
+            : wildSp && wildSp.bst >= 440
+              ? 'ultra'
+              : wildSp && wildSp.bst >= 360
+                ? 'great'
+                : 'poke';
+        const ballDropChance = candidateBallKey === 'poke' ? 0.08 : 0.22;
+        if (Math.random() < ballDropChance) {
+          ballDropKey = candidateBallKey;
           dropNotices.push(`+1 ${BALL_CONFIG[ballDropKey].label}`);
         }
         const gotPotion = Math.random() < 0.3;
@@ -7428,22 +7882,11 @@ export default function App() {
                     ? 'ÉPICO'
                     : 'LEGENDARIO';
 
-          const sameElemRarity = TM_CATALOG.filter(
-            (t) => t.rarity === rolledRarity && wildSp.elements.includes(t.element)
+          const pickedTm = selectHuntTmDrop(
+            wildSp.elements,
+            rolledRarity,
+            currentZoneRef.current.region === 'Hoenn' || wildSp.gen === 3
           );
-          const sameRarityAny = TM_CATALOG.filter((t) => t.rarity === rolledRarity);
-          const sameElemAny = TM_CATALOG.filter((t) =>
-            wildSp.elements.includes(t.element)
-          );
-          const tmPool =
-            sameElemRarity.length > 0
-              ? sameElemRarity
-              : sameRarityAny.length > 0
-                ? sameRarityAny
-                : sameElemAny.length > 0
-                  ? sameElemAny
-                  : TM_CATALOG;
-          const pickedTm = tmPool[Math.floor(Math.random() * tmPool.length)];
           if (pickedTm) {
             tmDropId = pickedTm.id;
             dropNotices.push(`+1 ${pickedTm.code} ${pickedTm.name}`);
@@ -8039,7 +8482,7 @@ export default function App() {
       const actorUid = cloudUidRef.current ?? auth.currentUser?.uid;
       if (!actorUid) {
         const msg =
-          'Inicia sesión con Google («Continuar con Google») para comprar en el Market Global.';
+          'Inicia sesión con Google o correo verificado para comprar en el Market Global.';
         setMarketStatusNote({ ok: false, text: msg });
         pushChat('Market', 'Sistema', msg);
         return;
@@ -8187,7 +8630,7 @@ export default function App() {
       const actorUid = cloudUidRef.current ?? auth.currentUser?.uid;
       if (!actorUid) {
         const msg =
-          'Inicia sesión con Google («Continuar con Google») para publicar en el Market Global.';
+          'Inicia sesión con Google o correo verificado para publicar en el Market Global.';
         setMarketStatusNote({ ok: false, text: msg });
         pushChat('Market', 'Sistema', msg);
         return;
@@ -8274,7 +8717,7 @@ export default function App() {
       const actorUid = cloudUidRef.current ?? auth.currentUser?.uid;
       if (!actorUid) {
         const msg =
-          'Inicia sesión con Google («Continuar con Google») para publicar objetos en el Market Global.';
+          'Inicia sesión con Google o correo verificado para publicar objetos en el Market Global.';
         setMarketStatusNote({ ok: false, text: msg });
         pushChat('Market', 'Sistema', msg);
         return;
@@ -8462,7 +8905,7 @@ export default function App() {
       const actorUid = cloudUidRef.current ?? auth.currentUser?.uid;
       if (!actorUid) {
         const msg =
-          'Inicia sesión con Google («Continuar con Google») para pujar en el Market Global.';
+          'Inicia sesión con Google o correo verificado para pujar en el Market Global.';
         setMarketStatusNote({ ok: false, text: msg });
         pushChat('Market', 'Sistema', msg);
         return;
@@ -8530,7 +8973,7 @@ export default function App() {
       const actorUid = cloudUidRef.current ?? auth.currentUser?.uid;
       if (!actorUid) {
         const msg =
-          'Inicia sesión con Google («Continuar con Google») para adjudicar subastas.';
+          'Inicia sesión con Google o correo verificado para adjudicar subastas.';
         setMarketStatusNote({ ok: false, text: msg });
         pushChat('Market', 'Sistema', msg);
         return;
@@ -8649,7 +9092,7 @@ export default function App() {
       const actorUid = cloudUidRef.current ?? auth.currentUser?.uid;
       if (!actorUid) {
         const msg =
-          'Inicia sesión con Google («Continuar con Google») para retirar tus publicaciones.';
+          'Inicia sesión con Google o correo verificado para retirar tus publicaciones.';
         setMarketStatusNote({ ok: false, text: msg });
         pushChat('Market', 'Sistema', msg);
         return;
@@ -8790,7 +9233,7 @@ export default function App() {
       const cleanName = rawName.trim().slice(0, 24);
       if (!cleanName) return;
       if (!cloudUid) {
-        const msg = 'Inicia sesión con Google para agregar y chatear con amigos reales.';
+        const msg = 'Inicia sesión con Google o correo verificado para agregar y chatear con amigos reales.';
         setFriendsStatusNote({ ok: false, text: msg });
         pushChat('Amigos', 'Sistema', msg);
         return;
@@ -9952,6 +10395,13 @@ export default function App() {
                 'Atlas',
                 'Sistema',
                 '¡Has alcanzado Entrenador Nv. 120! Ya puedes viajar a la Región Johto (Gen 2 · Nv. 120+) en el Atlas.'
+              );
+            }
+            if (lv < 180 && updated >= 180) {
+              pushChatRef.current(
+                'Atlas',
+                'Sistema',
+                '¡Has alcanzado Entrenador Nv. 180! Ya puedes viajar a la Región Hoenn (Gen 3 · Nv. 220+) en el Atlas.'
               );
             }
             return updated;
@@ -11978,7 +12428,7 @@ export default function App() {
         : loadProgress < 75
           ? 'Cargando zonas de caza, efectos y animaciones...'
           : loadProgress < 98
-            ? 'Despertando los 251 Pokémon de Kanto y Johto...'
+            ? 'Despertando los 386 Pokémon de Kanto, Johto y Hoenn...'
             : '¡Todo listo! Entrando al mundo...';
 
     return (
@@ -13199,6 +13649,7 @@ export default function App() {
           currentZoneName={currentZone.name}
           onOpenWardrobe={() => setActiveModal('wardrobe')}
           onOpenVip={() => setActiveModal('vip')}
+          onRenamePlayer={handleRenamePlayer}
           onClose={() => setActiveModal(null)}
         />
       )}
@@ -13412,18 +13863,36 @@ export default function App() {
         />
       )}
 
+      {!showIntro && hasCreatedCharacter && showWelcomeBetaModal && assets && (
+        <WelcomeBetaModal
+          assets={assets}
+          playerName={playerName}
+          onClaimReward={handleClaimWelcomeBetaReward}
+          onClose={() => setShowWelcomeBetaModal(false)}
+        />
+      )}
+
       {showIntro && (
         <IntroScreen
           currentAccount={currentAccount}
           knownUsernames={accounts.map((a) => a.username)}
           selectedServer={selectedServer}
           authError={authError}
-          onClearAuthError={() => setAuthError(null)}
+          onClearAuthError={() => {
+            setAuthError(null);
+            setAuthNotice(null);
+          }}
           onLogin={handleLoginAccount}
           onRegister={handleRegisterAccount}
           onGoogleSignIn={handleGoogleSignIn}
           cloudAuthBusy={cloudAuthBusy}
           isCloudAccount={Boolean(cloudUid)}
+          pendingVerificationEmail={pendingVerificationEmail}
+          authNotice={authNotice}
+          onCheckEmailVerified={handleCheckEmailVerified}
+          onResendVerification={handleResendVerification}
+          onCancelPendingVerification={handleCancelPendingVerification}
+          onSendPasswordReset={handleSendPasswordReset}
           onSelectServer={(srv) => setSelectedServer(srv)}
           onLogout={handleLogoutAccount}
           onStartGame={() => {

@@ -17,7 +17,90 @@ export function drawTrainerPowerAura(
   const pxUnit = Math.max(2, Math.round(2.4 * scale));
   const snap = (v: number) => Math.round(v / pxUnit) * pxUnit;
 
-  if (auraId === 'power_obsidian') {
+  const SHADOW_AURA_THEMES: Partial<
+    Record<
+      TrainerAuraId,
+      {
+        groundFill: string;
+        groundOuter: string;
+        groundInner: string;
+        spineEven: string;
+        spineOdd: string;
+        bodyFill: string;
+        bodyStroke: string;
+        coreFilament: string;
+        sparkFill: string;
+        sparkStrokeEven: string;
+        sparkStrokeOdd: string;
+        tendrilDark: string;
+        tendrilRim: string;
+      }
+    >
+  > = {
+    power_obsidian: {
+      groundFill: 'rgba(3, 5, 10, 0.52)',
+      groundOuter: '#cbd5e1',
+      groundInner: '#05070c',
+      spineEven: '#e2e8f0',
+      spineOdd: '#94a3b8',
+      bodyFill: '#05070b',
+      bodyStroke: '#1e293b',
+      coreFilament: '#e2e8f0',
+      sparkFill: '#05070b',
+      sparkStrokeEven: '#cbd5e1',
+      sparkStrokeOdd: '#475569',
+      tendrilDark: '#040609',
+      tendrilRim: '#e2e8f0',
+    },
+    shadow_blue: {
+      groundFill: 'rgba(8, 22, 58, 0.52)',
+      groundOuter: '#7dd3fc',
+      groundInner: '#0a1f5c',
+      spineEven: '#bae6fd',
+      spineOdd: '#38bdf8',
+      bodyFill: '#0a2263',
+      bodyStroke: '#2563eb',
+      coreFilament: '#93c5fd',
+      sparkFill: '#0f2b7a',
+      sparkStrokeEven: '#7dd3fc',
+      sparkStrokeOdd: '#3b82f6',
+      tendrilDark: '#071b4f',
+      tendrilRim: '#7dd3fc',
+    },
+    shadow_red: {
+      groundFill: 'rgba(52, 6, 14, 0.54)',
+      groundOuter: '#fda4af',
+      groundInner: '#5e0814',
+      spineEven: '#fecdd3',
+      spineOdd: '#f87171',
+      bodyFill: '#5a0814',
+      bodyStroke: '#dc2626',
+      coreFilament: '#fda4af',
+      sparkFill: '#7f1d1d',
+      sparkStrokeEven: '#fecaca',
+      sparkStrokeOdd: '#ef4444',
+      tendrilDark: '#4c0510',
+      tendrilRim: '#fda4af',
+    },
+    shadow_fuchsia: {
+      groundFill: 'rgba(56, 7, 52, 0.54)',
+      groundOuter: '#f5d0fe',
+      groundInner: '#6b0a5e',
+      spineEven: '#fae8ff',
+      spineOdd: '#f472b6',
+      bodyFill: '#640858',
+      bodyStroke: '#d946ef',
+      coreFilament: '#f5d0fe',
+      sparkFill: '#86198f',
+      sparkStrokeEven: '#fae8ff',
+      sparkStrokeOdd: '#ec4899',
+      tendrilDark: '#4a044e',
+      tendrilRim: '#f5d0fe',
+    },
+  };
+
+  const shadowTheme = SHADOW_AURA_THEMES[auraId];
+  if (shadowTheme) {
     ctx.save();
     ctx.imageSmoothingEnabled = true;
 
@@ -26,27 +109,27 @@ export function drawTrainerPowerAura(
     const ry = (8.5 + pulse * 1.3) * scale;
 
     if (layer === 'back') {
-      // Sleek obsidian ground vortex ring with razor charcoal + silver rim so black stays crisp on any biome
-      ctx.fillStyle = 'rgba(3, 5, 10, 0.52)';
+      // Sleek undulating ground vortex ring with razor shadow core + crisp rim on any biome
+      ctx.fillStyle = shadowTheme.groundFill;
       ctx.beginPath();
       ctx.ellipse(x, y - 1, rx * 0.96, ry * 0.9, 0, 0, Math.PI * 2);
       ctx.fill();
 
-      ctx.strokeStyle = '#cbd5e1';
-      ctx.globalAlpha = 0.55;
+      ctx.strokeStyle = shadowTheme.groundOuter;
+      ctx.globalAlpha = 0.6;
       ctx.lineWidth = Math.max(1.2, 1.5 * scale);
       ctx.beginPath();
       ctx.ellipse(x, y - 1, rx, ry, 0, 0, Math.PI * 2);
       ctx.stroke();
 
-      ctx.strokeStyle = '#05070c';
+      ctx.strokeStyle = shadowTheme.groundInner;
       ctx.globalAlpha = 0.96;
       ctx.lineWidth = Math.max(2.6, 3.2 * scale);
       ctx.beginPath();
       ctx.ellipse(x, y - 1, rx * 0.84, ry * 0.82, 0, 0, Math.PI * 2);
       ctx.stroke();
 
-      // 6 fine, sharply defined undulating black serpentine ribbons curving gracefully upward
+      // 6 fine, sharply defined undulating serpentine ribbons curving gracefully upward
       const ribbons = [
         { baseOff: -18, h: 48, amp: 5.5, freq: 0.14, phase: 0.0, w: 3.4 },
         { baseOff: -11, h: 62, amp: 4.8, freq: 0.12, phase: 1.1, w: 4.0 },
@@ -78,9 +161,9 @@ export function drawTrainerPowerAura(
           rightPts.push({ px: cx + halfW, py });
         }
 
-        // Outer crisp silver-slate hairline so dark silhouette always separates cleanly
-        ctx.globalAlpha = 0.55;
-        ctx.strokeStyle = idx % 2 === 0 ? '#e2e8f0' : '#94a3b8';
+        // Outer crisp rim hairline so shadow silhouette always separates cleanly
+        ctx.globalAlpha = 0.58;
+        ctx.strokeStyle = idx % 2 === 0 ? shadowTheme.spineEven : shadowTheme.spineOdd;
         ctx.lineWidth = 1.3 * scale;
         ctx.beginPath();
         spinePts.forEach((pt, i) => {
@@ -89,11 +172,11 @@ export function drawTrainerPowerAura(
         });
         ctx.stroke();
 
-        // Main stylized black undulating flame-ribbon polygon
+        // Main stylized undulating flame-ribbon polygon
         ctx.globalAlpha = 0.94;
-        ctx.fillStyle = '#05070b';
-        ctx.strokeStyle = '#1e293b';
-        ctx.lineWidth = 1.1 * scale;
+        ctx.fillStyle = shadowTheme.bodyFill;
+        ctx.strokeStyle = shadowTheme.bodyStroke;
+        ctx.lineWidth = 1.15 * scale;
         ctx.beginPath();
         leftPts.forEach((pt, i) => {
           if (i === 0) ctx.moveTo(pt.px, pt.py);
@@ -106,9 +189,9 @@ export function drawTrainerPowerAura(
         ctx.fill();
         ctx.stroke();
 
-        // Razor-thin pale silver core filament running along the inner spine
-        ctx.globalAlpha = 0.42;
-        ctx.strokeStyle = '#e2e8f0';
+        // Razor-thin luminous core filament running along the inner spine
+        ctx.globalAlpha = 0.48;
+        ctx.strokeStyle = shadowTheme.coreFilament;
         ctx.lineWidth = Math.max(0.8, 0.95 * scale);
         ctx.beginPath();
         for (let i = 1; i < spinePts.length - 2; i++) {
@@ -119,7 +202,7 @@ export function drawTrainerPowerAura(
         ctx.stroke();
       });
     } else {
-      // Fine foreground undulating black crescent wisps & crisp obsidian-silver diamond sparks
+      // Fine foreground undulating crescent wisps & crisp diamond sparks
       for (let i = 0; i < 6; i++) {
         const cycle = (nowMs * 0.0017 + i * 0.167) % 1;
         const side = i % 2 === 0 ? -1 : 1;
@@ -129,8 +212,8 @@ export function drawTrainerPowerAura(
         const r = (2.6 + (i % 2) * 0.9) * scale * Math.max(0.35, 1 - cycle * 0.5);
 
         ctx.globalAlpha = Math.max(0, fade * 0.94);
-        ctx.fillStyle = '#05070b';
-        ctx.strokeStyle = i % 2 === 0 ? '#cbd5e1' : '#475569';
+        ctx.fillStyle = shadowTheme.sparkFill;
+        ctx.strokeStyle = i % 2 === 0 ? shadowTheme.sparkStrokeEven : shadowTheme.sparkStrokeOdd;
         ctx.lineWidth = 1.1 * scale;
         ctx.beginPath();
         ctx.moveTo(wx, wy - r * 1.45);
@@ -142,21 +225,21 @@ export function drawTrainerPowerAura(
         ctx.stroke();
       }
 
-      // Two fine orbiting ink-black curved tendrils skimming the foreground base
+      // Two fine orbiting curved tendrils skimming the foreground base
       for (let a = 0; a < 2; a++) {
         const ang = nowMs * 0.0036 + a * Math.PI;
         const startA = ang;
         const endA = ang + 0.85;
-        ctx.globalAlpha = 0.82;
-        ctx.strokeStyle = '#040609';
+        ctx.globalAlpha = 0.84;
+        ctx.strokeStyle = shadowTheme.tendrilDark;
         ctx.lineWidth = 3 * scale;
         ctx.lineCap = 'round';
         ctx.beginPath();
         ctx.ellipse(x, y - 1, rx * 0.95, ry * 0.95, 0, startA, endA);
         ctx.stroke();
 
-        ctx.globalAlpha = 0.65;
-        ctx.strokeStyle = '#e2e8f0';
+        ctx.globalAlpha = 0.68;
+        ctx.strokeStyle = shadowTheme.tendrilRim;
         ctx.lineWidth = 1.1 * scale;
         ctx.beginPath();
         ctx.ellipse(x, y - 1, rx * 0.95, ry * 0.95, 0, startA + 0.1, endA - 0.1);
@@ -444,6 +527,63 @@ function resolveArchetype(ef: CombatEffect): VfxArchetype {
       return 'seismic_rock';
     case 'tm67':
       return 'lunar_burst';
+    case 'tm69':
+    case 'tormenta_floral':
+    case 'tm73':
+    case 'ascenso_draco_sig':
+    case 'furia_estratos':
+    case 'rafaga_estratos':
+    case 'tornado_arena':
+      return 'vortex_storm';
+    case 'tm70':
+    case 'anillo_igneo':
+    case 'erupcion_solar':
+    case 'fuerza_bruta':
+      return 'fire_blast';
+    case 'tm71':
+    case 'tm74':
+    case 'pulso_primigenio_sig':
+    case 'marejada_abisal':
+    case 'hidrocanon':
+    case 'oleaje_espejo':
+      return 'wave_surge';
+    case 'tm72':
+    case 'cometa_acero':
+    case 'meteoro_petreo':
+    case 'canon_orbital':
+    case 'tm76':
+    case 'deseo_oculto_sig':
+    case 'tm77':
+    case 'psicoataque_sig':
+    case 'tm78':
+    case 'aliento_estelar':
+      return 'meteor_nova';
+    case 'tm75':
+    case 'filo_abismo_sig':
+    case 'fisura_tectonica':
+    case 'testarazo_acero':
+      return 'seismic_rock';
+    case 'supernova_volt':
+      return 'lightning_strike';
+    case 'enjambre_alfa':
+    case 'filo_nocturno':
+      return 'x_slash';
+    case 'marea_acida':
+    case 'vacio_espectral':
+      return 'shadow_phase';
+    case 'distorsion_astral':
+    case 'resplandor_prism':
+    case 'bola_neblina':
+    case 'resplandor':
+    case 'destello_real':
+    case 'pulso_maximo':
+      return 'lunar_burst';
+    case 'cero_absoluto':
+      return 'vortex_storm';
+    case 'planta_feroz':
+      return 'whip_tail';
+    case 'giga_colapso':
+      return 'martial_impact';
     default:
       if (ef.targeting === 'Área') return 'wave_surge';
       return 'orb_projectile';
@@ -1263,6 +1403,278 @@ function tryDrawSheetSkillVfx(
       return true;
     }
 
+    // 29. 10 MTs EMBLEMÁTICAS DE HOENN (tm69 - tm78) + FIRMAS HOENN + MOVIMIENTOS NV 95-120
+    case 'tm69':
+    case 'tormenta_floral':
+    case 'planta_feroz': {
+      // Hoja Aguda / Tormenta Floral / Planta Feroz: cuchillas esmeralda en espiral + ráfaga creciente
+      const h = bank.hoenn;
+      const isFeroz = sid === 'planta_feroz';
+      const spin = progress * (isFeroz ? 4.2 : 6.4);
+      drawGroundRing(ctx, tx, ty + 16, 20 + progress * 56, '#10b981', 3.4 * fade);
+      if (h?.[0]) {
+        drawAnimatedSprite(ctx, [h[0]], tx, ty - 6, progress, isFeroz ? 112 : 98, spin, 1);
+      }
+      for (let i = 0; i < 4; i++) {
+        const ang = (i * Math.PI) / 2 + spin;
+        const rad = 16 + Math.sin(progress * Math.PI) * 28;
+        if (h?.[14]) {
+          drawAnimatedSprite(
+            ctx,
+            [h[14]],
+            tx + Math.cos(ang) * rad,
+            ty - 4 + Math.sin(ang) * rad * 0.65,
+            progress,
+            44,
+            ang + Math.PI / 2,
+            1
+          );
+        }
+      }
+      if (isFeroz && h?.[3]) {
+        drawAnimatedSprite(ctx, [h[3]], tx, ty - 14, progress, 84, -spin * 0.4, 1);
+      }
+      return true;
+    }
+
+    case 'tm70':
+    case 'anillo_igneo':
+    case 'erupcion_solar': {
+      // Patada Ígnea / Anillo Ígneo / Erupción Solar: estela meteórica + explosión ígnea + chispas magma
+      const h = bank.hoenn;
+      const tp = Math.min(1, progress * 2.15);
+      drawOutlinedStroke(ctx, () => {
+        ctx.moveTo(sx, sy);
+        ctx.lineTo(sx + dx * tp, sy + dy * tp);
+      }, 6 * fade, '#fb923c', '#431407', '#fef08a');
+      drawGroundRing(ctx, tx, ty + 16, 22 + progress * 60, '#f97316', 3.6 * fade);
+      if (h?.[1]) {
+        drawAnimatedSprite(ctx, [h[1]], tx, ty - 8, progress, sid === 'tm70' ? 98 : 114, progress * 1.6, 1);
+      }
+      if (h?.[13]) {
+        drawAnimatedSprite(ctx, [h[13]], tx, ty - 12 - progress * 18, progress, 92, -progress * 2.2, 1);
+      }
+      return true;
+    }
+
+    case 'tm71':
+    case 'hidrocanon':
+    case 'marejada_abisal': {
+      // Agua Lodosa / Hidrocañón / Marejada Abisal: vórtice marino-tectónico + chorro presurizado
+      const h = bank.hoenn;
+      drawGroundRing(ctx, tx, ty + 16, 20 + progress * 62, '#0ea5e9', 3.6 * fade);
+      const travel = Math.min(1, progress * 1.7);
+      if (sid === 'hidrocanon' && travel < 0.92) {
+        drawOutlinedStroke(ctx, () => {
+          ctx.moveTo(sx, sy);
+          ctx.lineTo(sx + dx * travel, sy + dy * travel);
+        }, 12 * fade, '#0284c7', '#082f49', '#e0f2fe');
+      }
+      if (h?.[2]) {
+        drawAnimatedSprite(ctx, [h[2]], tx, ty - 6, progress, 108, progress * 2.6, 1);
+      }
+      if (h?.[12]) {
+        drawAnimatedSprite(ctx, [h[12]], tx, ty + 2, progress, 76 * (0.7 + progress * 0.5), 0, 1);
+      }
+      return true;
+    }
+
+    case 'tm72':
+    case 'cometa_acero':
+    case 'meteoro_petreo':
+    case 'canon_orbital': {
+      // Puño Meteoro / Cometa Estelar / Meteoro Pétreo / Cañón Orbital: descenso orbital + onda sónica plateada
+      const h = bank.hoenn;
+      const imp = Math.min(1, progress * 1.9);
+      const mx = tx - 78 * (1 - imp);
+      const my = ty - 120 * (1 - imp);
+      drawOutlinedStroke(ctx, () => {
+        ctx.moveTo(mx - 24, my - 34);
+        ctx.lineTo(mx, my);
+      }, 8 * fade, '#94a3b8', '#0f172a', '#e0f2fe');
+      if (h?.[4]) {
+        drawAnimatedSprite(ctx, [h[4]], imp < 0.94 ? mx : tx, imp < 0.94 ? my : ty - 6, progress, 102, angle * 0.25, 1);
+      }
+      if (progress > 0.3 && h?.[12]) {
+        const p2 = (progress - 0.3) / 0.7;
+        drawGroundRing(ctx, tx, ty + 16, 20 + p2 * 64, '#38bdf8', 3.6 * fade);
+        drawAnimatedSprite(ctx, [h[12]], tx, ty - 4, p2, 108 * (0.65 + p2 * 0.45), p2 * 2, 1);
+      }
+      return true;
+    }
+
+    case 'tm73':
+    case 'ascenso_draco_sig':
+    case 'furia_estratos':
+    case 'rafaga_estratos':
+    case 'tornado_arena': {
+      // Ascenso Draco / Furia Estratos / Ráfaga Estratos / Tornado Arena: picado esmeralda-dorado + ciclón radial
+      const h = bank.hoenn;
+      const dive = Math.min(1, progress * 2.0);
+      drawGroundRing(ctx, tx, ty + 16, 22 + progress * 66, sid === 'tornado_arena' ? '#d97706' : '#10b981', 3.8 * fade);
+      if (h?.[5]) {
+        drawAnimatedSprite(ctx, [h[5]], tx, ty - 50 * (1 - dive) - 6, progress, 118, progress * 2.4, 1);
+      }
+      if (h?.[14]) {
+        drawAnimatedSprite(ctx, [h[14]], tx, ty - 4, progress, 94, -progress * 5.2, 1);
+      }
+      return true;
+    }
+
+    case 'tm74':
+    case 'pulso_primigenio_sig':
+    case 'oleaje_espejo': {
+      // Pulso Primigenio / Oleaje Espejo: orbe oceánico abisal + ondas gemelas iridiscentes
+      const h = bank.hoenn;
+      drawGroundRing(ctx, tx, ty + 16, 24 + progress * 68, '#0284c7', 4.2 * fade);
+      drawGroundRing(ctx, tx, ty + 14, 14 + progress * 44, '#7dd3fc', 2.6 * fade);
+      if (h?.[6]) {
+        drawAnimatedSprite(ctx, [h[6]], tx, ty - 8, progress, 116 * (0.75 + Math.sin(progress * Math.PI) * 0.35), progress * 1.5, 1);
+      }
+      if (h?.[11]) {
+        drawAnimatedSprite(ctx, [h[11]], tx, ty - 6, progress, 96, -progress * 2.0, 1);
+      }
+      return true;
+    }
+
+    case 'tm75':
+    case 'filo_abismo_sig':
+    case 'fisura_tectonica':
+    case 'testarazo_acero': {
+      // Filo del Abismo / Fisura Tectónica / Impacto Férreo: cuchillas magmáticas ascendentes + fractura sísmica
+      const h = bank.hoenn;
+      drawGroundRing(ctx, tx, ty + 16, 24 + progress * 68, '#dc2626', 4.2 * fade);
+      if (h?.[7]) {
+        const rise = Math.sin(Math.min(1, progress * 1.45) * Math.PI * 0.65);
+        drawAnimatedSprite(ctx, [h[7]], tx, ty + 10 - rise * 22, progress, 118, 0, 1);
+      }
+      if (h?.[13]) {
+        drawAnimatedSprite(ctx, [h[13]], tx, ty - 14 - progress * 24, progress, 98, progress * 1.8, 1);
+      }
+      return true;
+    }
+
+    case 'tm76':
+    case 'deseo_oculto_sig':
+    case 'destello_real':
+    case 'resplandor': {
+      // Deseo Oculto / Destello Real / Resplandor: constelación dorada descendente + estallido celestial
+      const h = bank.hoenn;
+      const starY = ty - 92 * Math.max(0, 1 - progress * 2.1);
+      drawGroundRing(ctx, tx, ty + 16, 20 + progress * 64, '#facc15', 3.8 * fade);
+      if (h?.[15]) {
+        drawAnimatedSprite(ctx, [h[15]], tx, starY, progress, 82, progress * 3.5, 1);
+      }
+      if (progress > 0.25 && h?.[8]) {
+        const p2 = (progress - 0.25) / 0.75;
+        drawAnimatedSprite(ctx, [h[8]], tx, ty - 8, p2, 118 * (0.7 + p2 * 0.4), -p2 * 1.4, 1);
+      }
+      return true;
+    }
+
+    case 'tm77':
+    case 'psicoataque_sig':
+    case 'distorsion_astral':
+    case 'resplandor_prism':
+    case 'bola_neblina': {
+      // Psicoataque / Distorsión Astral / Agujero Astral / Bola Neblina: hélice cósmica ADN + explosión prismática
+      const h = bank.hoenn;
+      drawGroundRing(ctx, tx, ty + 16, 22 + progress * 66, '#e879f9', 3.8 * fade);
+      const beamGrow = Math.min(1, progress * 2.1);
+      drawOutlinedStroke(ctx, () => {
+        ctx.moveTo(sx, sy);
+        ctx.lineTo(sx + dx * beamGrow, sy + dy * beamGrow);
+      }, 9 * fade, '#ec4899', '#3b0764', '#fdf4ff');
+      if (h?.[9]) {
+        drawAnimatedSprite(ctx, [h[9]], tx, ty - 8, progress, 112, angle * 0.3 + progress * 2.2, 1);
+      }
+      if (h?.[11]) {
+        drawAnimatedSprite(ctx, [h[11]], tx, ty - 4, progress, 94, -progress * 2.8, 1);
+      }
+      return true;
+    }
+
+    case 'tm78':
+    case 'aliento_estelar': {
+      // Pulso Dragón / Aliento Estelar: anillos dracónicos concéntricos + chispa estelar
+      const h = bank.hoenn;
+      const tp = Math.min(1, progress * 1.9);
+      drawGroundRing(ctx, tx, ty + 16, 22 + progress * 62, '#a855f7', 3.8 * fade);
+      if (h?.[10]) {
+        drawAnimatedSprite(ctx, [h[10]], sx + dx * tp, sy + dy * tp - 4, progress, 84, angle, 1);
+        drawAnimatedSprite(ctx, [h[10]], tx, ty - 6, progress, 114 * (0.75 + progress * 0.35), progress * 2.4, 1);
+      }
+      if (h?.[15]) {
+        drawAnimatedSprite(ctx, [h[15]], tx, ty - 10, progress, 72, -progress * 3, 1);
+      }
+      return true;
+    }
+
+    case 'supernova_volt':
+    case 'pulso_maximo': {
+      // Supernova Volt / Pulso Máximo: núcleo sónico + descarga radial de alto voltaje
+      const h = bank.hoenn;
+      const isVolt = sid === 'supernova_volt';
+      drawGroundRing(ctx, tx, ty + 16, 22 + progress * 64, isVolt ? '#facc15' : '#f8fafc', 3.8 * fade);
+      if (h?.[12]) {
+        drawAnimatedSprite(ctx, [h[12]], tx, ty - 6, progress, 114 * (0.65 + progress * 0.5), progress * 3.5, 1);
+      }
+      if (h?.[8]) {
+        drawAnimatedSprite(ctx, [h[8]], tx, ty - 10, progress, 88, -progress * 2.5, 1);
+      }
+      return true;
+    }
+
+    case 'cero_absoluto': {
+      // Cero Absoluto: cristales glaciales + onda sónica helada
+      const h = bank.hoenn;
+      drawIceSpellBurst(ctx, bank.iceCrystal, tx, ty, sx, sy, progress, fade, true);
+      if (h?.[12]) {
+        drawAnimatedSprite(ctx, [h[12]], tx, ty - 6, progress, 100, progress * 2.4, 1);
+      }
+      return true;
+    }
+
+    case 'enjambre_alfa':
+    case 'filo_nocturno':
+    case 'marea_acida':
+    case 'vacio_espectral':
+    case 'fuerza_bruta':
+    case 'giga_colapso': {
+      // Habilidades maestras Nv 94-105 restantes con combinación única Hoenn + elemental
+      const h = bank.hoenn;
+      const ringCol =
+        sid === 'enjambre_alfa'
+          ? '#84cc16'
+          : sid === 'marea_acida'
+            ? '#c026d3'
+            : sid === 'vacio_espectral'
+              ? '#8b5cf6'
+              : sid === 'filo_nocturno'
+                ? '#f43f5e'
+                : '#fb923c';
+      drawGroundRing(ctx, tx, ty + 16, 22 + progress * 60, ringCol, 3.6 * fade);
+      if (sid === 'enjambre_alfa' || sid === 'filo_nocturno') {
+        if (h?.[14]) {
+          drawAnimatedSprite(ctx, [h[14]], tx, ty - 6, progress, 96, Math.PI / 4 + progress * 2, 1);
+          drawAnimatedSprite(ctx, [h[14]], tx, ty - 6, progress, 96, -Math.PI / 4 - progress * 2, 1);
+        }
+      } else if (sid === 'marea_acida' || sid === 'vacio_espectral') {
+        if (h?.[9]) {
+          drawAnimatedSprite(ctx, [h[9]], tx, ty - 6, progress, 102, progress * 2.8, 1);
+        }
+        drawAnimatedSprite(ctx, sid === 'marea_acida' ? bank.poisonGas : bank.ghostFlame, tx, ty - 8, progress, 82, 0, 1);
+      } else {
+        if (h?.[13]) {
+          drawAnimatedSprite(ctx, [h[13]], tx, ty - 6, progress, 108, progress * 1.8, 1);
+        }
+        if (h?.[12]) {
+          drawAnimatedSprite(ctx, [h[12]], tx, ty + 2, progress, 94, -progress * 2.2, 1);
+        }
+      }
+      return true;
+    }
+
     default:
       return false;
   }
@@ -1900,8 +2312,120 @@ export function drawBallThrowVfx(
   if (elapsed < 0 || elapsed > ef.durationMs) return;
 
   const p = elapsed / ef.durationMs;
-  const throwPhaseEnd = 0.44;
   const ballImg = assets?.items?.[ef.ball];
+
+  if (ef.mode === 'deploy') {
+    const throwPhaseEnd = 0.48;
+    ctx.save();
+
+    if (p < throwPhaseEnd) {
+      const t = Math.min(1, p / throwPhaseEnd);
+      const easeT = 1 - Math.pow(1 - t, 1.35);
+      const arcLift = Math.sin(t * Math.PI) * 38;
+      const startY = ef.startY - 22;
+      const landY = ef.targetY - 6;
+      const bx = ef.startX + (ef.targetX - ef.startX) * easeT;
+      const by = startY + (landY - startY) * easeT - arcLift;
+
+      // Sombra sutil proyectada en el suelo siguiendo la trayectoria
+      const floorY = ef.startY - 2 + (landY - (ef.startY - 2)) * easeT;
+      ctx.globalAlpha = 0.16 + 0.16 * (1 - Math.sin(t * Math.PI));
+      ctx.fillStyle = '#020617';
+      ctx.beginPath();
+      ctx.ellipse(bx, floorY + 2, 7 + easeT * 3, 3.2 + easeT * 1.2, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Estela luminosa delicada
+      for (let s = 1; s <= 4; s++) {
+        const st = Math.max(0, t - s * 0.075);
+        const sEase = 1 - Math.pow(1 - st, 1.35);
+        const sx = ef.startX + (ef.targetX - ef.startX) * sEase;
+        const sy = startY + (landY - startY) * sEase - Math.sin(st * Math.PI) * 38;
+        ctx.globalAlpha = (1 - s * 0.22) * 0.5;
+        ctx.fillStyle = s % 2 === 0 ? '#bae6fd' : '#fef08a';
+        ctx.beginPath();
+        ctx.arc(sx, sy, Math.max(1.4, 3.6 - s * 0.55), 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      ctx.globalAlpha = 0.96;
+      ctx.save();
+      ctx.translate(bx, by);
+      ctx.rotate(t * Math.PI * 3.5);
+      if (ballImg) {
+        ctx.drawImage(ballImg, -11, -11, 22, 22);
+      } else {
+        ctx.fillStyle = '#ef4444';
+        ctx.beginPath();
+        ctx.arc(0, 0, 8.5, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+    } else {
+      const postP = (p - throwPhaseEnd) / (1 - throwPhaseEnd);
+      const tx = ef.targetX;
+      const ty = ef.targetY - 6;
+
+      // Onda elíptica expansiva en el suelo al desplegarse el Pokémon
+      const rippleFade = Math.max(0, 1 - postP);
+      ctx.globalAlpha = rippleFade * 0.62;
+      ctx.strokeStyle = '#7dd3fc';
+      ctx.lineWidth = 2.2 - postP * 1.1;
+      ctx.beginPath();
+      ctx.ellipse(tx, ty + 2, 10 + postP * 28, 4.5 + postP * 12, 0, 0, Math.PI * 2);
+      ctx.stroke();
+
+      ctx.globalAlpha = rippleFade * 0.42;
+      ctx.strokeStyle = '#fde68a';
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.ellipse(tx, ty + 2, 6 + postP * 19, 3 + postP * 8, 0, 0, Math.PI * 2);
+      ctx.stroke();
+
+      // Destello suave de invocación ascendente
+      if (postP < 0.52) {
+        const flashP = postP / 0.52;
+        const grad = ctx.createRadialGradient(tx, ty - 6, 1, tx, ty - 6, 16 + flashP * 16);
+        grad.addColorStop(0, `rgba(255, 255, 255, ${(1 - flashP) * 0.72})`);
+        grad.addColorStop(0.5, `rgba(125, 211, 252, ${(1 - flashP) * 0.42})`);
+        grad.addColorStop(1, 'rgba(125, 211, 252, 0)');
+        ctx.globalAlpha = 1;
+        ctx.fillStyle = grad;
+        ctx.beginPath();
+        ctx.arc(tx, ty - 6, 16 + flashP * 16, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // Poké Ball asentándose y desvaneciéndose suavemente tras abrirse
+      if (ballImg && postP < 0.46) {
+        const ballFade = 1 - postP / 0.46;
+        const settleHop = Math.sin((postP / 0.46) * Math.PI) * 5;
+        ctx.globalAlpha = ballFade * 0.92;
+        ctx.save();
+        ctx.translate(tx, ty - settleHop);
+        ctx.scale(1 + postP * 0.25, 1 + postP * 0.25);
+        ctx.drawImage(ballImg, -10.5, -10.5, 21, 21);
+        ctx.restore();
+      }
+
+      // Destellos finos ascendentes sin texto invasivo
+      for (let i = 0; i < 6; i++) {
+        const ang = (i / 6) * Math.PI * 2 + postP * 0.8;
+        const sx = tx + Math.cos(ang) * (8 + postP * 16);
+        const sy = ty - postP * 22 - (i % 2) * 5;
+        ctx.globalAlpha = Math.max(0, 1 - postP * 1.1) * 0.78;
+        ctx.fillStyle = i % 2 === 0 ? '#e0f2fe' : '#fef08a';
+        ctx.beginPath();
+        ctx.arc(sx, sy, 2.2 * (1 - postP * 0.5), 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+
+    ctx.restore();
+    return;
+  }
+
+  const throwPhaseEnd = 0.44;
 
   ctx.save();
 

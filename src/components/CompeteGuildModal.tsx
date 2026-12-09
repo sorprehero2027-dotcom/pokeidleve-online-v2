@@ -2712,7 +2712,7 @@ export const CompeteGuildModal: React.FC<CompeteGuildModalProps> = ({
 
                       {!isCloudSession && (
                         <div className="p-2.5 rounded-lg bg-amber-950/35 border border-amber-400/45 text-[11px] text-amber-200">
-                          Inicia sesión con Google para fundar y compartir un Clan real en la nube con otros jugadores.
+                          Inicia sesión con Google o correo verificado para fundar y compartir un Clan real en la nube con otros jugadores.
                         </div>
                       )}
 

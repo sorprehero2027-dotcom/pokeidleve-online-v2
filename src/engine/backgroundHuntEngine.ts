@@ -22,8 +22,8 @@ import {
   BERRIES_CATALOG,
   BERRY_ORDER,
   rollProfessionMaterialDrop,
+  selectHuntTmDrop,
   TM_BY_ID,
-  TM_CATALOG,
 } from '../data/itemsCatalog';
 import { getTypeEffectiveness } from '../data/typeChart';
 import {
@@ -720,20 +720,21 @@ export function simulateBackgroundHuntElapsed(
       wRoll < 52 ? 'NORMAL' : wRoll < 78 ? 'RARO' : wRoll < 92.5 ? 'ÉPICO' : 'LEGENDARIO';
     const isShiny = rng() < shinyProb;
 
-    // Drops matching App.tsx exact probabilities
-    if (rng() < 0.22) {
-      const bKey: BallKind =
-        wildSp.bst >= 520
-          ? 'premier'
-          : wildSp.bst >= 440
-            ? 'ultra'
-            : wildSp.bst >= 360
-              ? 'great'
-              : 'poke';
-      gainedBalls[bKey] = (gainedBalls[bKey] ?? 0) + 1;
+    // Drops matching App.tsx exact probabilities (lower normal Poké Ball drop rate)
+    const candidateBallKey: BallKind =
+      wildSp.bst >= 520
+        ? 'premier'
+        : wildSp.bst >= 440
+          ? 'ultra'
+          : wildSp.bst >= 360
+            ? 'great'
+            : 'poke';
+    const ballDropChance = candidateBallKey === 'poke' ? 0.08 : 0.22;
+    if (rng() < ballDropChance) {
+      gainedBalls[candidateBallKey] = (gainedBalls[candidateBallKey] ?? 0) + 1;
       addDropEntry({
-        id: bKey,
-        label: BALL_CONFIG[bKey].label,
+        id: candidateBallKey,
+        label: BALL_CONFIG[candidateBallKey].label,
         count: 1,
         kind: 'ball',
       });
@@ -819,17 +820,12 @@ export function simulateBackgroundHuntElapsed(
               : rRoll < 97
                 ? 'ÉPICO'
                 : 'LEGENDARIO';
-      const sameElemRarity = TM_CATALOG.filter(
-        (t) => t.rarity === rolledRarity && wildSp.elements.includes(t.element)
+      const pickedTm = selectHuntTmDrop(
+        wildSp.elements,
+        rolledRarity,
+        zone.region === 'Hoenn' || wildSp.gen === 3,
+        rng
       );
-      const sameRarityAny = TM_CATALOG.filter((t) => t.rarity === rolledRarity);
-      const poolTm =
-        sameElemRarity.length > 0
-          ? sameElemRarity
-          : sameRarityAny.length > 0
-            ? sameRarityAny
-            : TM_CATALOG;
-      const pickedTm = poolTm[Math.floor(rng() * poolTm.length)];
       if (pickedTm) {
         gainedTms[pickedTm.id] = (gainedTms[pickedTm.id] ?? 0) + 1;
         addDropEntry({

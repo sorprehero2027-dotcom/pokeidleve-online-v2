@@ -437,6 +437,11 @@ class GameSoundEngine {
     this.playTone(880, 1174.66, 0.18, 'triangle', 0.11, 0.08);
   }
 
+  public playDeployBallSfx() {
+    this.playTone(460, 740, 0.09, 'sine', 0.065, 0);
+    this.playTone(740, 1046.5, 0.12, 'triangle', 0.055, 0.055);
+  }
+
   public playLevelUpSfx() {
     this.playTone(440, 554.37, 0.1, 'triangle', 0.11, 0);
     this.playTone(554.37, 659.25, 0.1, 'triangle', 0.11, 0.09);

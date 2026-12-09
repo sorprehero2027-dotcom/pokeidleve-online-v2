@@ -46,7 +46,8 @@ export const WikiModal: React.FC<WikiModalProps> = ({ assets, onClose }) => {
     { id: 'mundo_boss', label: 'Atlas y Boss Mundial', iconUrl: assets.bossEventIconUrl },
   ];
 
-  const legendaryTms = TM_CATALOG.filter((t) => t.rarity === 'LEGENDARIO');
+  const hoennTms = TM_CATALOG.filter((t) => Boolean(t.hoennExclusive));
+  const legendaryTms = TM_CATALOG.filter((t) => t.rarity === 'LEGENDARIO' && !t.hoennExclusive);
 
   return (
     <div className="fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4">
@@ -135,7 +136,7 @@ export const WikiModal: React.FC<WikiModalProps> = ({ assets, onClose }) => {
                       <img src={assets.hudMenuIconUrls.atlas} alt="Atlas" className="w-4 h-4 object-contain inline" />
                       2. Zonas de Caza y Atlas:
                     </span>{' '}
-                    Abre el menú <span className="text-white font-bold">Caza</span> (o el mapa) para viajar entre Kanto (Nv. 1–116), Johto (requiere Entrenador Nv. 120) y 11 Santuarios Legendarios (requiere{' '}
+                    Abre el menú <span className="text-white font-bold">Caza</span> (o el mapa) para viajar entre Kanto (Nv. 1–116), Johto (requiere Nv. 120), Hoenn (requiere Nv. 180) y 21 Santuarios Legendarios (requiere{' '}
                     <span className="inline-flex items-center gap-1 align-middle text-amber-200 font-bold">
                       <img src={assets.masterKeyUrl} alt="Llave Maestra" className="w-3.5 h-3.5 object-contain inline" />
                       Llave Maestra
@@ -372,6 +373,44 @@ export const WikiModal: React.FC<WikiModalProps> = ({ assets, onClose }) => {
 
           {tab === 'mts_items' && (
             <div className="space-y-4">
+              <div className="p-4 rounded-xl bg-[#0a2140] border border-emerald-400/50 space-y-3">
+                <div className="flex items-center justify-between flex-wrap gap-2">
+                  <h3 className="font-display font-extrabold text-sm text-emerald-300 flex items-center gap-2">
+                    <img
+                      src={assets.tmIconUrls.tm69 ?? assets.dockIconUrls.bag}
+                      alt="MTs de Hoenn"
+                      className="w-6 h-6 rounded object-cover"
+                    />
+                    <span>MTs EMBLEMÁTICAS DE HOENN ({hoennTms.length} · MT69–MT78)</span>
+                  </h3>
+                  <span className="text-[11px] text-emerald-200 font-semibold">
+                    Drop exclusivo en zonas H1–H19 y Santuarios Legendarios de Hoenn
+                  </span>
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2">
+                  {hoennTms.map((tm) => (
+                    <div
+                      key={tm.id}
+                      className="p-2 rounded-lg bg-slate-950/85 border border-emerald-400/40 flex items-center gap-2.5"
+                    >
+                      <img
+                        src={assets.tmIconUrls[tm.id] ?? assets.skillIconUrls[tm.element]}
+                        alt={tm.name}
+                        className="w-9 h-9 rounded-lg object-cover shrink-0"
+                      />
+                      <div className="min-w-0 flex-1">
+                        <div className="font-bold text-white text-[11px] truncate">
+                          {tm.code} · {tm.name}
+                        </div>
+                        <div className="text-[10px] text-emerald-300 font-mono-num">
+                          {tm.element} · Poder {tm.power} · {TM_RARITY_META[tm.rarity].label}
+                        </div>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+
               <div className="p-4 rounded-xl bg-[#0a2140] border border-amber-400/45 space-y-3">
                 <div className="flex items-center justify-between flex-wrap gap-2">
                   <h3 className="font-display font-extrabold text-sm text-amber-300 flex items-center gap-2">
@@ -499,10 +538,11 @@ export const WikiModal: React.FC<WikiModalProps> = ({ assets, onClose }) => {
                   </h3>
                 </div>
                 <ul className="space-y-1.5 text-slate-300 leading-relaxed">
-                  <li>• <span className="text-white font-bold">Total de Especies:</span> {POKEMON_LIST.length} Pokémon entre Kanto (Gen 1) y Johto (Gen 2).</li>
+                  <li>• <span className="text-white font-bold">Total de Especies:</span> {POKEMON_LIST.length} Pokémon entre Kanto (Gen 1), Johto (Gen 2) y Hoenn (Gen 3).</li>
                   <li>• <span className="text-cyan-300 font-bold">Kanto (K1 – K22):</span> Desde la Pradera Inicial (Nv. 1–8) hasta la Cumbre Final K22 con Pidgeot, Charizard, Aerodactyl y Dragonite (Nv. 102–116).</li>
                   <li>• <span className="text-emerald-300 font-bold">Johto (J1 – J17 · Nv. 120–220):</span> Abierto automáticamente al alcanzar Entrenador Nivel 120, organizado por etapa y clase hasta la Cumbre Titán J17 (Donphan, Crobat y Tyranitar).</li>
-                  <li>• <span className="text-amber-300 font-bold">Santuarios Legendarios:</span> Requieren Entrenador Nv. 120 + 1 <span className="inline-flex items-center gap-1"><img src={assets.masterKeyUrl} alt="Llave" className="w-3.5 h-3.5 inline" />Llave Maestra</span> (respawn 24h).</li>
+                  <li>• <span className="text-sky-300 font-bold">Hoenn (H1 – H19 · Nv. 220–320):</span> Desbloqueado al alcanzar Entrenador Nivel 180, con las 135 especies de 3ª Generación hasta Cascada Meteoro H19 (Gardevoir, Aggron, Salamence y Metagross).</li>
+                  <li>• <span className="text-amber-300 font-bold">Santuarios Legendarios:</span> Requieren Entrenador Nv. 120 (Nv. 180 en Hoenn) + 1 <span className="inline-flex items-center gap-1"><img src={assets.masterKeyUrl} alt="Llave" className="w-3.5 h-3.5 inline" />Llave Maestra</span> (respawn 24h).</li>
                 </ul>
                 <div className="p-2.5 rounded-lg bg-slate-950/75 border border-slate-700/80 flex items-center gap-2.5 text-[11px] text-amber-200">
                   <img src={assets.hudMenuIconUrls.wardrobe} alt="Vestuario" className="w-6 h-6 object-contain shrink-0" />

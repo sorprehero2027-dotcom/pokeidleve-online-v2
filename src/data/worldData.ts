@@ -1,4 +1,5 @@
 import rawGen12 from './gen12PokemonRaw.json';
+import rawGen3 from './gen3PokemonRaw.json';
 import {
   BallKind,
   BaseStatsBlock,
@@ -487,95 +488,137 @@ const ELEMENT_SKILLS_POOL: Record<ElementType, SkillDef[]> = {
     { id: 'latigo_cepa', name: 'Látigo Cepa', element: 'PLANTA', category: 'Físico', targeting: 'Objetivo', power: 45, cooldown: 2.1, unlockLevel: 1, description: 'Golpea con lianas veloces.' },
     { id: 'hoja_afilada', name: 'Hoja Afilada', element: 'PLANTA', category: 'Físico', targeting: 'Área', power: 62, cooldown: 3.2, unlockLevel: 1, description: 'Lanza hojas cortantes en abanico.' },
     { id: 'rayo_solar', name: 'Rayo Solar', element: 'PLANTA', category: 'Especial', targeting: 'Área', power: 110, cooldown: 6.4, unlockLevel: 24, description: 'Haz solar de gran intensidad.' },
+    { id: 'tormenta_floral', name: 'Tormenta Floral', element: 'PLANTA', category: 'Físico', targeting: 'Área', power: 124, cooldown: 5.5, unlockLevel: 95, description: 'Vendaval cortante de pétalos y hojas esmeralda de nivel maestro.' },
   ],
   FUEGO: [
     { id: 'ascuas', name: 'Ascuas', element: 'FUEGO', category: 'Especial', targeting: 'Objetivo', power: 45, cooldown: 2.0, unlockLevel: 1, description: 'Dispara chispas ardientes.' },
     { id: 'lanzallamas', name: 'Lanzallamas', element: 'FUEGO', category: 'Especial', targeting: 'Área', power: 88, cooldown: 3.7, unlockLevel: 1, description: 'Chorro intenso de fuego.' },
     { id: 'llamarada', name: 'Llamarada', element: 'FUEGO', category: 'Especial', targeting: 'Área', power: 115, cooldown: 6.8, unlockLevel: 28, description: 'Detonación ígnea devastadora.' },
+    { id: 'erupcion_solar', name: 'Erupción Solar', element: 'FUEGO', category: 'Especial', targeting: 'Área', power: 132, cooldown: 6.0, unlockLevel: 98, description: 'Estallido volcánico que incinera el campo con lava fundida.' },
   ],
   AGUA: [
     { id: 'pistola_agua', name: 'Pistola Agua', element: 'AGUA', category: 'Especial', targeting: 'Objetivo', power: 44, cooldown: 2.0, unlockLevel: 1, description: 'Torrente rápido de agua.' },
     { id: 'hidropulso', name: 'Hidropulso', element: 'AGUA', category: 'Especial', targeting: 'Área', power: 68, cooldown: 3.4, unlockLevel: 1, description: 'Onda expansiva acuática.' },
     { id: 'hidrobomba', name: 'Hidrobomba', element: 'AGUA', category: 'Especial', targeting: 'Área', power: 112, cooldown: 6.2, unlockLevel: 30, description: 'Cañón de agua a máxima presión.' },
+    { id: 'marejada_abisal', name: 'Marejada Abisal', element: 'AGUA', category: 'Especial', targeting: 'Área', power: 128, cooldown: 5.7, unlockLevel: 96, description: 'Tromba oceánica abisal de altísima presión hidráulica.' },
   ],
   ELÉCTRICO: [
     { id: 'impactrueno', name: 'Impactrueno', element: 'ELÉCTRICO', category: 'Especial', targeting: 'Objetivo', power: 44, cooldown: 1.9, unlockLevel: 1, description: 'Descarga eléctrica veloz.' },
     { id: 'rayo', name: 'Rayo', element: 'ELÉCTRICO', category: 'Especial', targeting: 'Área', power: 90, cooldown: 3.8, unlockLevel: 1, description: 'Descarga fulminante en área.' },
     { id: 'trueno', name: 'Trueno', element: 'ELÉCTRICO', category: 'Especial', targeting: 'Área', power: 115, cooldown: 6.5, unlockLevel: 30, description: 'Relámpago celestial.' },
+    { id: 'supernova_volt', name: 'Supernova Volt', element: 'ELÉCTRICO', category: 'Especial', targeting: 'Área', power: 130, cooldown: 5.8, unlockLevel: 98, description: 'Sobrecarga electromagnética radial de alto voltaje.' },
   ],
   VOLADOR: [
     { id: 'ataque_ala', name: 'Ataque Ala', element: 'VOLADOR', category: 'Físico', targeting: 'Objetivo', power: 55, cooldown: 2.2, unlockLevel: 1, description: 'Golpe aéreo veloz.' },
     { id: 'tajo_aereo', name: 'Tajo Aéreo', element: 'VOLADOR', category: 'Especial', targeting: 'Área', power: 78, cooldown: 3.6, unlockLevel: 1, description: 'Cuchilla de viento cortante.' },
     { id: 'vendaval', name: 'Vendaval', element: 'VOLADOR', category: 'Especial', targeting: 'Área', power: 108, cooldown: 6.0, unlockLevel: 28, description: 'Tormenta de aire furiosa.' },
+    { id: 'rafaga_estratos', name: 'Ráfaga Estratos', element: 'VOLADOR', category: 'Físico', targeting: 'Área', power: 124, cooldown: 5.4, unlockLevel: 95, description: 'Picado supersónico desde la estratosfera con ondas de choque.' },
   ],
   BICHO: [
     { id: 'corte_furia', name: 'Corte Furia', element: 'BICHO', category: 'Físico', targeting: 'Objetivo', power: 48, cooldown: 1.8, unlockLevel: 1, description: 'Tajo rápido repetido.' },
     { id: 'tijera_x', name: 'Tijera X', element: 'BICHO', category: 'Físico', targeting: 'Área', power: 82, cooldown: 3.5, unlockLevel: 1, description: 'Corte cruzado devastador.' },
     { id: 'zumbido', name: 'Zumbido', element: 'BICHO', category: 'Especial', targeting: 'Área', power: 94, cooldown: 4.9, unlockLevel: 24, description: 'Onda sónica vibrante.' },
+    { id: 'enjambre_alfa', name: 'Enjambre Alfa', element: 'BICHO', category: 'Físico', targeting: 'Área', power: 122, cooldown: 5.3, unlockLevel: 94, description: 'Lluvia de cortes quitinosos cargados con energía esmeralda.' },
   ],
   VENENO: [
     { id: 'picotazo_ven', name: 'Picotazo Veneno', element: 'VENENO', category: 'Físico', targeting: 'Objetivo', power: 42, cooldown: 1.9, unlockLevel: 1, description: 'Aguijón tóxico preciso.' },
     { id: 'bomba_lodo', name: 'Bomba Lodo', element: 'VENENO', category: 'Especial', targeting: 'Área', power: 88, cooldown: 3.8, unlockLevel: 1, description: 'Explosión tóxica en área.' },
     { id: 'puya_nociva', name: 'Puya Nociva', element: 'VENENO', category: 'Físico', targeting: 'Objetivo', power: 80, cooldown: 3.2, unlockLevel: 22, description: 'Estocada venenosa profunda.' },
+    { id: 'marea_acida', name: 'Marea Ácida', element: 'VENENO', category: 'Especial', targeting: 'Área', power: 124, cooldown: 5.5, unlockLevel: 95, description: 'Diluvio corrosivo que disuelve las defensas enemigas.' },
   ],
   TIERRA: [
     { id: 'bofeton_lodo', name: 'Bofetón Lodo', element: 'TIERRA', category: 'Especial', targeting: 'Objetivo', power: 45, cooldown: 2.0, unlockLevel: 1, description: 'Proyecta barro denso.' },
     { id: 'terremoto', name: 'Terremoto', element: 'TIERRA', category: 'Físico', targeting: 'Área', power: 102, cooldown: 4.8, unlockLevel: 1, description: 'Sacudida sísmica en área.' },
     { id: 'tierra_viva', name: 'Tierra Viva', element: 'TIERRA', category: 'Especial', targeting: 'Área', power: 90, cooldown: 4.0, unlockLevel: 24, description: 'Erupción tectónica bajo el rival.' },
+    { id: 'fisura_tectonica', name: 'Fisura Tectónica', element: 'TIERRA', category: 'Físico', targeting: 'Área', power: 130, cooldown: 5.9, unlockLevel: 100, description: 'Fractura profunda de placas continentales con magma ascendente.' },
   ],
   ROCA: [
     { id: 'lanzarrocas', name: 'Lanzarrocas', element: 'ROCA', category: 'Físico', targeting: 'Objetivo', power: 50, cooldown: 2.2, unlockLevel: 1, description: 'Arroja rocas pesadas.' },
     { id: 'avalancha', name: 'Avalancha', element: 'ROCA', category: 'Físico', targeting: 'Área', power: 78, cooldown: 3.8, unlockLevel: 1, description: 'Desprendimiento en área.' },
     { id: 'roca_afilada', name: 'Roca Afilada', element: 'ROCA', category: 'Físico', targeting: 'Objetivo', power: 104, cooldown: 5.2, unlockLevel: 28, description: 'Pilar pétreo de alto crítico.' },
+    { id: 'meteoro_petreo', name: 'Meteoro Pétreo', element: 'ROCA', category: 'Físico', targeting: 'Área', power: 128, cooldown: 5.8, unlockLevel: 98, description: 'Impacto orbital de monolitos incandescentes sobre el área.' },
   ],
   PSÍQUICO: [
     { id: 'confusion', name: 'Confusión', element: 'PSÍQUICO', category: 'Especial', targeting: 'Objetivo', power: 50, cooldown: 2.1, unlockLevel: 1, description: 'Pulso telequinético.' },
     { id: 'psicorrayo', name: 'Psicorrayo', element: 'PSÍQUICO', category: 'Especial', targeting: 'Área', power: 72, cooldown: 3.3, unlockLevel: 1, description: 'Haz mental luminoso.' },
     { id: 'psiquico', name: 'Psíquico', element: 'PSÍQUICO', category: 'Especial', targeting: 'Área', power: 98, cooldown: 4.8, unlockLevel: 22, description: 'Fuerza mental aplastante.' },
+    { id: 'distorsion_astral', name: 'Distorsión Astral', element: 'PSÍQUICO', category: 'Especial', targeting: 'Área', power: 128, cooldown: 5.7, unlockLevel: 98, description: 'Pliega el espacio telequinético en ondas prismáticas.' },
   ],
   HIELO: [
     { id: 'canto_helado', name: 'Canto Helado', element: 'HIELO', category: 'Físico', targeting: 'Objetivo', power: 45, cooldown: 1.8, unlockLevel: 1, description: 'Proyectil de escarcha instantáneo.' },
     { id: 'rayo_hielo', name: 'Rayo Hielo', element: 'HIELO', category: 'Especial', targeting: 'Área', power: 90, cooldown: 3.8, unlockLevel: 1, description: 'Rayo glacial congelante.' },
     { id: 'ventisca', name: 'Ventisca', element: 'HIELO', category: 'Especial', targeting: 'Área', power: 112, cooldown: 6.3, unlockLevel: 30, description: 'Tormenta ártica total.' },
+    { id: 'cero_absoluto', name: 'Cero Absoluto', element: 'HIELO', category: 'Especial', targeting: 'Área', power: 130, cooldown: 6.0, unlockLevel: 100, description: 'Congelación cristalina instantánea de todo el perímetro.' },
   ],
   DRAGÓN: [
     { id: 'furia_dragon', name: 'Furia Dragón', element: 'DRAGÓN', category: 'Especial', targeting: 'Objetivo', power: 60, cooldown: 2.3, unlockLevel: 1, description: 'Chorro dracónico intenso.' },
     { id: 'garra_dragon', name: 'Garra Dragón', element: 'DRAGÓN', category: 'Físico', targeting: 'Objetivo', power: 82, cooldown: 3.2, unlockLevel: 1, description: 'Zarpazo afilado.' },
     { id: 'cometa_draco', name: 'Cometa Draco', element: 'DRAGÓN', category: 'Especial', targeting: 'Área', power: 122, cooldown: 6.9, unlockLevel: 35, description: 'Lluvia meteórica ancestral.' },
+    { id: 'aliento_estelar', name: 'Aliento Estelar', element: 'DRAGÓN', category: 'Especial', targeting: 'Área', power: 134, cooldown: 6.1, unlockLevel: 102, description: 'Descarga cósmica de energía dracónica pura en ráfaga.' },
   ],
   FANTASMA: [
     { id: 'tinieblas', name: 'Tinieblas', element: 'FANTASMA', category: 'Especial', targeting: 'Objetivo', power: 52, cooldown: 2.1, unlockLevel: 1, description: 'Rayo espectral sombrío.' },
     { id: 'bola_sombra', name: 'Bola Sombra', element: 'FANTASMA', category: 'Especial', targeting: 'Área', power: 84, cooldown: 3.5, unlockLevel: 1, description: 'Esfera de energía fantasmal.' },
     { id: 'garra_umb', name: 'Garra Umbría', element: 'FANTASMA', category: 'Físico', targeting: 'Objetivo', power: 75, cooldown: 2.8, unlockLevel: 20, description: 'Corte desde las sombras.' },
+    { id: 'vacio_espectral', name: 'Vacío Espectral', element: 'FANTASMA', category: 'Especial', targeting: 'Área', power: 126, cooldown: 5.6, unlockLevel: 96, description: 'Grieta dimensional espectral que consume al objetivo.' },
   ],
   SINIESTRO: [
     { id: 'mordisco', name: 'Mordisco', element: 'SINIESTRO', category: 'Físico', targeting: 'Objetivo', power: 58, cooldown: 2.1, unlockLevel: 1, description: 'Mordida rápida y feroz.' },
     { id: 'pulso_umbrio', name: 'Pulso Umbrío', element: 'SINIESTRO', category: 'Especial', targeting: 'Área', power: 82, cooldown: 3.6, unlockLevel: 1, description: 'Onda oscura expansiva.' },
     { id: 'triturar', name: 'Triturar', element: 'SINIESTRO', category: 'Físico', targeting: 'Objetivo', power: 88, cooldown: 3.9, unlockLevel: 24, description: 'Fauces de máxima fuerza.' },
+    { id: 'filo_nocturno', name: 'Filo Nocturno', element: 'SINIESTRO', category: 'Físico', targeting: 'Área', power: 126, cooldown: 5.4, unlockLevel: 96, description: 'Cortes sombríos encadenados de alta tasa crítica.' },
   ],
   ACERO: [
     { id: 'garra_metal', name: 'Garra Metal', element: 'ACERO', category: 'Físico', targeting: 'Objetivo', power: 54, cooldown: 2.1, unlockLevel: 1, description: 'Zarpazo metálico.' },
     { id: 'foco_respl', name: 'Foco Resplandor', element: 'ACERO', category: 'Especial', targeting: 'Área', power: 84, cooldown: 3.7, unlockLevel: 1, description: 'Destello de acero concentrado.' },
     { id: 'cola_ferrea', name: 'Cola Férrea', element: 'ACERO', category: 'Físico', targeting: 'Objetivo', power: 96, cooldown: 4.5, unlockLevel: 25, description: 'Golpe férreo contundente.' },
+    { id: 'canon_orbital', name: 'Cañón Orbital', element: 'ACERO', category: 'Especial', targeting: 'Área', power: 128, cooldown: 5.8, unlockLevel: 98, description: 'Haz metálico satelital de impacto devastador.' },
   ],
   LUCHA: [
     { id: 'golpe_karate', name: 'Golpe Karate', element: 'LUCHA', category: 'Físico', targeting: 'Objetivo', power: 52, cooldown: 1.9, unlockLevel: 1, description: 'Golpe marcial veloz.' },
     { id: 'demolicion', name: 'Demolición', element: 'LUCHA', category: 'Físico', targeting: 'Objetivo', power: 76, cooldown: 3.1, unlockLevel: 1, description: 'Impacto rompedor.' },
     { id: 'esfera_aural', name: 'Esfera Aural', element: 'LUCHA', category: 'Especial', targeting: 'Área', power: 90, cooldown: 4.2, unlockLevel: 26, description: 'Pulso de aura concentrado.' },
+    { id: 'fuerza_bruta', name: 'Fuerza Bruta', element: 'LUCHA', category: 'Físico', targeting: 'Área', power: 128, cooldown: 5.6, unlockLevel: 97, description: 'Embestida marcial sónica que fractura el terreno.' },
   ],
   HADA: [
     { id: 'viento_feerico', name: 'Viento Feérico', element: 'HADA', category: 'Especial', targeting: 'Objetivo', power: 46, cooldown: 2.0, unlockLevel: 1, description: 'Brisa brillante.' },
     { id: 'brillo_magico', name: 'Brillo Mágico', element: 'HADA', category: 'Especial', targeting: 'Área', power: 82, cooldown: 3.6, unlockLevel: 1, description: 'Destello encantado en área.' },
     { id: 'fuerza_lunar', name: 'Fuerza Lunar', element: 'HADA', category: 'Especial', targeting: 'Área', power: 98, cooldown: 5.0, unlockLevel: 26, description: 'Poder lunar puro.' },
+    { id: 'destello_real', name: 'Destello Real', element: 'HADA', category: 'Especial', targeting: 'Área', power: 126, cooldown: 5.6, unlockLevel: 96, description: 'Corona de luz prismática que estalla en chispas estelares.' },
   ],
   NORMAL: [
     { id: 'placaje', name: 'Placaje', element: 'NORMAL', category: 'Físico', targeting: 'Objetivo', power: 40, cooldown: 1.7, unlockLevel: 1, description: 'Embestida física directa.' },
     { id: 'ataque_rapido', name: 'Ataque Rápido', element: 'NORMAL', category: 'Físico', targeting: 'Objetivo', power: 45, cooldown: 1.5, unlockLevel: 1, description: 'Golpe a velocidad relámpago.' },
     { id: 'hiperrayo', name: 'Hiperrayo', element: 'NORMAL', category: 'Especial', targeting: 'Área', power: 118, cooldown: 7.0, unlockLevel: 32, description: 'Descarga masiva de energía.' },
+    { id: 'pulso_maximo', name: 'Pulso Máximo', element: 'NORMAL', category: 'Especial', targeting: 'Área', power: 132, cooldown: 6.1, unlockLevel: 100, description: 'Explosión sónica de energía pura que barre el área.' },
   ],
 };
 
-export const LEGENDARY_IDS = new Set([144, 145, 146, 150, 151, 243, 244, 245, 249, 250, 251]);
+const HOENN_SIGNATURE_SKILLS: Record<string, SkillDef[]> = {
+  sceptile: [{ id: 'planta_feroz', name: 'Planta Feroz', element: 'PLANTA', category: 'Especial', targeting: 'Área', power: 136, cooldown: 5.6, unlockLevel: 105, description: 'Raíces esmeralda gigantes emergen con furia absoluta (Firma Sceptile).' }],
+  blaziken: [{ id: 'anillo_igneo', name: 'Anillo Ígneo', element: 'FUEGO', category: 'Especial', targeting: 'Área', power: 138, cooldown: 5.7, unlockLevel: 105, description: 'Explosión ígnea solar en anillo de fuego (Firma Blaziken).' }],
+  swampert: [{ id: 'hidrocanon', name: 'Hidrocañón', element: 'AGUA', category: 'Especial', targeting: 'Área', power: 136, cooldown: 5.6, unlockLevel: 105, description: 'Cañón abisal de agua y sedimentos sísmicos (Firma Swampert).' }],
+  gardevoir: [{ id: 'resplandor_prism', name: 'Agujero Astral', element: 'PSÍQUICO', category: 'Especial', targeting: 'Área', power: 134, cooldown: 5.5, unlockLevel: 105, description: 'Singularidad psíquica protectora de energía astral (Firma Gardevoir).' }],
+  slaking: [{ id: 'giga_colapso', name: 'Giga Colapso', element: 'NORMAL', category: 'Físico', targeting: 'Área', power: 140, cooldown: 6.2, unlockLevel: 105, description: 'Golpe titánico de fuerza bruta descomunal (Firma Slaking).' }],
+  aggron: [{ id: 'testarazo_acero', name: 'Impacto Férreo', element: 'ACERO', category: 'Físico', targeting: 'Área', power: 134, cooldown: 5.6, unlockLevel: 105, description: 'Embestida blindada que quiebra acero y roca (Firma Aggron).' }],
+  flygon: [{ id: 'tornado_arena', name: 'Tornado Arena', element: 'TIERRA', category: 'Especial', targeting: 'Área', power: 132, cooldown: 5.4, unlockLevel: 105, description: 'Ciclón dracónico de arena y ondas sónicas (Firma Flygon).' }],
+  milotic: [{ id: 'oleaje_espejo', name: 'Oleaje Espejo', element: 'AGUA', category: 'Especial', targeting: 'Área', power: 134, cooldown: 5.5, unlockLevel: 105, description: 'Caudal prismático iridiscente de pureza oceánica (Firma Milotic).' }],
+  salamence: [{ id: 'furia_estratos', name: 'Furia Estratos', element: 'DRAGÓN', category: 'Físico', targeting: 'Área', power: 138, cooldown: 5.8, unlockLevel: 110, description: 'Embestida dracónica ardiente desde las alturas (Firma Salamence).' }],
+  metagross: [{ id: 'cometa_acero', name: 'Cometa Estelar', element: 'ACERO', category: 'Físico', targeting: 'Área', power: 138, cooldown: 5.7, unlockLevel: 110, description: 'Puño meteórico propulsado por magnetismo cuántico (Firma Metagross).' }],
+  latias: [{ id: 'bola_neblina', name: 'Bola Neblina', element: 'PSÍQUICO', category: 'Especial', targeting: 'Área', power: 136, cooldown: 5.5, unlockLevel: 112, description: 'Esfera de niebla prismática iridiscente (Firma Latias).' }],
+  latios: [{ id: 'resplandor', name: 'Resplandor', element: 'PSÍQUICO', category: 'Especial', targeting: 'Área', power: 138, cooldown: 5.5, unlockLevel: 112, description: 'Descarga luminosa sónica de máxima pureza (Firma Latios).' }],
+  kyogre: [{ id: 'pulso_primigenio_sig', name: 'Pulso Primigenio', element: 'AGUA', category: 'Especial', targeting: 'Área', power: 145, cooldown: 5.9, unlockLevel: 115, description: 'Maremoto ancestral del creador de los océanos (Firma Kyogre).' }],
+  groudon: [{ id: 'filo_abismo_sig', name: 'Filo del Abismo', element: 'TIERRA', category: 'Físico', targeting: 'Área', power: 145, cooldown: 5.9, unlockLevel: 115, description: 'Cuchillas magmáticas del creador de los continentes (Firma Groudon).' }],
+  rayquaza: [{ id: 'ascenso_draco_sig', name: 'Ascenso Draco', element: 'VOLADOR', category: 'Físico', targeting: 'Área', power: 148, cooldown: 6.0, unlockLevel: 120, description: 'Gloria celestial esmeralda del emperador del cielo (Firma Rayquaza).' }],
+  jirachi: [{ id: 'deseo_oculto_sig', name: 'Deseo Oculto', element: 'ACERO', category: 'Especial', targeting: 'Área', power: 142, cooldown: 5.8, unlockLevel: 115, description: 'Estallido estelar dorado concedido por las estrellas (Firma Jirachi).' }],
+  deoxys: [{ id: 'psicoataque_sig', name: 'Psicoataque', element: 'PSÍQUICO', category: 'Especial', targeting: 'Área', power: 148, cooldown: 6.0, unlockLevel: 120, description: 'Hélice cósmica extraterrestre de potencia pura (Firma Deoxys).' }],
+};
+
+export const LEGENDARY_IDS = new Set([
+  144, 145, 146, 150, 151,
+  243, 244, 245, 249, 250, 251,
+  377, 378, 379, 380, 381, 382, 383, 384, 385, 386,
+]);
 
 export const WORLD_BOSS_ROTATION_SLUGS: string[] = [
   'articuno',
@@ -589,6 +632,16 @@ export const WORLD_BOSS_ROTATION_SLUGS: string[] = [
   'lugia',
   'ho-oh',
   'celebi',
+  'regirock',
+  'regice',
+  'registeel',
+  'latias',
+  'latios',
+  'kyogre',
+  'groudon',
+  'rayquaza',
+  'jirachi',
+  'deoxys',
 ];
 
 const ZONE_CURATED_ROSTERS: Record<string, string[]> = {
@@ -643,6 +696,31 @@ const ZONE_CURATED_ROSTERS: Record<string, string[]> = {
   johto_bastion_3: ['forretress', 'skarmory', 'shuckle', 'scizor', 'steelix'],
   johto_cumbre_titan: ['donphan', 'porygon2', 'crobat', 'blissey', 'tyranitar'],
 
+  // Gen 3 Hoenn · Etapa 1: Básicos / Pequeños (Nv 220–256)
+  hoenn_bosque_petalia_1: ['treecko', 'wurmple', 'seedot', 'shroomish', 'nincada', 'cacnea'],
+  hoenn_ruta_brisa_1: ['zigzagoon', 'taillow', 'slakoth', 'whismur', 'skitty', 'azurill', 'swablu'],
+  hoenn_costa_azul_1: ['mudkip', 'lotad', 'wingull', 'surskit', 'carvanha', 'barboach', 'corphish', 'feebas', 'clamperl', 'luvdisc'],
+  hoenn_senda_ceniza_1: ['torchic', 'numel', 'poochyena', 'gulpin'],
+  hoenn_desierto_roca_1: ['aron', 'makuhita', 'trapinch', 'lileep', 'anorith', 'nosepass'],
+  hoenn_central_dinamo_1: ['electrike', 'plusle', 'minun'],
+  hoenn_torre_espectral_1: ['ralts', 'spoink', 'baltoy', 'shuppet', 'duskull', 'wynaut', 'beldum', 'meditite'],
+  hoenn_cueva_cardumen_1: ['snorunt', 'spheal', 'bagon'],
+
+  // Gen 3 Hoenn · Etapa 2: Medianos / Evolucionados (Nv 252–290)
+  hoenn_espesura_verde_2: ['grovyle', 'silcoon', 'cascoon', 'nuzleaf', 'roselia', 'volbeat', 'illumise', 'swalot'],
+  hoenn_pradera_viento_2: ['linoone', 'swellow', 'vigoroth', 'loudred', 'delcatty', 'spinda', 'castform', 'kecleon', 'zangoose'],
+  hoenn_estuario_coral_2: ['marshtomp', 'lombre', 'pelipper', 'masquerain', 'wailmer', 'whiscash', 'crawdaunt', 'sharpedo'],
+  hoenn_volcan_ceniza_2: ['combusken', 'mightyena', 'lairon', 'vibrava', 'seviper'],
+  hoenn_monte_pirico_2: ['shedinja', 'sableye', 'banette', 'dusclops'],
+  hoenn_ciudadela_astral_2: ['kirlia', 'mawile', 'medicham', 'grumpig', 'lunatone', 'solrock', 'chimecho', 'metang'],
+  hoenn_glaciar_abismo_2: ['sealeo', 'shelgon', 'glalie'],
+
+  // Gen 3 Hoenn · Etapa 3: Evoluciones Finales / Élite (Nv 284–320)
+  hoenn_selva_esmeralda_3: ['sceptile', 'beautifly', 'dustox', 'ludicolo', 'shiftry', 'breloom', 'ninjask', 'cacturne', 'tropius', 'cradily'],
+  hoenn_fosa_abismal_3: ['swampert', 'wailord', 'milotic', 'huntail', 'gorebyss', 'relicanth', 'walrein'],
+  hoenn_caldera_rubi_3: ['blaziken', 'camerupt', 'torkoal', 'hariyama', 'exploud', 'claydol', 'armaldo'],
+  hoenn_cumbre_meteoro_3: ['manectric', 'aggron', 'gardevoir', 'slaking', 'flygon', 'altaria', 'absol', 'salamence', 'metagross'],
+
   // Zonas Legendarias Individuales (24h respawn)
   legend_articuno: ['articuno'],
   legend_zapdos: ['zapdos'],
@@ -655,6 +733,16 @@ const ZONE_CURATED_ROSTERS: Record<string, string[]> = {
   legend_lugia: ['lugia'],
   legend_ho_oh: ['ho-oh'],
   legend_celebi: ['celebi'],
+  legend_regirock: ['regirock'],
+  legend_regice: ['regice'],
+  legend_registeel: ['registeel'],
+  legend_latias: ['latias'],
+  legend_latios: ['latios'],
+  legend_kyogre: ['kyogre'],
+  legend_groudon: ['groudon'],
+  legend_rayquaza: ['rayquaza'],
+  legend_jirachi: ['jirachi'],
+  legend_deoxys: ['deoxys'],
 };
 
 const SLUG_TO_CURATED_ZONE: Record<string, string> = {};
@@ -706,28 +794,55 @@ function assignHuntZone(id: number, slug: string, elements: ElementType[], bst: 
   }
 
   // Gen 2 Johto (Nv 120-220)
+  if (id <= 251) {
+    if (bst >= 475) {
+      if (has('HIELO') || has('DRAGÓN')) return 'johto_glaciar_3';
+      if (has('AGUA') || has('ELÉCTRICO')) return 'johto_oceano_3';
+      if (has('FUEGO')) return 'johto_caldera_3';
+      if (has('ACERO')) return 'johto_bastion_3';
+      if (has('ROCA') || has('TIERRA')) return 'johto_cumbre_titan';
+      return 'johto_selva_3';
+    }
+    if (bst >= 365) {
+      if (has('HIELO')) return 'johto_helada_2';
+      if (has('FUEGO')) return 'johto_volcan_2';
+      if (has('PSÍQUICO') || has('SINIESTRO') || has('HADA') || has('LUCHA')) return 'johto_cantera_2';
+      if (has('ROCA') || has('TIERRA')) return 'johto_volcan_2';
+      if (has('AGUA') || has('ELÉCTRICO')) return 'johto_laguna_2';
+      return 'johto_bosque_2';
+    }
+    if (has('PSÍQUICO') || has('FANTASMA')) return 'johto_jardin_mistico_1';
+    if (has('FUEGO')) return 'johto_cueva_1';
+    if (has('ROCA') || has('TIERRA') || has('LUCHA')) return 'johto_sierra_roca';
+    if (has('AGUA') || has('ELÉCTRICO')) return 'johto_arroyo_1';
+    if (has('NORMAL') || has('VOLADOR') || has('HADA')) return 'johto_sendero_1';
+    return 'johto_valle_1';
+  }
+
+  // Gen 3 Hoenn (Nv 220-320)
   if (bst >= 475) {
-    if (has('HIELO') || has('DRAGÓN')) return 'johto_glaciar_3';
-    if (has('AGUA') || has('ELÉCTRICO')) return 'johto_oceano_3';
-    if (has('FUEGO')) return 'johto_caldera_3';
-    if (has('ACERO')) return 'johto_bastion_3';
-    if (has('ROCA') || has('TIERRA')) return 'johto_cumbre_titan';
-    return 'johto_selva_3';
+    if (has('ACERO') || has('DRAGÓN') || has('PSÍQUICO') || has('ELÉCTRICO')) return 'hoenn_cumbre_meteoro_3';
+    if (has('FUEGO') || has('TIERRA') || has('ROCA') || has('LUCHA')) return 'hoenn_caldera_rubi_3';
+    if (has('AGUA') || has('HIELO')) return 'hoenn_fosa_abismal_3';
+    return 'hoenn_selva_esmeralda_3';
   }
   if (bst >= 365) {
-    if (has('HIELO')) return 'johto_helada_2';
-    if (has('FUEGO')) return 'johto_volcan_2';
-    if (has('PSÍQUICO') || has('SINIESTRO') || has('HADA') || has('LUCHA')) return 'johto_cantera_2';
-    if (has('ROCA') || has('TIERRA')) return 'johto_volcan_2';
-    if (has('AGUA') || has('ELÉCTRICO')) return 'johto_laguna_2';
-    return 'johto_bosque_2';
+    if (has('HIELO') || has('DRAGÓN')) return 'hoenn_glaciar_abismo_2';
+    if (has('FANTASMA')) return 'hoenn_monte_pirico_2';
+    if (has('PSÍQUICO') || has('ACERO')) return 'hoenn_ciudadela_astral_2';
+    if (has('FUEGO') || has('ROCA') || has('TIERRA')) return 'hoenn_volcan_ceniza_2';
+    if (has('AGUA')) return 'hoenn_estuario_coral_2';
+    if (has('NORMAL') || has('VOLADOR')) return 'hoenn_pradera_viento_2';
+    return 'hoenn_espesura_verde_2';
   }
-  if (has('PSÍQUICO') || has('FANTASMA')) return 'johto_jardin_mistico_1';
-  if (has('FUEGO')) return 'johto_cueva_1';
-  if (has('ROCA') || has('TIERRA') || has('LUCHA')) return 'johto_sierra_roca';
-  if (has('AGUA') || has('ELÉCTRICO')) return 'johto_arroyo_1';
-  if (has('NORMAL') || has('VOLADOR') || has('HADA')) return 'johto_sendero_1';
-  return 'johto_valle_1';
+  if (has('HIELO') || has('DRAGÓN')) return 'hoenn_cueva_cardumen_1';
+  if (has('FANTASMA') || has('PSÍQUICO')) return 'hoenn_torre_espectral_1';
+  if (has('ELÉCTRICO')) return 'hoenn_central_dinamo_1';
+  if (has('ROCA') || has('TIERRA') || has('LUCHA')) return 'hoenn_desierto_roca_1';
+  if (has('FUEGO') || has('SINIESTRO') || has('VENENO')) return 'hoenn_senda_ceniza_1';
+  if (has('AGUA')) return 'hoenn_costa_azul_1';
+  if (has('NORMAL') || has('VOLADOR') || has('HADA')) return 'hoenn_ruta_brisa_1';
+  return 'hoenn_bosque_petalia_1';
 }
 
 const ZONE_LEVEL_BANDS: Record<string, [number, number]> = {
@@ -774,6 +889,28 @@ const ZONE_LEVEL_BANDS: Record<string, [number, number]> = {
   johto_bastion_3: [198, 212],
   johto_cumbre_titan: [206, 220],
 
+  hoenn_bosque_petalia_1: [220, 232],
+  hoenn_ruta_brisa_1: [224, 236],
+  hoenn_costa_azul_1: [228, 240],
+  hoenn_senda_ceniza_1: [232, 244],
+  hoenn_desierto_roca_1: [236, 248],
+  hoenn_central_dinamo_1: [238, 250],
+  hoenn_torre_espectral_1: [240, 254],
+  hoenn_cueva_cardumen_1: [242, 256],
+
+  hoenn_espesura_verde_2: [252, 266],
+  hoenn_pradera_viento_2: [256, 270],
+  hoenn_estuario_coral_2: [260, 274],
+  hoenn_volcan_ceniza_2: [264, 278],
+  hoenn_monte_pirico_2: [268, 282],
+  hoenn_ciudadela_astral_2: [272, 288],
+  hoenn_glaciar_abismo_2: [276, 290],
+
+  hoenn_selva_esmeralda_3: [284, 298],
+  hoenn_fosa_abismal_3: [288, 302],
+  hoenn_caldera_rubi_3: [294, 308],
+  hoenn_cumbre_meteoro_3: [304, 320],
+
   legend_articuno: [220, 235],
   legend_zapdos: [220, 235],
   legend_moltres: [220, 235],
@@ -785,6 +922,16 @@ const ZONE_LEVEL_BANDS: Record<string, [number, number]> = {
   legend_lugia: [238, 250],
   legend_ho_oh: [238, 250],
   legend_celebi: [225, 240],
+  legend_regirock: [260, 280],
+  legend_regice: [260, 280],
+  legend_registeel: [260, 280],
+  legend_latias: [275, 295],
+  legend_latios: [275, 295],
+  legend_kyogre: [295, 320],
+  legend_groudon: [295, 320],
+  legend_rayquaza: [310, 340],
+  legend_jirachi: [285, 310],
+  legend_deoxys: [310, 340],
 };
 
 function computeHuntLevel(zoneId: string, bst: number): number {
@@ -814,7 +961,7 @@ function buildDropsForPokemon(elements: ElementType[], bst: number): DropItemDef
 }
 
 export const POKEMON_LIST: PokemonSpeciesDef[] = (
-  rawGen12 as {
+  [...rawGen12, ...rawGen3] as {
     id: number;
     slug: string;
     name: string;
@@ -835,11 +982,14 @@ export const POKEMON_LIST: PokemonSpeciesDef[] = (
 
   const pSkills = ELEMENT_SKILLS_POOL[primary] ?? ELEMENT_SKILLS_POOL.NORMAL;
   const sSkills = ELEMENT_SKILLS_POOL[secondary] ?? ELEMENT_SKILLS_POOL.NORMAL;
+  const sigSkills = HOENN_SIGNATURE_SKILLS[raw.slug] ?? [];
   const skills: SkillDef[] = [
     pSkills[0],
+    ...sigSkills,
     pSkills[1],
     sSkills[0].id === pSkills[0].id ? ELEMENT_SKILLS_POOL.NORMAL[1] : sSkills[0],
     pSkills[2],
+    ...(pSkills[3] ? [pSkills[3]] : []),
     ELEMENT_SKILLS_POOL.NORMAL[0],
     ELEMENT_SKILLS_POOL.NORMAL[2],
   ].filter((v, i, arr) => arr.findIndex((x) => x.id === v.id) === i);
@@ -851,7 +1001,7 @@ export const POKEMON_LIST: PokemonSpeciesDef[] = (
     dexNum: `#${String(raw.id).padStart(3, '0')}`,
     slug: raw.slug,
     name: raw.name,
-    gen: raw.id <= 151 ? 1 : 2,
+    gen: raw.id <= 151 ? 1 : raw.id <= 251 ? 2 : 3,
     isLegendary: LEGENDARY_IDS.has(raw.id),
     elements,
     bst,
@@ -2569,10 +2719,335 @@ export const HUNT_ZONES: HuntZoneDef[] = [
     ...makeVolcanicLayout('j_cumbre17_chest', 'Cofre Cumbre Titán'),
   },
 
+  // --- HOENN (GEN 3 · Nv 220–320 · Requiere Entrenador Nv. 180 · Organizado por etapa, tipo y clase) ---
+  {
+    id: 'hoenn_bosque_petalia_1',
+    order: 40,
+    name: 'BOSQUE PETALIA · HOENN 1',
+    subtitle: 'Desbloqueo Nv. 180 · Planta y Bicho Básicos (Nv. 220–232)',
+    region: 'Hoenn',
+    biome: 'meadow',
+    requiredPlayerLevel: 180,
+    stageLabel: 'Etapa 1 · Planta/Bicho',
+    zoneTypes: ['PLANTA', 'BICHO'],
+    curatedSlugs: ZONE_CURATED_ROSTERS.hoenn_bosque_petalia_1,
+    minLevel: 220,
+    maxLevel: 232,
+    tierLabel: 'H1 · Nv 220–232',
+    featuredSlug: 'treecko',
+    ...makeMeadowLayout('h_petalia1_chest', 'Cofre Petalia Hoenn'),
+  },
+  {
+    id: 'hoenn_ruta_brisa_1',
+    order: 41,
+    name: 'RUTA VERDEGAL · HOENN 2',
+    subtitle: 'Desbloqueo Nv. 180 · Normal, Volador y Hada Básicos (Nv. 224–236)',
+    region: 'Hoenn',
+    biome: 'meadow',
+    requiredPlayerLevel: 180,
+    stageLabel: 'Etapa 1 · Normal/Volador',
+    zoneTypes: ['NORMAL', 'VOLADOR', 'HADA'],
+    curatedSlugs: ZONE_CURATED_ROSTERS.hoenn_ruta_brisa_1,
+    minLevel: 224,
+    maxLevel: 236,
+    tierLabel: 'H2 · Nv 224–236',
+    featuredSlug: 'taillow',
+    ...makeMeadowLayout('h_brisa1_chest', 'Cofre Verdegal Hoenn'),
+  },
+  {
+    id: 'hoenn_costa_azul_1',
+    order: 42,
+    name: 'COSTA PORTUAL · HOENN 3',
+    subtitle: 'Desbloqueo Nv. 180 · Agua Básicos de Hoenn (Nv. 228–240)',
+    region: 'Hoenn',
+    biome: 'water',
+    requiredPlayerLevel: 180,
+    stageLabel: 'Etapa 1 · Agua',
+    zoneTypes: ['AGUA'],
+    curatedSlugs: ZONE_CURATED_ROSTERS.hoenn_costa_azul_1,
+    minLevel: 228,
+    maxLevel: 240,
+    tierLabel: 'H3 · Nv 228–240',
+    featuredSlug: 'mudkip',
+    ...makeWaterLayout('h_costa1_chest', 'Cofre Portual Hoenn'),
+  },
+  {
+    id: 'hoenn_senda_ceniza_1',
+    order: 43,
+    name: 'SENDA ÍGNEA · HOENN 4',
+    subtitle: 'Desbloqueo Nv. 180 · Fuego, Siniestro y Veneno Básicos (Nv. 232–244)',
+    region: 'Hoenn',
+    biome: 'volcanic',
+    requiredPlayerLevel: 180,
+    stageLabel: 'Etapa 1 · Fuego',
+    zoneTypes: ['FUEGO', 'SINIESTRO', 'VENENO'],
+    curatedSlugs: ZONE_CURATED_ROSTERS.hoenn_senda_ceniza_1,
+    minLevel: 232,
+    maxLevel: 244,
+    tierLabel: 'H4 · Nv 232–244',
+    featuredSlug: 'torchic',
+    ...makeVolcanicLayout('h_senda1_chest', 'Cofre Ígneo Hoenn'),
+  },
+  {
+    id: 'hoenn_desierto_roca_1',
+    order: 44,
+    name: 'DESIERTO ESPIRAL · HOENN 5',
+    subtitle: 'Desbloqueo Nv. 180 · Roca, Tierra, Acero y Lucha Básicos (Nv. 236–248)',
+    region: 'Hoenn',
+    biome: 'autumn',
+    requiredPlayerLevel: 180,
+    stageLabel: 'Etapa 1 · Roca/Tierra',
+    zoneTypes: ['ROCA', 'TIERRA', 'ACERO', 'LUCHA'],
+    curatedSlugs: ZONE_CURATED_ROSTERS.hoenn_desierto_roca_1,
+    minLevel: 236,
+    maxLevel: 248,
+    tierLabel: 'H5 · Nv 236–248',
+    featuredSlug: 'aron',
+    ...makeAutumnLayout('h_desierto1_chest', 'Cofre Desierto Hoenn'),
+  },
+  {
+    id: 'hoenn_central_dinamo_1',
+    order: 45,
+    name: 'MALVALONA DÍNAMO · HOENN 6',
+    subtitle: 'Desbloqueo Nv. 180 · Eléctrico de Hoenn (Electrike, Plusle, Minun) (Nv. 238–250)',
+    region: 'Hoenn',
+    biome: 'electric',
+    requiredPlayerLevel: 180,
+    stageLabel: 'Etapa 1 · Eléctrico',
+    zoneTypes: ['ELÉCTRICO'],
+    curatedSlugs: ZONE_CURATED_ROSTERS.hoenn_central_dinamo_1,
+    minLevel: 238,
+    maxLevel: 250,
+    tierLabel: 'H6 · Nv 238–250',
+    featuredSlug: 'electrike',
+    ...makeElectricLayout('h_dinamo1_chest', 'Cofre Malvalona Hoenn', 1),
+  },
+  {
+    id: 'hoenn_torre_espectral_1',
+    order: 46,
+    name: 'TORRE ASTRAL · HOENN 7',
+    subtitle: 'Desbloqueo Nv. 180 · Psíquico, Fantasma y Acero Básicos (Nv. 240–254)',
+    region: 'Hoenn',
+    biome: 'ghost',
+    requiredPlayerLevel: 180,
+    stageLabel: 'Etapa 1 · Psíquico/Fantasma',
+    zoneTypes: ['PSÍQUICO', 'FANTASMA', 'ACERO'],
+    curatedSlugs: ZONE_CURATED_ROSTERS.hoenn_torre_espectral_1,
+    minLevel: 240,
+    maxLevel: 254,
+    tierLabel: 'H7 · Nv 240–254',
+    featuredSlug: 'ralts',
+    ...makeGhostLayout('h_torre1_chest', 'Cofre Astral Hoenn', 1),
+  },
+  {
+    id: 'hoenn_cueva_cardumen_1',
+    order: 47,
+    name: 'CUEVA CARDUMEN · HOENN 8',
+    subtitle: 'Desbloqueo Nv. 180 · Hielo y Dragón Básicos (Snorunt, Spheal, Bagon) (Nv. 242–256)',
+    region: 'Hoenn',
+    biome: 'ice',
+    requiredPlayerLevel: 180,
+    stageLabel: 'Etapa 1 · Hielo/Dragón',
+    zoneTypes: ['HIELO', 'DRAGÓN'],
+    curatedSlugs: ZONE_CURATED_ROSTERS.hoenn_cueva_cardumen_1,
+    minLevel: 242,
+    maxLevel: 256,
+    tierLabel: 'H8 · Nv 242–256',
+    featuredSlug: 'spheal',
+    ...makeIceLayout('h_cardumen1_chest', 'Cofre Cardumen Hoenn'),
+  },
+  {
+    id: 'hoenn_espesura_verde_2',
+    order: 48,
+    name: 'ESPESURA ARBORADA · HOENN 9',
+    subtitle: 'Desbloqueo Nv. 180 · Planta, Bicho y Veneno Medianos (Nv. 252–266)',
+    region: 'Hoenn',
+    biome: 'autumn',
+    requiredPlayerLevel: 180,
+    stageLabel: 'Etapa 2 · Planta/Bicho',
+    zoneTypes: ['PLANTA', 'BICHO', 'VENENO'],
+    curatedSlugs: ZONE_CURATED_ROSTERS.hoenn_espesura_verde_2,
+    minLevel: 252,
+    maxLevel: 266,
+    tierLabel: 'H9 · Nv 252–266',
+    featuredSlug: 'grovyle',
+    ...makeAutumnLayout('h_espesura2_chest', 'Cofre Espesura Hoenn'),
+  },
+  {
+    id: 'hoenn_pradera_viento_2',
+    order: 49,
+    name: 'PRADERA VIENTO · HOENN 10',
+    subtitle: 'Desbloqueo Nv. 180 · Normal y Volador Medianos de Hoenn (Nv. 256–270)',
+    region: 'Hoenn',
+    biome: 'meadow',
+    requiredPlayerLevel: 180,
+    stageLabel: 'Etapa 2 · Normal/Volador',
+    zoneTypes: ['NORMAL', 'VOLADOR'],
+    curatedSlugs: ZONE_CURATED_ROSTERS.hoenn_pradera_viento_2,
+    minLevel: 256,
+    maxLevel: 270,
+    tierLabel: 'H10 · Nv 256–270',
+    featuredSlug: 'swellow',
+    ...makeMeadowLayout('h_pradera2_chest', 'Cofre Pradera Hoenn'),
+  },
+  {
+    id: 'hoenn_estuario_coral_2',
+    order: 50,
+    name: 'ARRECIFE CORAL · HOENN 11',
+    subtitle: 'Desbloqueo Nv. 180 · Agua Medianos (Marshtomp, Lombre, Sharpedo) (Nv. 260–274)',
+    region: 'Hoenn',
+    biome: 'water',
+    requiredPlayerLevel: 180,
+    stageLabel: 'Etapa 2 · Agua',
+    zoneTypes: ['AGUA'],
+    curatedSlugs: ZONE_CURATED_ROSTERS.hoenn_estuario_coral_2,
+    minLevel: 260,
+    maxLevel: 274,
+    tierLabel: 'H11 · Nv 260–274',
+    featuredSlug: 'marshtomp',
+    ...makeWaterLayout('h_coral2_chest', 'Cofre Coral Hoenn'),
+  },
+  {
+    id: 'hoenn_volcan_ceniza_2',
+    order: 51,
+    name: 'MONTE CENIZO · HOENN 12',
+    subtitle: 'Desbloqueo Nv. 180 · Fuego, Acero, Tierra y Siniestro Medianos (Nv. 264–278)',
+    region: 'Hoenn',
+    biome: 'volcanic',
+    requiredPlayerLevel: 180,
+    stageLabel: 'Etapa 2 · Fuego/Roca',
+    zoneTypes: ['FUEGO', 'ROCA', 'TIERRA', 'SINIESTRO'],
+    curatedSlugs: ZONE_CURATED_ROSTERS.hoenn_volcan_ceniza_2,
+    minLevel: 264,
+    maxLevel: 278,
+    tierLabel: 'H12 · Nv 264–278',
+    featuredSlug: 'combusken',
+    ...makeVolcanicLayout('h_cenizo2_chest', 'Cofre Cenizo Hoenn'),
+  },
+  {
+    id: 'hoenn_monte_pirico_2',
+    order: 52,
+    name: 'MONTE PÍRICO · HOENN 13',
+    subtitle: 'Desbloqueo Nv. 180 · Fantasma y Siniestro Medianos (Shedinja, Sableye, Banette, Dusclops) (Nv. 268–282)',
+    region: 'Hoenn',
+    biome: 'ghost',
+    requiredPlayerLevel: 180,
+    stageLabel: 'Etapa 2 · Espectral',
+    zoneTypes: ['FANTASMA', 'SINIESTRO', 'BICHO'],
+    curatedSlugs: ZONE_CURATED_ROSTERS.hoenn_monte_pirico_2,
+    minLevel: 268,
+    maxLevel: 282,
+    tierLabel: 'H13 · Nv 268–282',
+    featuredSlug: 'dusclops',
+    ...makeGhostLayout('h_pirico2_chest', 'Cofre Pírico Hoenn', 2),
+  },
+  {
+    id: 'hoenn_ciudadela_astral_2',
+    order: 53,
+    name: 'CIUDADELA ASTRAL · HOENN 14',
+    subtitle: 'Desbloqueo Nv. 180 · Psíquico, Hada, Acero y Lucha Medianos (Nv. 272–288)',
+    region: 'Hoenn',
+    biome: 'psychic',
+    requiredPlayerLevel: 180,
+    stageLabel: 'Etapa 2 · Psíquico/Acero',
+    zoneTypes: ['PSÍQUICO', 'HADA', 'ACERO', 'LUCHA'],
+    curatedSlugs: ZONE_CURATED_ROSTERS.hoenn_ciudadela_astral_2,
+    minLevel: 272,
+    maxLevel: 288,
+    tierLabel: 'H14 · Nv 272–288',
+    featuredSlug: 'kirlia',
+    ...makePsychicLayout('h_astral2_chest', 'Cofre Astral II Hoenn', 2),
+  },
+  {
+    id: 'hoenn_glaciar_abismo_2',
+    order: 54,
+    name: 'GLACIAR CARDUMEN · HOENN 15',
+    subtitle: 'Desbloqueo Nv. 180 · Hielo y Dragón Medianos (Sealeo, Shelgon, Glalie) (Nv. 276–290)',
+    region: 'Hoenn',
+    biome: 'ice',
+    requiredPlayerLevel: 180,
+    stageLabel: 'Etapa 2 · Hielo/Dragón',
+    zoneTypes: ['HIELO', 'DRAGÓN'],
+    curatedSlugs: ZONE_CURATED_ROSTERS.hoenn_glaciar_abismo_2,
+    minLevel: 276,
+    maxLevel: 290,
+    tierLabel: 'H15 · Nv 276–290',
+    featuredSlug: 'glalie',
+    ...makeIceLayout('h_glaciar2_chest', 'Cofre Glaciar Hoenn'),
+  },
+  {
+    id: 'hoenn_selva_esmeralda_3',
+    order: 55,
+    name: 'SELVA FORTALEZA · HOENN 16',
+    subtitle: 'Desbloqueo Nv. 180 · Planta y Bicho Evoluciones Finales (Nv. 284–298)',
+    region: 'Hoenn',
+    biome: 'meadow',
+    requiredPlayerLevel: 180,
+    stageLabel: 'Etapa 3 · Evoluciones',
+    zoneTypes: ['PLANTA', 'BICHO'],
+    curatedSlugs: ZONE_CURATED_ROSTERS.hoenn_selva_esmeralda_3,
+    minLevel: 284,
+    maxLevel: 298,
+    tierLabel: 'H16 · Nv 284–298',
+    featuredSlug: 'sceptile',
+    ...makeMeadowLayout('h_selva3_chest', 'Cofre Fortaleza Hoenn'),
+  },
+  {
+    id: 'hoenn_fosa_abismal_3',
+    order: 56,
+    name: 'FOSA PACÍFIS · HOENN 17',
+    subtitle: 'Desbloqueo Nv. 180 · Agua y Hielo Élite (Swampert, Milotic, Walrein) (Nv. 288–302)',
+    region: 'Hoenn',
+    biome: 'water',
+    requiredPlayerLevel: 180,
+    stageLabel: 'Etapa 3 · Agua/Hielo',
+    zoneTypes: ['AGUA', 'HIELO'],
+    curatedSlugs: ZONE_CURATED_ROSTERS.hoenn_fosa_abismal_3,
+    minLevel: 288,
+    maxLevel: 302,
+    tierLabel: 'H17 · Nv 288–302',
+    featuredSlug: 'milotic',
+    ...makeWaterLayout('h_fosa3_chest', 'Cofre Pacífis Hoenn'),
+  },
+  {
+    id: 'hoenn_caldera_rubi_3',
+    order: 57,
+    name: 'CALDERA RUBÍ · HOENN 18',
+    subtitle: 'Desbloqueo Nv. 180 · Fuego, Tierra, Roca y Lucha Élite (Blaziken, Camerupt, Hariyama) (Nv. 294–308)',
+    region: 'Hoenn',
+    biome: 'volcanic',
+    requiredPlayerLevel: 180,
+    stageLabel: 'Etapa 3 · Fuego/Tierra',
+    zoneTypes: ['FUEGO', 'TIERRA', 'ROCA', 'LUCHA'],
+    curatedSlugs: ZONE_CURATED_ROSTERS.hoenn_caldera_rubi_3,
+    minLevel: 294,
+    maxLevel: 308,
+    tierLabel: 'H18 · Nv 294–308',
+    featuredSlug: 'blaziken',
+    ...makeVolcanicLayout('h_rubi3_chest', 'Cofre Rubí Hoenn'),
+  },
+  {
+    id: 'hoenn_cumbre_meteoro_3',
+    order: 58,
+    name: 'CASCADA METEORO · HOENN 19',
+    subtitle: 'Desbloqueo Nv. 180 · Campeones de Hoenn (Gardevoir, Aggron, Salamence, Metagross) (Nv. 304–320)',
+    region: 'Hoenn',
+    biome: 'electric',
+    requiredPlayerLevel: 180,
+    stageLabel: 'Etapa 3 · Campeón Hoenn',
+    zoneTypes: ['ACERO', 'DRAGÓN', 'PSÍQUICO', 'ELÉCTRICO'],
+    curatedSlugs: ZONE_CURATED_ROSTERS.hoenn_cumbre_meteoro_3,
+    minLevel: 304,
+    maxLevel: 320,
+    tierLabel: 'H19 · Nv 304–320',
+    featuredSlug: 'salamence',
+    ...makeElectricLayout('h_meteoro3_chest', 'Cofre Meteoro Hoenn', 2),
+  },
+
   // --- LEGENDARIOS INDIVIDUALES (Requiere Entrenador Nv. 120 + Llave Maestra · Respawn 24h) ---
   {
     id: 'legend_articuno',
-    order: 40,
+    order: 59,
     name: 'GLACIAR DE ARTICUNO',
     subtitle: 'Santuario Helado · Jefe Legendario (Respawn 24h · Nv. 220–235)',
     region: 'Legendarios',
@@ -2592,7 +3067,7 @@ export const HUNT_ZONES: HuntZoneDef[] = [
   },
   {
     id: 'legend_zapdos',
-    order: 41,
+    order: 60,
     name: 'CENTRAL DE ZAPDOS',
     subtitle: 'Cámara Tormenta · Jefe Legendario (Respawn 24h · Nv. 220–235)',
     region: 'Legendarios',
@@ -2612,7 +3087,7 @@ export const HUNT_ZONES: HuntZoneDef[] = [
   },
   {
     id: 'legend_moltres',
-    order: 42,
+    order: 61,
     name: 'CRÁTER DE MOLTRES',
     subtitle: 'Caldera Solar · Jefe Legendario (Respawn 24h · Nv. 220–235)',
     region: 'Legendarios',
@@ -2632,7 +3107,7 @@ export const HUNT_ZONES: HuntZoneDef[] = [
   },
   {
     id: 'legend_mewtwo',
-    order: 43,
+    order: 62,
     name: 'NEXO DE MEWTWO',
     subtitle: 'Cámara Genética · Jefe Legendario (Respawn 24h · Nv. 235–250)',
     region: 'Legendarios',
@@ -2652,7 +3127,7 @@ export const HUNT_ZONES: HuntZoneDef[] = [
   },
   {
     id: 'legend_mew',
-    order: 44,
+    order: 63,
     name: 'CLARO DE MEW',
     subtitle: 'Santuario Ancestral · Jefe Legendario (Respawn 24h · Nv. 225–240)',
     region: 'Legendarios',
@@ -2672,7 +3147,7 @@ export const HUNT_ZONES: HuntZoneDef[] = [
   },
   {
     id: 'legend_raikou',
-    order: 45,
+    order: 64,
     name: 'MESETA DE RAIKOU',
     subtitle: 'Cima Relámpago · Jefe Legendario (Respawn 24h · Nv. 222–238)',
     region: 'Legendarios',
@@ -2692,7 +3167,7 @@ export const HUNT_ZONES: HuntZoneDef[] = [
   },
   {
     id: 'legend_entei',
-    order: 46,
+    order: 65,
     name: 'FORJA DE ENTEI',
     subtitle: 'Volcán Escarlata · Jefe Legendario (Respawn 24h · Nv. 222–238)',
     region: 'Legendarios',
@@ -2712,7 +3187,7 @@ export const HUNT_ZONES: HuntZoneDef[] = [
   },
   {
     id: 'legend_suicune',
-    order: 47,
+    order: 66,
     name: 'LAGO DE SUICUNE',
     subtitle: 'Manantial Cristalino · Jefe Legendario (Respawn 24h · Nv. 222–238)',
     region: 'Legendarios',
@@ -2732,7 +3207,7 @@ export const HUNT_ZONES: HuntZoneDef[] = [
   },
   {
     id: 'legend_lugia',
-    order: 48,
+    order: 67,
     name: 'ABISMO DE LUGIA',
     subtitle: 'Fosa Marina · Jefe Legendario (Respawn 24h · Nv. 238–250)',
     region: 'Legendarios',
@@ -2752,7 +3227,7 @@ export const HUNT_ZONES: HuntZoneDef[] = [
   },
   {
     id: 'legend_ho_oh',
-    order: 49,
+    order: 68,
     name: 'TORRE DE HO-OH',
     subtitle: 'Cumbre Arcoíris · Jefe Legendario (Respawn 24h · Nv. 238–250)',
     region: 'Legendarios',
@@ -2772,7 +3247,7 @@ export const HUNT_ZONES: HuntZoneDef[] = [
   },
   {
     id: 'legend_celebi',
-    order: 50,
+    order: 69,
     name: 'ALTAR DE CELEBI',
     subtitle: 'Bosque del Tiempo · Jefe Legendario (Respawn 24h · Nv. 225–240)',
     region: 'Legendarios',
@@ -2790,9 +3265,210 @@ export const HUNT_ZONES: HuntZoneDef[] = [
     featuredSlug: 'celebi',
     ...makeAutumnLayout('leg_celebi_chest', 'Cofre Temporal de Celebi'),
   },
+  // --- LEGENDARIOS HOENN (Requiere Entrenador Nv. 180 + Llave Maestra · Respawn 24h) ---
+  {
+    id: 'legend_regirock',
+    order: 70,
+    name: 'RUINAS DE REGIROCK',
+    subtitle: 'Cámara Pétrea · Jefe Legendario Hoenn (Respawn 24h · Nv. 260–280)',
+    region: 'Legendarios',
+    biome: 'autumn',
+    isLegendaryZone: true,
+    legendarySlug: 'regirock',
+    requiresMasterKey: true,
+    requiredPlayerLevel: 180,
+    stageLabel: 'Legendario · Roca',
+    zoneTypes: ['ROCA'],
+    curatedSlugs: ZONE_CURATED_ROSTERS.legend_regirock,
+    minLevel: 260,
+    maxLevel: 280,
+    tierLabel: 'Regirock · 24h',
+    featuredSlug: 'regirock',
+    ...makeAutumnLayout('leg_regirock_chest', 'Cofre Pétreo de Regirock'),
+  },
+  {
+    id: 'legend_regice',
+    order: 71,
+    name: 'CÁMARA DE REGICE',
+    subtitle: 'Tumba Glacial · Jefe Legendario Hoenn (Respawn 24h · Nv. 260–280)',
+    region: 'Legendarios',
+    biome: 'ice',
+    isLegendaryZone: true,
+    legendarySlug: 'regice',
+    requiresMasterKey: true,
+    requiredPlayerLevel: 180,
+    stageLabel: 'Legendario · Hielo',
+    zoneTypes: ['HIELO'],
+    curatedSlugs: ZONE_CURATED_ROSTERS.legend_regice,
+    minLevel: 260,
+    maxLevel: 280,
+    tierLabel: 'Regice · 24h',
+    featuredSlug: 'regice',
+    ...makeIceLayout('leg_regice_chest', 'Cofre Glacial de Regice'),
+  },
+  {
+    id: 'legend_registeel',
+    order: 72,
+    name: 'BÓVEDA DE REGISTEEL',
+    subtitle: 'Tumba Metálica · Jefe Legendario Hoenn (Respawn 24h · Nv. 260–280)',
+    region: 'Legendarios',
+    biome: 'electric',
+    isLegendaryZone: true,
+    legendarySlug: 'registeel',
+    requiresMasterKey: true,
+    requiredPlayerLevel: 180,
+    stageLabel: 'Legendario · Acero',
+    zoneTypes: ['ACERO'],
+    curatedSlugs: ZONE_CURATED_ROSTERS.legend_registeel,
+    minLevel: 260,
+    maxLevel: 280,
+    tierLabel: 'Registeel · 24h',
+    featuredSlug: 'registeel',
+    ...makeElectricLayout('leg_registeel_chest', 'Cofre Acero de Registeel', 2),
+  },
+  {
+    id: 'legend_latias',
+    order: 73,
+    name: 'ISLA SUR DE LATIAS',
+    subtitle: 'Santuario Eón · Jefe Legendario Hoenn (Respawn 24h · Nv. 275–295)',
+    region: 'Legendarios',
+    biome: 'psychic',
+    isLegendaryZone: true,
+    legendarySlug: 'latias',
+    requiresMasterKey: true,
+    requiredPlayerLevel: 180,
+    stageLabel: 'Legendario · Dragón/Psíquico',
+    zoneTypes: ['DRAGÓN', 'PSÍQUICO'],
+    curatedSlugs: ZONE_CURATED_ROSTERS.legend_latias,
+    minLevel: 275,
+    maxLevel: 295,
+    tierLabel: 'Latias · 24h',
+    featuredSlug: 'latias',
+    ...makePsychicLayout('leg_latias_chest', 'Cofre Eón de Latias', 1),
+  },
+  {
+    id: 'legend_latios',
+    order: 74,
+    name: 'ISLA NORTE DE LATIOS',
+    subtitle: 'Santuario Eón · Jefe Legendario Hoenn (Respawn 24h · Nv. 275–295)',
+    region: 'Legendarios',
+    biome: 'psychic',
+    isLegendaryZone: true,
+    legendarySlug: 'latios',
+    requiresMasterKey: true,
+    requiredPlayerLevel: 180,
+    stageLabel: 'Legendario · Dragón/Psíquico',
+    zoneTypes: ['DRAGÓN', 'PSÍQUICO'],
+    curatedSlugs: ZONE_CURATED_ROSTERS.legend_latios,
+    minLevel: 275,
+    maxLevel: 295,
+    tierLabel: 'Latios · 24h',
+    featuredSlug: 'latios',
+    ...makePsychicLayout('leg_latios_chest', 'Cofre Eón de Latios', 2),
+  },
+  {
+    id: 'legend_kyogre',
+    order: 75,
+    name: 'GRUTA ABISAL DE KYOGRE',
+    subtitle: 'Mar Primordial · Jefe Legendario Hoenn (Respawn 24h · Nv. 295–320)',
+    region: 'Legendarios',
+    biome: 'water',
+    isLegendaryZone: true,
+    legendarySlug: 'kyogre',
+    requiresMasterKey: true,
+    requiredPlayerLevel: 180,
+    stageLabel: 'Legendario · Agua',
+    zoneTypes: ['AGUA'],
+    curatedSlugs: ZONE_CURATED_ROSTERS.legend_kyogre,
+    minLevel: 295,
+    maxLevel: 320,
+    tierLabel: 'Kyogre · 24h',
+    featuredSlug: 'kyogre',
+    ...makeWaterLayout('leg_kyogre_chest', 'Cofre Zafiro de Kyogre'),
+  },
+  {
+    id: 'legend_groudon',
+    order: 76,
+    name: 'GRUTA TERRA DE GROUDON',
+    subtitle: 'Magma Primordial · Jefe Legendario Hoenn (Respawn 24h · Nv. 295–320)',
+    region: 'Legendarios',
+    biome: 'volcanic',
+    isLegendaryZone: true,
+    legendarySlug: 'groudon',
+    requiresMasterKey: true,
+    requiredPlayerLevel: 180,
+    stageLabel: 'Legendario · Tierra',
+    zoneTypes: ['TIERRA'],
+    curatedSlugs: ZONE_CURATED_ROSTERS.legend_groudon,
+    minLevel: 295,
+    maxLevel: 320,
+    tierLabel: 'Groudon · 24h',
+    featuredSlug: 'groudon',
+    ...makeVolcanicLayout('leg_groudon_chest', 'Cofre Rubí de Groudon'),
+  },
+  {
+    id: 'legend_rayquaza',
+    order: 77,
+    name: 'PILAR CELESTE DE RAYQUAZA',
+    subtitle: 'Cima Estratosférica · Jefe Legendario Hoenn (Respawn 24h · Nv. 310–340)',
+    region: 'Legendarios',
+    biome: 'meadow',
+    isLegendaryZone: true,
+    legendarySlug: 'rayquaza',
+    requiresMasterKey: true,
+    requiredPlayerLevel: 180,
+    stageLabel: 'Legendario · Dragón/Volador',
+    zoneTypes: ['DRAGÓN', 'VOLADOR'],
+    curatedSlugs: ZONE_CURATED_ROSTERS.legend_rayquaza,
+    minLevel: 310,
+    maxLevel: 340,
+    tierLabel: 'Rayquaza · 24h',
+    featuredSlug: 'rayquaza',
+    ...makeMeadowLayout('leg_rayquaza_chest', 'Cofre Celeste de Rayquaza'),
+  },
+  {
+    id: 'legend_jirachi',
+    order: 78,
+    name: 'COMETA DE JIRACHI',
+    subtitle: 'Santuario Milenario · Jefe Legendario Hoenn (Respawn 24h · Nv. 285–310)',
+    region: 'Legendarios',
+    biome: 'psychic',
+    isLegendaryZone: true,
+    legendarySlug: 'jirachi',
+    requiresMasterKey: true,
+    requiredPlayerLevel: 180,
+    stageLabel: 'Legendario · Acero/Psíquico',
+    zoneTypes: ['ACERO', 'PSÍQUICO'],
+    curatedSlugs: ZONE_CURATED_ROSTERS.legend_jirachi,
+    minLevel: 285,
+    maxLevel: 310,
+    tierLabel: 'Jirachi · 24h',
+    featuredSlug: 'jirachi',
+    ...makePsychicLayout('leg_jirachi_chest', 'Cofre Deseo de Jirachi', 1),
+  },
+  {
+    id: 'legend_deoxys',
+    order: 79,
+    name: 'CRÁTER DE DEOXYS',
+    subtitle: 'Isla Origen · Jefe Legendario Hoenn (Respawn 24h · Nv. 310–340)',
+    region: 'Legendarios',
+    biome: 'ghost',
+    isLegendaryZone: true,
+    legendarySlug: 'deoxys',
+    requiresMasterKey: true,
+    requiredPlayerLevel: 180,
+    stageLabel: 'Legendario · Psíquico',
+    zoneTypes: ['PSÍQUICO'],
+    curatedSlugs: ZONE_CURATED_ROSTERS.legend_deoxys,
+    minLevel: 310,
+    maxLevel: 340,
+    tierLabel: 'Deoxys · 24h',
+    featuredSlug: 'deoxys',
+    ...makeGhostLayout('leg_deoxys_chest', 'Cofre Origen de Deoxys', 2),
+  },
   {
     id: 'world_boss_arena',
-    order: 51,
+    order: 80,
     name: 'ARENA DEL BOSS MUNDIAL',
     subtitle: 'Evento Diario · Raid Cooperativa vs Boss Legendario Shiny',
     region: 'Legendarios',

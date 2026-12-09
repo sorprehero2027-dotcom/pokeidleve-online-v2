@@ -634,7 +634,7 @@ export const MissionsModal: React.FC<MissionsModalProps> = ({
                       COLECCIÓN REGIONAL & SHINY DEX · BONOS PERMANENTES
                     </div>
                     <div className="text-[11px] text-slate-300">
-                      Los bonos pasivos se activan automáticamente al alcanzar cada meta de Kanto, Johto o Shiny Dex.
+                      Los bonos pasivos se activan automáticamente al alcanzar cada meta de Kanto, Johto, Hoenn o Shiny Dex.
                     </div>
                   </div>
                   <div className="flex flex-wrap gap-1.5 text-[11px] font-mono-num font-extrabold">
@@ -652,7 +652,7 @@ export const MissionsModal: React.FC<MissionsModalProps> = ({
                     </span>
                   </div>
                 </div>
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-[11px]">
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-[11px]">
                   <div className="px-2.5 py-1.5 rounded-lg bg-slate-950/75 border border-cyan-500/30 flex items-center justify-between">
                     <span className="text-cyan-200 font-bold">Kanto</span>
                     <span className="font-mono-num font-extrabold text-white">
@@ -663,6 +663,12 @@ export const MissionsModal: React.FC<MissionsModalProps> = ({
                     <span className="text-emerald-200 font-bold">Johto</span>
                     <span className="font-mono-num font-extrabold text-white">
                       {collectionStats.johtoCount}/{collectionStats.johtoTotal}
+                    </span>
+                  </div>
+                  <div className="px-2.5 py-1.5 rounded-lg bg-slate-950/75 border border-sky-500/30 flex items-center justify-between">
+                    <span className="text-sky-200 font-bold">Hoenn</span>
+                    <span className="font-mono-num font-extrabold text-white">
+                      {collectionStats.hoennCount}/{collectionStats.hoennTotal}
                     </span>
                   </div>
                   <div className="px-2.5 py-1.5 rounded-lg bg-slate-950/75 border border-fuchsia-500/35 flex items-center justify-between">

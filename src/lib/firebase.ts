@@ -1,9 +1,14 @@
 import { initializeApp } from 'firebase/app';
 import {
+  createUserWithEmailAndPassword,
   getAuth,
   GoogleAuthProvider,
+  sendEmailVerification,
+  sendPasswordResetEmail,
+  signInWithEmailAndPassword,
   signInWithPopup,
   signOut,
+  updateProfile,
   User,
 } from 'firebase/auth';
 import { doc, getDocFromServer, getFirestore } from 'firebase/firestore';
@@ -83,6 +88,50 @@ export async function signInWithGooglePopup(): Promise<User> {
   return result.user;
 }
 
+export async function registerWithEmailPassword(
+  email: string,
+  password: string,
+  displayName: string
+): Promise<User> {
+  const cred = await createUserWithEmailAndPassword(auth, email, password);
+  const cleanName = displayName.trim().slice(0, 16);
+  if (cleanName) {
+    try {
+      await updateProfile(cred.user, { displayName: cleanName });
+    } catch {
+      // non-fatal if profile update lags
+    }
+  }
+  await sendEmailVerification(cred.user);
+  return cred.user;
+}
+
+export async function signInWithEmailPassword(
+  email: string,
+  password: string
+): Promise<User> {
+  const cred = await signInWithEmailAndPassword(auth, email, password);
+  return cred.user;
+}
+
+export async function resendVerificationEmailForCurrentUser(): Promise<void> {
+  if (!auth.currentUser) {
+    throw new Error('No hay sesión activa para reenviar el correo.');
+  }
+  await sendEmailVerification(auth.currentUser);
+}
+
+export async function reloadCurrentAuthUser(): Promise<User | null> {
+  if (!auth.currentUser) return null;
+  await auth.currentUser.reload();
+  return auth.currentUser;
+}
+
+export async function sendCloudPasswordReset(email: string): Promise<void> {
+  await sendPasswordResetEmail(auth, email.trim());
+}
+
 export async function signOutFirebase(): Promise<void> {
   await signOut(auth);
 }
+
