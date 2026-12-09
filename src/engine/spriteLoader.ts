@@ -61,6 +61,9 @@ import doctorMaleSheetSrc from '../assets/images/doctor_male_sheet_1796790230808
 import doctorFemaleSheetSrc from '../assets/images/doctor_female_sheet_1796790230299.jpg';
 import brawlerMaleSheetSrc from '../assets/images/brawler_male_sheet_1796790234738.jpg';
 import brawlerFemaleSheetSrc from '../assets/images/brawler_female_sheet_1796790234701.jpg';
+import santaClausNpcSrc from '../assets/images/santa_claus_npc_1796794374941.jpg';
+import christmasSleighPropSrc from '../assets/images/christmas_sleigh_prop_1796794375462.jpg';
+import welcomeBetaBgSrc from '../assets/images/welcome_beta_v2_bg_1796791579524.jpg';
 
 export interface Rect {
   x: number;
@@ -1256,7 +1259,15 @@ function paintTailoredOutfitFrame(
         continue;
       }
 
-      const isBlueCloak = b > r + 14 && b > g + 6 && y >= anat.minY + spriteH * 0.25;
+      const inEyeBox =
+        facing !== 'up' &&
+        y < anat.minY + spriteH * 0.225 &&
+        Math.abs(x - anat.headCenterX) <= 8;
+      const isBlueCloak =
+        !inEyeBox &&
+        y >= anat.minY + spriteH * 0.18 &&
+        ((b > r + 10 && b > g + 4) ||
+          (b >= r + 5 && b >= g + 2 && lum < 130 && r < 115));
       const isBrownTunic =
         r > b + 12 &&
         r > 65 &&
@@ -1319,57 +1330,175 @@ function paintTailoredOutfitFrame(
     }
   }
 
+  // Step 1b: Catch residual shaded dark-navy / blue-grey cape collar tips touching already recolored cloak pixels
+  const collarTopY = Math.max(0, Math.floor(anat.minY + spriteH * 0.17));
+  const collarBotY = Math.min(h - 1, Math.ceil(anat.minY + spriteH * 0.46));
+  const extraCloak: number[] = [];
+  for (let y = collarTopY; y <= collarBotY; y++) {
+    for (let x = 1; x < w - 1; x++) {
+      const cellIdx = y * w + x;
+      if (cloakMask[cellIdx]) continue;
+      const idx = cellIdx * 4;
+      if (d[idx + 3] < 25) continue;
+      const r = d[idx];
+      const g = d[idx + 1];
+      const b = d[idx + 2];
+      const lum = 0.299 * r + 0.587 * g + 0.114 * b;
+      const isSkin =
+        r > g + 14 &&
+        g >= b &&
+        b >= 58 &&
+        r >= 150 &&
+        !(r > 205 && g > 195 && b > 190);
+      if (isSkin) continue;
+      const inEyeBox =
+        facing !== 'up' &&
+        y < anat.minY + spriteH * 0.225 &&
+        Math.abs(x - anat.headCenterX) <= 8;
+      if (inEyeBox) continue;
+
+      if (b > r + 2 && b >= g && lum < 145) {
+        let touchesCloak = false;
+        for (let dy = -2; dy <= 2 && !touchesCloak; dy++) {
+          const ny = y + dy;
+          if (ny < 0 || ny >= h) continue;
+          for (let dx = -2; dx <= 2; dx++) {
+            const nx = x + dx;
+            if (nx < 0 || nx >= w) continue;
+            if (cloakMask[ny * w + nx]) {
+              touchesCloak = true;
+              break;
+            }
+          }
+        }
+        if (touchesCloak) extraCloak.push(cellIdx);
+      }
+    }
+  }
+  for (const cellIdx of extraCloak) {
+    const idx = cellIdx * 4;
+    const lum = 0.299 * d[idx] + 0.587 * d[idx + 1] + 0.114 * d[idx + 2];
+    cloakMask[cellIdx] = 1;
+    if (outfit === 'royal') {
+      d[idx] = clampByte(lum * 1.48 + 56);
+      d[idx + 1] = clampByte(lum * 0.2 + 6);
+      d[idx + 2] = clampByte(lum * 0.3 + 18);
+    } else if (outfit === 'tuxedo') {
+      d[idx] = clampByte(lum * 0.28 + 10);
+      d[idx + 1] = clampByte(lum * 0.3 + 12);
+      d[idx + 2] = clampByte(lum * 0.36 + 16);
+    } else if (outfit === 'knight') {
+      d[idx] = clampByte(lum * 1.38 + 44);
+      d[idx + 1] = clampByte(lum * 0.24 + 8);
+      d[idx + 2] = clampByte(lum * 0.24 + 8);
+    }
+  }
+
   void cloakMask;
   void tunicMask;
   void bootMask;
 
   ctx.putImageData(imgData, 0, 0);
 
-  // Step 2: Cleanly anchored Headgear & Uniform accents on existing hero sprite
+  // Step 2: Sculpted pixel-art Royal Crown & Queen Tiara headgear
   const isSide = facing === 'left' || facing === 'right';
   const dirShift = facing === 'left' ? -2 : facing === 'right' ? 2 : 0;
 
-  const outlinedBox = (
-    bx: number,
-    by: number,
-    bw: number,
-    bh: number,
-    fill: string,
-    outline = '#0f172a'
-  ) => {
-    ctx.fillStyle = outline;
-    ctx.fillRect(bx - 1, by - 1, bw + 2, bh + 2);
-    ctx.fillStyle = fill;
-    ctx.fillRect(bx, by, bw, bh);
+  const hcx = anat.headCenterX + (isSide ? Math.sign(dirShift) : 0);
+  const hy = Math.max(10, anat.headTopY + 1);
+
+  const px = (rx: number, ry: number, rw: number, rh: number, color: string) => {
+    ctx.fillStyle = color;
+    ctx.fillRect(Math.round(rx), Math.round(ry), Math.round(rw), Math.round(rh));
   };
 
-  const hcx = anat.headCenterX + (isSide ? Math.sign(dirShift) : 0);
-  const hy = Math.max(9, anat.headTopY + 1);
-
   if (outfit === 'royal') {
-    const cw = isSide ? 11 : 14;
-    const cxLeft = hcx - Math.floor(cw / 2);
+    const outline = '#3b1606';
+    const goldShadow = '#b45309';
+    const goldMid = '#f59e0b';
+    const goldBright = '#fde047';
+    const goldTip = '#fef9c3';
+    const velvetDark = '#7f1d1d';
+    const velvetBright = '#dc2626';
+
     if (gender === 'male') {
-      outlinedBox(cxLeft, hy - 4, cw, 4, '#fbbf24', '#451a03');
-      outlinedBox(cxLeft, hy - 8, 3, 4, '#fbbf24', '#451a03');
-      outlinedBox(hcx - 1, hy - 9, 3, 5, '#fbbf24', '#451a03');
-      outlinedBox(cxLeft + cw - 3, hy - 8, 3, 4, '#fbbf24', '#451a03');
-      ctx.fillStyle = '#fef08a';
-      ctx.fillRect(cxLeft + 1, hy - 7, 1, 2);
-      ctx.fillRect(hcx, hy - 8, 1, 3);
-      ctx.fillStyle = '#ef4444';
-      ctx.fillRect(hcx - 1, hy - 3, 2, 2);
-      ctx.fillStyle = '#38bdf8';
-      ctx.fillRect(cxLeft + 1, hy - 3, 2, 2);
-      ctx.fillRect(cxLeft + cw - 3, hy - 3, 2, 2);
+      const halfW = isSide ? 6 : 8;
+      const baseLeft = hcx - halfW;
+      const crownW = halfW * 2;
+      const baseY = hy - 1;
+
+      // Dark pixel outline silhouette
+      px(baseLeft - 1, baseY - 4, crownW + 2, 5, outline);
+      px(baseLeft, baseY - 6, crownW, 3, outline);
+      // 3 visible prongs in side view, 5-point contoured silhouette in front/back view
+      px(baseLeft - 1, baseY - 9, 4, 5, outline);
+      px(hcx + halfW - 3, baseY - 9, 4, 5, outline);
+      px(hcx - 2, baseY - 11, 4, 7, outline);
+      if (!isSide) {
+        px(hcx - 5, baseY - 9, 3, 4, outline);
+        px(hcx + 2, baseY - 9, 3, 4, outline);
+      }
+
+      // Royal crimson velvet interior cap peeking behind golden spires
+      px(baseLeft + 2, baseY - 7, crownW - 4, 3, velvetDark);
+      px(baseLeft + 3, baseY - 6, crownW - 6, 2, velvetBright);
+
+      // Sculpted metallic gold base band (beveled rim + warm underside shadow)
+      px(baseLeft, baseY - 4, crownW, 4, goldMid);
+      px(baseLeft, baseY - 1, crownW, 1, goldShadow);
+      px(baseLeft + 1, baseY - 4, crownW - 2, 1, goldBright);
+
+      // Sculpted prongs & pearl-gold finials
+      px(baseLeft, baseY - 8, 2, 4, goldMid);
+      px(baseLeft, baseY - 8, 1, 2, goldTip);
+
+      px(hcx + halfW - 2, baseY - 8, 2, 4, goldMid);
+      px(hcx + halfW - 2, baseY - 8, 1, 2, goldTip);
+
+      if (!isSide) {
+        px(hcx - 4, baseY - 8, 2, 4, goldBright);
+        px(hcx + 2, baseY - 8, 2, 4, goldBright);
+      }
+
+      // Tall regal centerpiece fleur-de-lis crest
+      px(hcx - 1, baseY - 10, 2, 6, goldMid);
+      px(hcx - 1, baseY - 10, 1, 3, goldTip);
+      px(hcx, baseY - 9, 1, 3, goldBright);
+
+      // Faceted Ruby Center Gem + Sapphire / Emerald Side Jewels
+      px(hcx - 1, baseY - 3, 2, 2, '#dc2626');
+      px(hcx - 1, baseY - 3, 1, 1, '#fecaca');
+      px(baseLeft + 2, baseY - 3, 2, 2, '#0284c7');
+      px(baseLeft + 2, baseY - 3, 1, 1, '#bae6fd');
+      px(hcx + halfW - 4, baseY - 3, 2, 2, '#059669');
+      px(hcx + halfW - 4, baseY - 3, 1, 1, '#a7f3d0');
     } else {
-      outlinedBox(cxLeft + 1, hy - 3, cw - 2, 3, '#fde047', '#451a03');
-      outlinedBox(hcx - 1, hy - 8, 2, 5, '#fde047', '#451a03');
-      ctx.fillStyle = '#fde047';
-      ctx.fillRect(cxLeft + 2, hy - 6, 2, 3);
-      ctx.fillRect(cxLeft + cw - 4, hy - 6, 2, 3);
-      ctx.fillStyle = '#ec4899';
-      ctx.fillRect(hcx - 1, hy - 3, 2, 2);
+      const halfW = isSide ? 5 : 7;
+      const baseLeft = hcx - halfW;
+      const crownW = halfW * 2;
+      const baseY = hy - 1;
+
+      // Delicate arched tiara pixel outline
+      px(baseLeft - 1, baseY - 3, crownW + 2, 4, outline);
+      px(baseLeft + 1, baseY - 6, crownW - 2, 4, outline);
+      px(hcx - 2, baseY - 9, 4, 6, outline);
+
+      // Filigree gold band & curved side crests
+      px(baseLeft, baseY - 3, crownW, 3, goldMid);
+      px(baseLeft, baseY - 1, crownW, 1, goldShadow);
+      px(baseLeft + 2, baseY - 5, crownW - 4, 2, goldBright);
+
+      // Center spire + pearl tips
+      px(hcx - 1, baseY - 8, 2, 5, goldBright);
+      px(hcx - 1, baseY - 8, 1, 2, goldTip);
+      px(baseLeft + 2, baseY - 6, 1, 1, goldTip);
+      px(hcx + halfW - 3, baseY - 6, 1, 1, goldTip);
+
+      // Rose-crystal centerpiece + aqua pearl flanks
+      px(hcx - 1, baseY - 3, 2, 2, '#ec4899');
+      px(hcx - 1, baseY - 3, 1, 1, '#fbcfe8');
+      px(baseLeft + 2, baseY - 2, 1, 1, '#38bdf8');
+      px(hcx + halfW - 3, baseY - 2, 1, 1, '#38bdf8');
     }
   }
 
@@ -2255,7 +2384,14 @@ export interface LoadedGameAssets {
   sanctuary: HTMLCanvasElement;
   buildings: Record<'house_wood' | 'house_brick' | 'house_cottage' | 'church', HTMLCanvasElement>;
   props: Record<
-    'stall' | 'well' | 'signpost' | 'campfire' | 'chest' | 'barrels' | 'pier_lantern',
+    | 'stall'
+    | 'well'
+    | 'signpost'
+    | 'campfire'
+    | 'chest'
+    | 'barrels'
+    | 'pier_lantern'
+    | 'christmas_sleigh',
     HTMLCanvasElement
   >;
   stamps: Record<BiomeStampKind, HTMLCanvasElement>;
@@ -2340,7 +2476,9 @@ export interface LoadedGameAssets {
     healer: HTMLCanvasElement;
     shopkeeper: HTMLCanvasElement;
     professions: HTMLCanvasElement;
+    santaClaus: HTMLCanvasElement;
   };
+  welcomeBetaBgUrl: string;
   heroSprites: Record<CharacterGender, DirectionalSpriteSet>;
   heroPortraitUrls: Record<CharacterGender, string>;
   heroOutfitSprites: Record<TrainerOutfitId, Record<CharacterGender, DirectionalSpriteSet>>;
@@ -2869,6 +3007,9 @@ export function loadAllGameAssets(
       doctorFemaleSheetSrc,
       brawlerMaleSheetSrc,
       brawlerFemaleSheetSrc,
+      santaClausNpcSrc,
+      christmasSleighPropSrc,
+      welcomeBetaBgSrc,
       ...Object.values(ASSET_URLS.trees),
     ];
     const progressState = { done: 0, total: assetUrls.length };
@@ -2987,8 +3128,14 @@ export function loadAllGameAssets(
       doctorFemaleWalkImg,
       brawlerMaleWalkImg,
       brawlerFemaleWalkImg,
+      santaClausNpcImg,
+      christmasSleighPropImg,
+      welcomeBetaBgImg,
       ...treeImgs
     ] = await Promise.all(assetUrls.map((url) => trackImg(url, progressState)));
+    if (typeof welcomeBetaBgImg.decode === 'function') {
+      welcomeBetaBgImg.decode().catch(() => {});
+    }
     onProgress?.(96);
 
     const buildings = {
@@ -3167,6 +3314,38 @@ export function loadAllGameAssets(
 
     const pw = Math.floor(townPropsImg.width / 3);
     const ph = Math.floor(townPropsImg.height / 3);
+    const extractChristmasSleigh = (srcImg: HTMLImageElement): HTMLCanvasElement => {
+      const base = extractCellWithTransparentBg(srcImg, 0, 0, srcImg.width, srcImg.height, 232, {
+        defringePasses: 2,
+        cleanInteriorPockets: false,
+      });
+      const w = base.width;
+      const h = base.height;
+      const ctx = base.getContext('2d')!;
+      const imgData = ctx.getImageData(0, 0, w, h);
+      const d = imgData.data;
+
+      // Clear enclosed pure-white gaps under sleigh runners & front armrest while keeping wrapped gifts & snow ribbons crisp
+      for (let y = 0; y < h; y++) {
+        for (let x = 0; x < w; x++) {
+          const p = (y * w + x) * 4;
+          if (d[p + 3] === 0) continue;
+          const inRunnerPocket = y >= h * 0.59;
+          const inFrontArmPocket = x < w * 0.46 && y >= h * 0.34;
+          if (!inRunnerPocket && !inFrontArmPocket) continue;
+          const r = d[p];
+          const g = d[p + 1];
+          const b = d[p + 2];
+          const maxDiff = Math.max(Math.abs(r - g), Math.abs(g - b), Math.abs(r - b));
+          if (r >= 224 && g >= 224 && b >= 224 && maxDiff < 24) {
+            d[p + 3] = 0;
+          }
+        }
+      }
+      ctx.putImageData(imgData, 0, 0);
+      return base;
+    };
+
     const props = {
       stall: extractCellWithTransparentBg(townPropsImg, 0, 0, pw, ph, 232),
       well: extractCellWithTransparentBg(townPropsImg, pw, 0, pw, ph, 230, {
@@ -3179,6 +3358,7 @@ export function loadAllGameAssets(
       chest: extractCellWithTransparentBg(townPropsImg, pw * 2, ph, pw, ph, 232),
       barrels: extractCellWithTransparentBg(townPropsImg, 0, ph * 2, pw, ph, 232),
       pier_lantern: extractCellWithTransparentBg(townPropsImg, pw * 2, ph * 2, pw, ph, 232),
+      christmas_sleigh: extractChristmasSleigh(christmasSleighPropImg),
     };
 
     // Slice 3x2 Items sheet (5 Poké Balls + Potion) + 80% Super Potion
@@ -3292,6 +3472,21 @@ export function loadAllGameAssets(
         { enhanceLighting: false, clearOuterPockets: true }
       ),
       professions: createProfessionsMasterNpc(heroCharsImg),
+      santaClaus: retouchHeroWalkFrame(
+        extractCellWithTransparentBg(
+          santaClausNpcImg,
+          0,
+          0,
+          santaClausNpcImg.width,
+          santaClausNpcImg.height,
+          230,
+          {
+            defringePasses: 2,
+            cleanInteriorPockets: false,
+          }
+        ),
+        { enhanceLighting: false, clearOuterPockets: false }
+      ),
     };
 
     const heroSprites: Record<CharacterGender, DirectionalSpriteSet> = {
@@ -3594,6 +3789,8 @@ export function loadAllGameAssets(
       shopkeeper: characters.shopkeeper.toDataURL('image/png'),
       stall: props.stall.toDataURL('image/png'),
       chest: props.chest.toDataURL('image/png'),
+      santa_claus: characters.santaClaus.toDataURL('image/png'),
+      christmas_sleigh: props.christmas_sleigh.toDataURL('image/png'),
     };
 
     // Slice 3x3 Evolution Stones normalized to uniform 96x96 square icons
@@ -4671,6 +4868,7 @@ export function loadAllGameAssets(
       professionIconUrls,
       dockIconUrls,
       characters,
+      welcomeBetaBgUrl: welcomeBetaBgSrc,
       heroSprites,
       heroPortraitUrls,
       heroOutfitSprites,

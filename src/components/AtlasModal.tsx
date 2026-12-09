@@ -297,13 +297,21 @@ export const AtlasModal: React.FC<AtlasModalProps> = ({
           <div className="relative z-10 flex items-center gap-2.5">
             <div
               className={`font-mono-num px-3 py-1 rounded-lg border text-xs font-bold flex items-center gap-1.5 ${
-                playerLevel >= 120
+                playerLevel >= 180
                   ? 'bg-emerald-950/90 border-emerald-400 text-emerald-200'
-                  : 'bg-slate-950/90 border-cyan-500/50 text-cyan-200'
+                  : playerLevel >= 120
+                    ? 'bg-sky-950/90 border-sky-400 text-sky-200'
+                    : 'bg-slate-950/90 border-cyan-500/50 text-cyan-200'
               }`}
-              title="Alcanza Entrenador Nv. 120 en Kanto para desbloquear Johto (Gen 2)"
+              title="Alcanza Entrenador Nv. 120 para Johto y Nv. 180 para Hoenn (Gen 3)"
             >
-              <span>Entrenador Nv. {playerLevel}/120</span>
+              <span>
+                {playerLevel >= 180
+                  ? `Entrenador Nv. ${playerLevel} · Hoenn Abierto`
+                  : playerLevel >= 120
+                    ? `Entrenador Nv. ${playerLevel}/180 (Hoenn)`
+                    : `Entrenador Nv. ${playerLevel}/120 (Johto)`}
+              </span>
             </div>
             <div
               className={`font-mono-num px-3 py-1 rounded-lg border text-xs font-bold flex items-center gap-1.5 ${
@@ -555,7 +563,7 @@ export const AtlasModal: React.FC<AtlasModalProps> = ({
                 </span>
                 <span className="text-slate-300 ml-2">
                   {playerLevel >= 180
-                    ? 'Caza los 135 Pokémon de 3ª Generación agrupados por etapa y clase desde Nv. 220 hasta Nv. 320.'
+                    ? 'Caza las 125 especies de 3ª Generación en rutas H1–H19 (Nv. 220–320) y sus 10 Legendarios en Santuarios.'
                     : 'Entrena en Johto (Nv. 120–220) para alcanzar Nv. 180 y abrir las rutas de Hoenn.'}
                 </span>
               </div>

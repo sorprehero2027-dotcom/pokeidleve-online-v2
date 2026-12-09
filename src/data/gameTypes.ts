@@ -137,6 +137,7 @@ export type ModalId =
   | 'wiki'
   | 'world_boss'
   | 'professions'
+  | 'santa_event'
   | 'vote'
   | 'settings';
 
@@ -387,6 +388,12 @@ export interface WorldPropPlacement {
     | 'healer_npc'
     | 'shop_npc'
     | 'professions_npc'
+    | 'santa_claus'
+    | 'christmas_sleigh'
+    | 'reindeer_pokemon'
+    | 'bench'
+    | 'mini_bonfire'
+    | 'street_lamp'
     | 'house_wood'
     | 'house_brick'
     | 'house_cottage'
@@ -394,7 +401,7 @@ export interface WorldPropPlacement {
   x: number;
   y: number;
   label?: string;
-  action?: 'heal' | 'shop' | 'chest' | 'professions';
+  action?: 'heal' | 'shop' | 'chest' | 'professions' | 'santa_event' | 'sit_bench';
 }
 
 export interface GroundPatchPlacement {

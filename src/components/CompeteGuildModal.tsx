@@ -2702,7 +2702,7 @@ export const CompeteGuildModal: React.FC<CompeteGuildModalProps> = ({
                       <div className="flex items-center justify-between gap-2">
                         <h3 className="font-display font-extrabold text-sm text-cyan-200">
                           {isCloudSession
-                            ? `CLANES REALES EN LA NUBE (HASTA ${CLAN_MAX_MEMBERS} MIEMBROS)`
+                            ? `CLANES REALES (HASTA ${CLAN_MAX_MEMBERS} MIEMBROS)`
                             : `CLANES DE PRÁCTICA (HASTA ${CLAN_MAX_MEMBERS} MIEMBROS)`}
                         </h3>
                         <span className="text-[11px] text-slate-400">
@@ -2712,7 +2712,7 @@ export const CompeteGuildModal: React.FC<CompeteGuildModalProps> = ({
 
                       {!isCloudSession && (
                         <div className="p-2.5 rounded-lg bg-amber-950/35 border border-amber-400/45 text-[11px] text-amber-200">
-                          Inicia sesión con Google o correo verificado para fundar y compartir un Clan real en la nube con otros jugadores.
+                          Inicia sesión con Google o correo verificado para fundar y compartir un Clan real con otros jugadores.
                         </div>
                       )}
 
@@ -2721,7 +2721,7 @@ export const CompeteGuildModal: React.FC<CompeteGuildModalProps> = ({
                           <div className="p-6 rounded-xl bg-[#0a2140] border border-cyan-500/35 text-center space-y-2">
                             <Shield className="w-8 h-8 text-cyan-400/70 mx-auto" />
                             <div className="font-display font-bold text-sm text-white">
-                              Aún no hay Clanes fundados en la nube
+                              Aún no hay Clanes fundados
                             </div>
                             <p className="text-xs text-slate-300 max-w-md mx-auto">
                               Al alcanzar Entrenador Nv.{CLAN_CREATE_MIN_LEVEL} podrás fundar el primer Clan real de PokeIdleVe e invitar a tus amigos por su nombre de entrenador.

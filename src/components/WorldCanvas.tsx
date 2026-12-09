@@ -56,7 +56,10 @@ export interface WorldCanvasProps {
   clanBadge?: { name: string; tag: string; emblem: ClanEmblemId } | null;
   onAutoTargetMonster: (uid: string) => void;
   onSelectMonster: (uid: string) => void;
-  onPropAction: (action: 'heal' | 'shop' | 'chest' | 'professions', propId: string) => void;
+  onPropAction: (
+    action: 'heal' | 'shop' | 'chest' | 'professions' | 'santa_event',
+    propId: string
+  ) => void;
   zoom: number;
   onZoomChange: (nextZoom: number) => void;
   playerName: string;
@@ -179,6 +182,16 @@ function isBlockedBuildingPos(z: HuntZoneDef, x: number, y: number): boolean {
         return true;
       }
     }
+    if (p.kind === 'christmas_sleigh') {
+      if (Math.abs(x - p.x) < 56 && y > p.y - 38 && y < p.y + 6) {
+        return true;
+      }
+    }
+    if (p.kind === 'mini_bonfire') {
+      if (Math.hypot(x - p.x, y - (p.y - 6)) < 22) {
+        return true;
+      }
+    }
   }
   return false;
 }
@@ -194,6 +207,134 @@ function isBlockedWaterPos(z: HuntZoneDef, a: LoadedGameAssets, x: number, y: nu
   }
   if (!inRiver) return false;
   return !isOnBridgeOrRoad(z, a, x, y);
+}
+
+interface SeatedLegPalette {
+  pants: string;
+  pantsShade: string;
+  boot: string;
+  bootSole: string;
+  glove?: string;
+}
+
+function getSeatedLegPalette(outfit: TrainerOutfitId, gender: CharacterGender): SeatedLegPalette {
+  switch (outfit) {
+    case 'royal':
+      return { pants: '#312e81', pantsShade: '#1e1b4b', boot: '#78350f', bootSole: '#fbbf24', glove: '#fef3c7' };
+    case 'tuxedo':
+      return { pants: '#18181b', pantsShade: '#09090b', boot: '#111827', bootSole: '#52525b', glove: '#f8fafc' };
+    case 'knight':
+      return { pants: '#475569', pantsShade: '#334155', boot: '#64748b', bootSole: '#1e293b', glove: '#94a3b8' };
+    case 'akatsuki':
+      return { pants: '#0f172a', pantsShade: '#020617', boot: '#1e293b', bootSole: '#991b1b', glove: '#fca5a5' };
+    case 'epic_adventurer':
+      return { pants: '#334155', pantsShade: '#1e293b', boot: '#7c2d12', bootSole: '#292524', glove: '#d97706' };
+    case 'poke_ace':
+      return { pants: '#1e3a8a', pantsShade: '#172554', boot: '#dc2626', bootSole: '#f8fafc', glove: '#f8fafc' };
+    case 'poke_ranger':
+      return { pants: '#14532d', pantsShade: '#052e16', boot: '#78350f', bootSole: '#365314', glove: '#15803d' };
+    case 'astronaut':
+      return { pants: '#e2e8f0', pantsShade: '#94a3b8', boot: '#475569', bootSole: '#38bdf8', glove: '#cbd5e1' };
+    case 'pikachu_hoodie':
+      return { pants: '#27272a', pantsShade: '#18181b', boot: '#eab308', bootSole: '#713f12', glove: '#facc15' };
+    case 'pirate':
+      return { pants: '#3f2e21', pantsShade: '#271c14', boot: '#451a03', bootSole: '#d97706', glove: '#fef3c7' };
+    case 'sailor':
+      return { pants: '#f1f5f9', pantsShade: '#cbd5e1', boot: '#1e3a8a', bootSole: '#0f172a', glove: '#f8fafc' };
+    case 'armada':
+      return { pants: '#365314', pantsShade: '#1a2e05', boot: '#1c1917', bootSole: '#09090b', glove: '#3f6212' };
+    case 'doctor':
+      return { pants: '#1e293b', pantsShade: '#0f172a', boot: '#f8fafc', bootSole: '#94a3b8', glove: '#e0f2fe' };
+    case 'brawler':
+      return { pants: '#3f3f46', pantsShade: '#27272a', boot: '#7f1d1d', bootSole: '#f8fafc', glove: '#dc2626' };
+    case 'classic':
+    default:
+      return gender === 'female'
+        ? { pants: '#1e40af', pantsShade: '#1e3a8a', boot: '#db2777', bootSole: '#f8fafc', glove: '#fbcfe8' }
+        : { pants: '#1d4ed8', pantsShade: '#1e3a8a', boot: '#b91c1c', bootSole: '#f8fafc', glove: '#e2e8f0' };
+  }
+}
+
+function drawSeatedTrainerPose(
+  ctx: CanvasRenderingContext2D,
+  heroFrame: HTMLCanvasElement | HTMLImageElement,
+  x: number,
+  y: number,
+  sh: number,
+  outfit: TrainerOutfitId,
+  gender: CharacterGender,
+  now: number
+) {
+  const sw = (heroFrame.width / heroFrame.height) * sh;
+  const seatSway = Math.sin(now * 0.0026 + x * 0.05) * 0.65;
+  const pal = getSeatedLegPalette(outfit, gender);
+
+  ctx.save();
+
+  // Crisp boot shadows grounded directly on the snowy plaza below the bench front
+  ctx.fillStyle = 'rgba(2, 6, 23, 0.36)';
+  ctx.beginPath();
+  ctx.ellipse(x - 6, y + 3.5, 5.2, 2.3, 0, 0, Math.PI * 2);
+  ctx.ellipse(x + 6, y + 3.5, 5.2, 2.3, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  // 1) Upper torso + head at FULL standing 1:1 scale (no shrinking!), seated squarely at cushion level
+  const torsoFrac = 0.64;
+  const srcH = Math.round(heroFrame.height * torsoFrac);
+  const drawH = sh * torsoFrac;
+  const torsoTopY = y - 15 - drawH + seatSway;
+  ctx.drawImage(heroFrame, 0, 0, heroFrame.width, srcH, x - sw / 2, torsoTopY, sw, drawH);
+
+  // 2) Seated lap / hips bridging seamlessly from upper body onto bench cushion
+  const hipY = y - 16 + seatSway;
+  ctx.fillStyle = pal.pantsShade;
+  ctx.beginPath();
+  ctx.roundRect(x - 10.5, hipY - 1, 21, 7, 3);
+  ctx.fill();
+
+  // 3) Bent thighs projecting slightly forward over the bench cushion + knees
+  const leftKneeX = x - 6.2;
+  const rightKneeX = x + 6.2;
+  const thighTopY = y - 13 + seatSway * 0.6;
+
+  for (const sideX of [leftKneeX, rightKneeX]) {
+    // Thigh segment
+    ctx.fillStyle = pal.pants;
+    ctx.beginPath();
+    ctx.roundRect(sideX - 4.2, thighTopY, 8.4, 8.5, 3);
+    ctx.fill();
+
+    // Knee crease shadow + vertical shin dropping down to ankle
+    ctx.fillStyle = pal.pantsShade;
+    ctx.fillRect(sideX - 3.6, y - 5.5, 7.2, 5.5);
+    ctx.fillStyle = pal.pants;
+    ctx.fillRect(sideX - 3.0, y - 6.2, 6.0, 5.2);
+
+    // Subtle fabric highlight at top of bent knee
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.14)';
+    ctx.fillRect(sideX - 2.4, thighTopY + 1, 4.8, 2.2);
+
+    // Crisp boots planted firmly on the snowy ground (y - 1 .. y + 3.5)
+    ctx.fillStyle = pal.boot;
+    ctx.beginPath();
+    ctx.roundRect(sideX - 4.0, y - 1.4, 8.0, 4.2, 2);
+    ctx.fill();
+
+    // Sole touching ground
+    ctx.fillStyle = pal.bootSole;
+    ctx.beginPath();
+    ctx.roundRect(sideX - 4.3, y + 2.1, 8.6, 1.8, 1);
+    ctx.fill();
+  }
+
+  // Relaxed hands resting naturally near lap
+  ctx.fillStyle = pal.glove ?? '#fde68a';
+  ctx.beginPath();
+  ctx.arc(x - 10.5, thighTopY + 3.2, 2.4, 0, Math.PI * 2);
+  ctx.arc(x + 10.5, thighTopY + 3.2, 2.4, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.restore();
 }
 
 function moveWithWaterSlide(
@@ -274,6 +415,12 @@ export const WorldCanvas: React.FC<WorldCanvasProps> = ({
   });
   const keysPressedRef = useRef<Set<string>>(new Set());
   const walkDestRef = useRef<{ x: number; y: number; createdAt: number } | null>(null);
+  const seatedBenchRef = useRef<{ propId: string; x: number; y: number; benchX: number } | null>(null);
+  const pendingSitBenchRef = useRef<{ propId: string; x: number; y: number; benchX: number } | null>(null);
+  const santaDialogueRef = useRef<{ nextAt: number; hideAt: number }>({
+    nextAt: Date.now() + 2200,
+    hideAt: 0,
+  });
   const heroFacingRef = useRef<FacingDirection>('down');
   const walkCycleRef = useRef<number>(0);
   const lastAutoTargetAtRef = useRef<number>(0);
@@ -382,7 +529,7 @@ export const WorldCanvas: React.FC<WorldCanvasProps> = ({
       const tileImg =
         z.biome === 'volcanic' || z.biome === 'ghost'
           ? a.groundTiles.volcanic
-          : z.biome === 'ice' || z.biome === 'arctic'
+          : z.biome === 'ice' || z.biome === 'arctic' || z.id === 'villa_brisa'
             ? a.groundTiles.ice
             : z.biome === 'autumn' || z.biome === 'psychic'
               ? a.groundTiles.autumn
@@ -394,10 +541,10 @@ export const WorldCanvas: React.FC<WorldCanvasProps> = ({
           ctx.drawImage(tileImg, tx, ty, tileSpan, tileSpan);
           const h = seededHash(tx / tileSpan, ty / tileSpan);
           if (h > 0.72) {
-            ctx.fillStyle = 'rgba(0, 0, 0, 0.055)';
+            ctx.fillStyle = z.id === 'villa_brisa' ? 'rgba(186, 230, 253, 0.09)' : 'rgba(0, 0, 0, 0.055)';
             ctx.fillRect(tx, ty, tileSpan, tileSpan);
           } else if (h < 0.22) {
-            ctx.fillStyle = 'rgba(255, 255, 255, 0.035)';
+            ctx.fillStyle = z.id === 'villa_brisa' ? 'rgba(255, 255, 255, 0.14)' : 'rgba(255, 255, 255, 0.035)';
             ctx.fillRect(tx, ty, tileSpan, tileSpan);
           }
         }
@@ -410,6 +557,21 @@ export const WorldCanvas: React.FC<WorldCanvasProps> = ({
       } else if (z.biome === 'arctic') {
         ctx.fillStyle = 'rgba(186, 230, 253, 0.14)';
         ctx.fillRect(0, 0, z.worldWidth, z.worldHeight);
+      } else if (z.id === 'villa_brisa') {
+        ctx.fillStyle = 'rgba(224, 242, 254, 0.18)';
+        ctx.fillRect(0, 0, z.worldWidth, z.worldHeight);
+        // Sculpted gentle snowdrifts across Villa Brisa winter lawns
+        for (let dy = 60; dy < z.worldHeight - 40; dy += 110) {
+          for (let dx = 70; dx < z.worldWidth - 50; dx += 150) {
+            const h = seededHash(dx * 0.13 + 7, dy * 0.19 + 11);
+            if (h > 0.42) {
+              ctx.fillStyle = `rgba(255, 255, 255, ${(0.12 + (h - 0.42) * 0.28).toFixed(2)})`;
+              ctx.beginPath();
+              ctx.ellipse(dx + (h - 0.5) * 44, dy + (h - 0.5) * 28, 44 + h * 30, 14 + h * 10, 0, 0, Math.PI * 2);
+              ctx.fill();
+            }
+          }
+        }
       } else if (z.biome === 'village') {
         ctx.fillStyle = 'rgba(132, 204, 22, 0.08)';
         ctx.fillRect(0, 0, z.worldWidth, z.worldHeight);
@@ -430,10 +592,10 @@ export const WorldCanvas: React.FC<WorldCanvasProps> = ({
         for (let tx = 0; tx < z.worldWidth; tx += microTile) {
           const h = seededHash(tx / microTile + 17, ty / microTile + 31);
           if (h > 0.78) {
-            ctx.globalAlpha = 0.24;
+            ctx.globalAlpha = z.id === 'villa_brisa' ? 0.34 : 0.24;
             ctx.fillStyle =
-              z.biome === 'ice' || z.biome === 'arctic'
-                ? '#e0f2fe'
+              z.biome === 'ice' || z.biome === 'arctic' || z.id === 'villa_brisa'
+                ? '#f0f9ff'
                 : z.biome === 'volcanic'
                   ? '#7c2d12'
                   : z.biome === 'autumn'
@@ -603,6 +765,50 @@ export const WorldCanvas: React.FC<WorldCanvasProps> = ({
         ctx.drawImage(sheet, s.x, s.y, s.w, s.h, rd.x - dw / 2, rd.y - dh / 2, dw, dh);
       }
 
+      // Crisp winter frost-rim dusting along Villa Brisa roads and plazas
+      if (z.id === 'villa_brisa') {
+        ctx.save();
+        for (const rd of stripRoads) {
+          if (rd.kind === 'hstrip') {
+            const xEnd = rd.x2 ?? rd.x + 400;
+            const len = Math.max(60, xEnd - rd.x);
+            const dh = ROAD_SLICES.hMid.h * roadScale;
+            ctx.fillStyle = 'rgba(224, 242, 254, 0.28)';
+            ctx.fillRect(rd.x, rd.y - dh / 2, len, dh);
+            ctx.fillStyle = 'rgba(248, 250, 252, 0.62)';
+            ctx.fillRect(rd.x + 6, rd.y - dh / 2 - 2, len - 12, 4);
+            ctx.fillRect(rd.x + 6, rd.y + dh / 2 - 2, len - 12, 4);
+          } else if (rd.kind === 'vstrip') {
+            const yEnd = rd.y2 ?? rd.y + 400;
+            const len = Math.max(60, yEnd - rd.y);
+            const dw = ROAD_SLICES.vMid.w * roadScale;
+            ctx.fillStyle = 'rgba(224, 242, 254, 0.28)';
+            ctx.fillRect(rd.x - dw / 2, rd.y, dw, len);
+            ctx.fillStyle = 'rgba(248, 250, 252, 0.62)';
+            ctx.fillRect(rd.x - dw / 2 - 2, rd.y + 6, 4, len - 12);
+            ctx.fillRect(rd.x + dw / 2 - 2, rd.y + 6, 4, len - 12);
+          }
+        }
+        for (const rd of nodeRoads) {
+          const s =
+            rd.kind === 'square'
+              ? ROAD_SLICES.square
+              : rd.kind === 'cross'
+                ? ROAD_SLICES.cross
+                : ROAD_SLICES.plaza;
+          const dw = s.w * roadScale;
+          const dh = s.h * roadScale;
+          ctx.fillStyle = 'rgba(224, 242, 254, 0.26)';
+          ctx.beginPath();
+          ctx.roundRect(rd.x - dw / 2 + 2, rd.y - dh / 2 + 2, dw - 4, dh - 4, 14);
+          ctx.fill();
+          ctx.strokeStyle = 'rgba(248, 250, 252, 0.58)';
+          ctx.lineWidth = 3;
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
+
       // 7. Layered River / Lava / Ice Channel banks with crisp shore rims & rich fluid base
       for (const rv of z.rivers) {
         const rKind = rv.kind ?? 'water';
@@ -637,18 +843,18 @@ export const WorldCanvas: React.FC<WorldCanvasProps> = ({
           ctx.fillStyle = z.waterColor;
           ctx.fillRect(rv.x, rv.y, rv.w, rv.h);
         } else {
-          ctx.fillStyle = '#244123';
+          ctx.fillStyle = z.id === 'villa_brisa' ? '#94b8d0' : '#244123';
           ctx.fillRect(rv.x - 13, rv.y - 13, rv.w + 26, rv.h + 26);
-          ctx.fillStyle = '#b79e72';
+          ctx.fillStyle = z.id === 'villa_brisa' ? '#f1f5f9' : '#b79e72';
           ctx.fillRect(rv.x - 6, rv.y - 6, rv.w + 12, rv.h + 12);
           const waterGrad = ctx.createLinearGradient(rv.x, rv.y, rv.x, rv.y + rv.h);
-          waterGrad.addColorStop(0, '#0284c7');
+          waterGrad.addColorStop(0, z.id === 'villa_brisa' ? '#0e7490' : '#0284c7');
           waterGrad.addColorStop(0.5, z.waterColor);
-          waterGrad.addColorStop(1, '#0369a1');
+          waterGrad.addColorStop(1, z.id === 'villa_brisa' ? '#155e75' : '#0369a1');
           ctx.fillStyle = waterGrad;
           ctx.fillRect(rv.x, rv.y, rv.w, rv.h);
-          // Shallow caustic foam rim along banks
-          ctx.fillStyle = 'rgba(186, 230, 253, 0.42)';
+          // Shallow caustic foam / frost rim along banks
+          ctx.fillStyle = z.id === 'villa_brisa' ? 'rgba(224, 242, 254, 0.65)' : 'rgba(186, 230, 253, 0.42)';
           ctx.fillRect(rv.x, rv.y, rv.w, 5);
           ctx.fillRect(rv.x, rv.y + rv.h - 4, rv.w, 4);
         }
@@ -762,6 +968,8 @@ export const WorldCanvas: React.FC<WorldCanvasProps> = ({
       keysPressedRef.current.add(k);
       if (['arrowup', 'arrowdown', 'arrowleft', 'arrowright', 'w', 'a', 's', 'd'].includes(k)) {
         walkDestRef.current = null;
+        pendingSitBenchRef.current = null;
+        seatedBenchRef.current = null;
         cameraOffsetRef.current.freePan = false;
       }
       if (k === ' ') {
@@ -785,6 +993,8 @@ export const WorldCanvas: React.FC<WorldCanvasProps> = ({
       zone.id === 'world_boss_arena' && !propsRef.current.autoHuntActive
         ? { x: 790, y: 540, createdAt: performance.now() }
         : null;
+    pendingSitBenchRef.current = null;
+    seatedBenchRef.current = null;
     lockedHuntUidRef.current = null;
     resumeHuntUidRef.current = null;
     dragStateRef.current.isDown = false;
@@ -927,6 +1137,8 @@ export const WorldCanvas: React.FC<WorldCanvasProps> = ({
       };
 
       if (manualInput) {
+        seatedBenchRef.current = null;
+        pendingSitBenchRef.current = null;
         const len = Math.hypot(dx, dy);
         const curX = heroPosRef.current.x;
         const curY = heroPosRef.current.y;
@@ -954,6 +1166,7 @@ export const WorldCanvas: React.FC<WorldCanvasProps> = ({
           propsRef.current.lastHeroManualMoveAtRef.current = now;
         }
       } else if (walkDestRef.current) {
+        seatedBenchRef.current = null;
         const curX = heroPosRef.current.x;
         const curY = heroPosRef.current.y;
         const stepGoal = steerViaBridge(curX, curY, walkDestRef.current.x, walkDestRef.current.y);
@@ -963,6 +1176,14 @@ export const WorldCanvas: React.FC<WorldCanvasProps> = ({
         const stepDist = Math.max(1, Math.hypot(tx, ty));
         if (dist < 12) {
           walkDestRef.current = null;
+          if (pendingSitBenchRef.current) {
+            const targetBench = pendingSitBenchRef.current;
+            pendingSitBenchRef.current = null;
+            heroPosRef.current.x = targetBench.x;
+            heroPosRef.current.y = targetBench.y;
+            heroFacingRef.current = 'down';
+            seatedBenchRef.current = targetBench;
+          }
         } else {
           const nextPos = moveWithWaterSlide(
             z,
@@ -976,6 +1197,22 @@ export const WorldCanvas: React.FC<WorldCanvasProps> = ({
           );
           if (Math.hypot(nextPos.x - curX, nextPos.y - curY) < 0.35) {
             walkDestRef.current = null;
+            if (
+              pendingSitBenchRef.current &&
+              Math.hypot(
+                heroPosRef.current.x - pendingSitBenchRef.current.x,
+                heroPosRef.current.y - pendingSitBenchRef.current.y
+              ) < 42
+            ) {
+              const targetBench = pendingSitBenchRef.current;
+              pendingSitBenchRef.current = null;
+              heroPosRef.current.x = targetBench.x;
+              heroPosRef.current.y = targetBench.y;
+              heroFacingRef.current = 'down';
+              seatedBenchRef.current = targetBench;
+            } else {
+              pendingSitBenchRef.current = null;
+            }
           } else {
             heroPosRef.current.x = nextPos.x;
             heroPosRef.current.y = nextPos.y;
@@ -1244,7 +1481,15 @@ export const WorldCanvas: React.FC<WorldCanvasProps> = ({
         Math.hypot(activeTarget!.x - heroPosRef.current.x, activeTarget!.y - heroPosRef.current.y) <=
           (z.isLegendaryZone ? 245 : 210);
 
-      if (engagedWithTarget && activeTarget) {
+      if (seatedBenchRef.current && !isMoving) {
+        const seat = seatedBenchRef.current;
+        const nearFire = z.props.find(
+          (pr) => pr.kind === 'mini_bonfire' && Math.hypot(pr.x - seat.benchX, pr.y - seat.y) < 130
+        );
+        const openSide = nearFire && nearFire.x > seat.benchX ? -1 : 1;
+        desiredCompX = seat.benchX + openSide * 80;
+        desiredCompY = seat.y + 12;
+      } else if (engagedWithTarget && activeTarget) {
         const towardHeroX = heroPosRef.current.x - activeTarget.x;
         const towardHeroY = heroPosRef.current.y - activeTarget.y;
         const distTH = Math.max(1, Math.hypot(towardHeroX, towardHeroY));
@@ -1303,7 +1548,9 @@ export const WorldCanvas: React.FC<WorldCanvasProps> = ({
         companionPosRef.current.x = nextComp.x;
         companionPosRef.current.y = nextComp.y;
       }
-      if (engagedWithTarget && activeTarget) {
+      if (seatedBenchRef.current && !isMoving && compDist <= 10) {
+        companionPosRef.current.facingLeft = companionPosRef.current.x > seatedBenchRef.current.x;
+      } else if (engagedWithTarget && activeTarget) {
         companionPosRef.current.facingLeft = activeTarget.x < companionPosRef.current.x;
       } else if (Math.abs(cdx) > 3) {
         companionPosRef.current.facingLeft = cdx < 0;
@@ -1657,7 +1904,7 @@ export const WorldCanvas: React.FC<WorldCanvasProps> = ({
       for (const p of z.props) {
         if (p.x < visLeft || p.x > visRight || p.y < visTop || p.y > visBottom) continue;
         drawables.push({
-          y: p.y,
+          y: p.kind === 'bench' ? p.y - 2 : p.y,
           draw: () => {
             if (p.kind === 'sanctuary') {
               const sw = 225;
@@ -1688,19 +1935,46 @@ export const WorldCanvas: React.FC<WorldCanvasProps> = ({
             } else if (
               p.kind === 'healer_npc' ||
               p.kind === 'shop_npc' ||
-              p.kind === 'professions_npc'
+              p.kind === 'professions_npc' ||
+              p.kind === 'santa_claus'
             ) {
               const sprite =
                 p.kind === 'healer_npc'
                   ? a.characters.healer
                   : p.kind === 'professions_npc'
                     ? a.characters.professions
-                    : a.characters.shopkeeper;
-              const sh = p.kind === 'healer_npc' ? 66 : 62;
+                    : p.kind === 'santa_claus'
+                      ? a.characters.santaClaus
+                      : a.characters.shopkeeper;
+              const sh =
+                p.kind === 'santa_claus' ? 82 : p.kind === 'healer_npc' ? 66 : 62;
               const sw = (sprite.width / sprite.height) * sh;
               const bob = Math.sin(now * 0.004 + p.x) * 1.5;
 
-              if (p.kind === 'healer_npc') {
+              if (p.kind === 'santa_claus') {
+                const pulse = 0.5 + 0.5 * Math.sin(now * 0.0038);
+                const santaGlow = ctx.createRadialGradient(
+                  p.x,
+                  p.y - sh * 0.42,
+                  8,
+                  p.x,
+                  p.y - sh * 0.42,
+                  42 + pulse * 6
+                );
+                santaGlow.addColorStop(0, `rgba(251, 191, 36, ${0.26 + pulse * 0.08})`);
+                santaGlow.addColorStop(0.6, `rgba(239, 68, 68, ${0.15 + pulse * 0.06})`);
+                santaGlow.addColorStop(1, 'rgba(239, 68, 68, 0)');
+                ctx.fillStyle = santaGlow;
+                ctx.beginPath();
+                ctx.arc(p.x, p.y - sh * 0.42, 46 + pulse * 6, 0, Math.PI * 2);
+                ctx.fill();
+
+                ctx.strokeStyle = `rgba(251, 191, 36, ${0.46 + pulse * 0.28})`;
+                ctx.lineWidth = 1.7;
+                ctx.beginPath();
+                ctx.ellipse(p.x, p.y - 1, 26 + pulse * 3, 9.5 + pulse * 1.2, 0, 0, Math.PI * 2);
+                ctx.stroke();
+              } else if (p.kind === 'healer_npc') {
                 const pulse = 0.5 + 0.5 * Math.sin(now * 0.0045);
                 const auraGrad = ctx.createRadialGradient(
                   p.x,
@@ -1734,9 +2008,317 @@ export const WorldCanvas: React.FC<WorldCanvasProps> = ({
 
               ctx.fillStyle = 'rgba(0,0,0,0.28)';
               ctx.beginPath();
-              ctx.ellipse(p.x, p.y - 1, 16, 6, 0, 0, Math.PI * 2);
+              ctx.ellipse(p.x, p.y - 1, p.kind === 'santa_claus' ? 21 : 16, p.kind === 'santa_claus' ? 7.5 : 6, 0, 0, Math.PI * 2);
               ctx.fill();
               ctx.drawImage(sprite, p.x - sw / 2, p.y - sh + bob, sw, sh);
+            } else if (p.kind === 'christmas_sleigh') {
+              const sprite = a.props.christmas_sleigh;
+              if (!sprite) return;
+              const targetW = 148;
+              const sh = (sprite.height / sprite.width) * targetW;
+              const sx = p.x - targetW / 2;
+              const sy = p.y - sh;
+
+              // Warm brass ground sheen (stationary sleigh: zero hover/float)
+              const sleighGlow = ctx.createRadialGradient(p.x, p.y - 8, 8, p.x, p.y - 8, 82);
+              sleighGlow.addColorStop(0, 'rgba(251, 191, 36, 0.22)');
+              sleighGlow.addColorStop(1, 'rgba(251, 191, 36, 0)');
+              ctx.fillStyle = sleighGlow;
+              ctx.beginPath();
+              ctx.ellipse(p.x, p.y - 4, 78, 22, 0, 0, Math.PI * 2);
+              ctx.fill();
+
+              ctx.fillStyle = 'rgba(2, 6, 23, 0.34)';
+              ctx.beginPath();
+              ctx.ellipse(p.x, p.y - 2, targetW * 0.42, 12, 0, 0, Math.PI * 2);
+              ctx.fill();
+
+              ctx.drawImage(sprite, sx, sy, targetW, sh);
+
+              // Subtle animated festive bulbs & brass runner glints fixed directly onto the stationary sleigh
+              const bulbColors = ['#f43f5e', '#facc15', '#34d399', '#38bdf8', '#fb923c'];
+              const bulbPoints = [
+                { ox: -0.28, oy: 0.44 },
+                { ox: -0.14, oy: 0.50 },
+                { ox: 0.0, oy: 0.53 },
+                { ox: 0.14, oy: 0.49 },
+                { ox: 0.27, oy: 0.42 },
+              ];
+              bulbPoints.forEach((bp, idx) => {
+                const twinkle = 0.45 + 0.55 * Math.sin(now * 0.0065 + idx * 1.35);
+                const bx = p.x + bp.ox * targetW;
+                const by = sy + bp.oy * sh;
+                ctx.save();
+                ctx.globalAlpha = twinkle;
+                ctx.fillStyle = bulbColors[idx % bulbColors.length];
+                ctx.beginPath();
+                ctx.arc(bx, by, 2.7, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.fillStyle = '#ffffff';
+                ctx.beginPath();
+                ctx.arc(bx - 0.5, by - 0.5, 1.0, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.restore();
+              });
+              // Subtle sparkle glints on gift stack & gold runner trim
+              for (let g = 0; g < 2; g++) {
+                const phase = (now * 0.0018 + g * 0.5) % 1;
+                const spAlpha = Math.sin(phase * Math.PI) * 0.75;
+                if (spAlpha > 0.08) {
+                  const gx = g === 0 ? p.x - 24 : p.x + 32;
+                  const gy = g === 0 ? sy + sh * 0.25 : sy + sh * 0.84;
+                  ctx.save();
+                  ctx.globalAlpha = spAlpha;
+                  ctx.strokeStyle = '#fef08a';
+                  ctx.lineWidth = 1.4;
+                  ctx.beginPath();
+                  ctx.moveTo(gx - 4, gy);
+                  ctx.lineTo(gx + 4, gy);
+                  ctx.moveTo(gx, gy - 4);
+                  ctx.lineTo(gx, gy + 4);
+                  ctx.stroke();
+                  ctx.restore();
+                }
+              }
+            } else if (p.kind === 'reindeer_pokemon') {
+              const rInfo = getPokemonSpriteFrameWithBounds('stantler', false, now);
+              if (rInfo) {
+                const { frame, bounds } = rInfo;
+                const rawW = frame.width || 56;
+                const rawH = frame.height || 56;
+                const scaleF = 1.08;
+                const sw = rawW * scaleF;
+                const sh = rawH * scaleF;
+                const drawOffX = -((bounds.minX + bounds.maxX) * 0.5) * scaleF;
+                const drawOffY = -sh + (rawH - bounds.maxY) * scaleF + 1;
+                const bob = Math.sin(now * 0.0042 + p.x * 0.08) * 1.4;
+                const faceRight = p.id === 'santa_reindeer_left';
+
+                ctx.fillStyle = 'rgba(2, 6, 23, 0.28)';
+                ctx.beginPath();
+                ctx.ellipse(p.x, p.y - 1, 20, 6.8, 0, 0, Math.PI * 2);
+                ctx.fill();
+
+                ctx.save();
+                ctx.translate(p.x, p.y - 2 + bob);
+                if (faceRight) ctx.scale(-1, 1);
+                ctx.drawImage(frame, drawOffX, drawOffY, sw, sh);
+                ctx.restore();
+
+                // Subtle festive crimson collar + golden sleigh bell
+                const bellX = p.x + (faceRight ? 5 : -5);
+                const bellY = p.y - (bounds.h * scaleF) * 0.46 + bob;
+                ctx.fillStyle = '#dc2626';
+                ctx.fillRect(bellX - 4, bellY - 1.5, 8, 2.5);
+                ctx.fillStyle = '#facc15';
+                ctx.beginPath();
+                ctx.arc(bellX + (faceRight ? 2 : -2), bellY + 1.8, 2.3, 0, Math.PI * 2);
+                ctx.fill();
+              }
+            } else if (p.kind === 'bench') {
+              ctx.save();
+              // Contact shadow (widened cleanly for 2 trainers side-by-side)
+              ctx.fillStyle = 'rgba(2, 6, 23, 0.32)';
+              ctx.beginPath();
+              ctx.ellipse(p.x, p.y + 1, 46, 10, 0, 0, Math.PI * 2);
+              ctx.fill();
+
+              // Cast-iron legs
+              ctx.fillStyle = '#1e293b';
+              ctx.fillRect(p.x - 40, p.y - 16, 4, 17);
+              ctx.fillRect(p.x + 36, p.y - 16, 4, 17);
+              ctx.fillRect(p.x - 42, p.y - 31, 4, 21);
+              ctx.fillRect(p.x + 38, p.y - 31, 4, 21);
+
+              // Wooden slatted backrest
+              ctx.fillStyle = '#78350f';
+              ctx.beginPath();
+              ctx.roundRect(p.x - 41, p.y - 31, 82, 15, 3);
+              ctx.fill();
+              ctx.fillStyle = '#92400e';
+              ctx.fillRect(p.x - 39, p.y - 29, 78, 5);
+              ctx.fillRect(p.x - 39, p.y - 22, 78, 4);
+              // Frost trim across top rail
+              ctx.fillStyle = '#f8fafc';
+              ctx.beginPath();
+              ctx.roundRect(p.x - 41, p.y - 33, 82, 3.5, 2);
+              ctx.fill();
+              ctx.fillStyle = '#bae6fd';
+              ctx.fillRect(p.x - 36, p.y - 30.5, 72, 1.5);
+
+              // Plush crimson winter cushion seat (fits 2 trainers cleanly)
+              ctx.fillStyle = '#7f1d1d';
+              ctx.beginPath();
+              ctx.roundRect(p.x - 42, p.y - 14, 84, 10, 3);
+              ctx.fill();
+              ctx.fillStyle = '#b91c1c';
+              ctx.beginPath();
+              ctx.roundRect(p.x - 40, p.y - 13.5, 80, 6.5, 2.5);
+              ctx.fill();
+              // Brass armrest caps
+              ctx.fillStyle = '#fbbf24';
+              ctx.fillRect(p.x - 44, p.y - 19, 6, 3);
+              ctx.fillRect(p.x + 38, p.y - 19, 6, 3);
+              ctx.fillStyle = '#334155';
+              ctx.fillRect(p.x - 43, p.y - 16, 5, 11);
+              ctx.fillRect(p.x + 38, p.y - 16, 5, 11);
+              ctx.restore();
+            } else if (p.kind === 'mini_bonfire') {
+              ctx.save();
+              const flicker = 0.5 + 0.5 * Math.sin(now * 0.011 + p.x * 0.1);
+              const flickerB = 0.5 + 0.5 * Math.cos(now * 0.016 + p.y * 0.1);
+              // Warm melting radial light on surrounding snow
+              const fireHalo = ctx.createRadialGradient(
+                p.x,
+                p.y - 10,
+                4,
+                p.x,
+                p.y - 10,
+                68 + flicker * 10
+              );
+              fireHalo.addColorStop(0, `rgba(251, 146, 60, ${0.42 + flicker * 0.12})`);
+              fireHalo.addColorStop(0.5, `rgba(245, 158, 11, ${0.18 + flicker * 0.06})`);
+              fireHalo.addColorStop(1, 'rgba(245, 158, 11, 0)');
+              ctx.fillStyle = fireHalo;
+              ctx.beginPath();
+              ctx.arc(p.x, p.y - 10, 76 + flicker * 10, 0, Math.PI * 2);
+              ctx.fill();
+
+              // Ash base + stone cobble ring
+              ctx.fillStyle = '#1c1917';
+              ctx.beginPath();
+              ctx.ellipse(p.x, p.y - 4, 19, 9, 0, 0, Math.PI * 2);
+              ctx.fill();
+              const stones = 8;
+              for (let i = 0; i < stones; i++) {
+                const ang = (i / stones) * Math.PI * 2;
+                const sxStone = p.x + Math.cos(ang) * 17;
+                const syStone = p.y - 4 + Math.sin(ang) * 7.5;
+                ctx.fillStyle = i % 2 === 0 ? '#475569' : '#64748b';
+                ctx.beginPath();
+                ctx.ellipse(sxStone, syStone, 5.2, 3.6, ang * 0.3, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.fillStyle = '#94a3b8';
+                ctx.beginPath();
+                ctx.arc(sxStone - 1, syStone - 1, 1.5, 0, Math.PI * 2);
+                ctx.fill();
+              }
+
+              // Crossed logs + glowing coals
+              ctx.strokeStyle = '#78350f';
+              ctx.lineWidth = 4.2;
+              ctx.lineCap = 'round';
+              ctx.beginPath();
+              ctx.moveTo(p.x - 10, p.y - 2);
+              ctx.lineTo(p.x + 10, p.y - 9);
+              ctx.moveTo(p.x + 10, p.y - 2);
+              ctx.lineTo(p.x - 10, p.y - 9);
+              ctx.stroke();
+              ctx.fillStyle = '#ea580c';
+              ctx.beginPath();
+              ctx.ellipse(p.x, p.y - 5, 7, 3.5, 0, 0, Math.PI * 2);
+              ctx.fill();
+
+              // Animated flickering fire tongues (outer crimson-orange, mid amber, bright core)
+              const swayX = Math.sin(now * 0.013 + p.x) * 2.4;
+              const hOuter = 20 + flicker * 6;
+              ctx.fillStyle = '#f97316';
+              ctx.beginPath();
+              ctx.moveTo(p.x - 8, p.y - 6);
+              ctx.quadraticCurveTo(p.x - 9, p.y - 16, p.x + swayX, p.y - 6 - hOuter);
+              ctx.quadraticCurveTo(p.x + 9, p.y - 16, p.x + 8, p.y - 6);
+              ctx.closePath();
+              ctx.fill();
+
+              const hMid = 14 + flickerB * 4.5;
+              ctx.fillStyle = '#fbbf24';
+              ctx.beginPath();
+              ctx.moveTo(p.x - 5.5, p.y - 6);
+              ctx.quadraticCurveTo(p.x - 5, p.y - 14, p.x - swayX * 0.7, p.y - 6 - hMid);
+              ctx.quadraticCurveTo(p.x + 5, p.y - 14, p.x + 5.5, p.y - 6);
+              ctx.closePath();
+              ctx.fill();
+
+              ctx.fillStyle = '#fef9c3';
+              ctx.beginPath();
+              ctx.ellipse(p.x + swayX * 0.25, p.y - 10, 3.2, 5.2, 0, 0, Math.PI * 2);
+              ctx.fill();
+
+              // Rising embers
+              for (let e = 0; e < 5; e++) {
+                const cycle = ((now * 0.00095 + e * 0.21 + p.x * 0.01) % 1);
+                const ex = p.x + Math.sin(cycle * 9 + e * 2.1) * 5.5;
+                const ey = p.y - 14 - cycle * 26;
+                ctx.globalAlpha = (1 - cycle) * 0.85;
+                ctx.fillStyle = e % 2 === 0 ? '#fde047' : '#fb923c';
+                ctx.beginPath();
+                ctx.arc(ex, ey, 1.4, 0, Math.PI * 2);
+                ctx.fill();
+              }
+              ctx.restore();
+            } else if (p.kind === 'street_lamp') {
+              ctx.save();
+              const pulse = 0.5 + 0.5 * Math.sin(now * 0.004 + p.x * 0.2);
+              // Ground shadow
+              ctx.fillStyle = 'rgba(2, 6, 23, 0.26)';
+              ctx.beginPath();
+              ctx.ellipse(p.x, p.y, 12, 4.5, 0, 0, Math.PI * 2);
+              ctx.fill();
+
+              // Warm light cone illuminating surrounding snow road
+              const lampLight = ctx.createRadialGradient(
+                p.x,
+                p.y - 48,
+                3,
+                p.x,
+                p.y - 12,
+                56 + pulse * 6
+              );
+              lampLight.addColorStop(0, `rgba(254, 240, 138, ${0.34 + pulse * 0.08})`);
+              lampLight.addColorStop(0.55, 'rgba(251, 191, 36, 0.14)');
+              lampLight.addColorStop(1, 'rgba(251, 191, 36, 0)');
+              ctx.fillStyle = lampLight;
+              ctx.beginPath();
+              ctx.arc(p.x, p.y - 26, 62 + pulse * 6, 0, Math.PI * 2);
+              ctx.fill();
+
+              // Cast iron post & base
+              ctx.fillStyle = '#0f172a';
+              ctx.beginPath();
+              ctx.roundRect(p.x - 6, p.y - 8, 12, 8, 2);
+              ctx.fill();
+              ctx.fillStyle = '#1e293b';
+              ctx.fillRect(p.x - 2.5, p.y - 52, 5, 45);
+              // Festive holiday crimson & gold collar bow
+              ctx.fillStyle = '#dc2626';
+              ctx.fillRect(p.x - 4.5, p.y - 44, 9, 4);
+              ctx.fillStyle = '#fbbf24';
+              ctx.fillRect(p.x - 1.5, p.y - 44, 3, 4);
+
+              // Lantern head & glowing glass pane
+              ctx.fillStyle = '#0f172a';
+              ctx.fillRect(p.x - 6, p.y - 54, 12, 3);
+              ctx.fillStyle = '#fef08a';
+              ctx.fillRect(p.x - 5.5, p.y - 66, 11, 12);
+              ctx.strokeStyle = '#1e293b';
+              ctx.lineWidth = 1.6;
+              ctx.strokeRect(p.x - 5.5, p.y - 66, 11, 12);
+              // Lantern roof + white snow cap
+              ctx.fillStyle = '#0f172a';
+              ctx.beginPath();
+              ctx.moveTo(p.x - 9, p.y - 66);
+              ctx.lineTo(p.x, p.y - 75);
+              ctx.lineTo(p.x + 9, p.y - 66);
+              ctx.closePath();
+              ctx.fill();
+              ctx.fillStyle = '#f8fafc';
+              ctx.beginPath();
+              ctx.moveTo(p.x - 8, p.y - 67.5);
+              ctx.lineTo(p.x, p.y - 75);
+              ctx.lineTo(p.x + 8, p.y - 67.5);
+              ctx.closePath();
+              ctx.fill();
+              ctx.restore();
             } else if (
               p.kind === 'house_wood' ||
               p.kind === 'house_brick' ||
@@ -1835,13 +2417,14 @@ export const WorldCanvas: React.FC<WorldCanvasProps> = ({
               ctx.restore();
             }
 
-            if (p.label) {
+            if (p.label && !(p.kind === 'bench' && seatedBenchRef.current?.propId === p.id)) {
               const distHero = Math.hypot(heroPosRef.current.x - p.x, heroPosRef.current.y - p.y);
               if (
                 distHero < 230 ||
                 p.kind === 'healer_npc' ||
                 p.kind === 'shop_npc' ||
-                p.kind === 'professions_npc'
+                p.kind === 'professions_npc' ||
+                p.kind === 'santa_claus'
               ) {
                 const isBuilding =
                   p.kind === 'house_wood' ||
@@ -1855,9 +2438,15 @@ export const WorldCanvas: React.FC<WorldCanvasProps> = ({
                       ? p.y - 252
                       : isBuilding
                         ? p.y - 148
-                        : p.kind === 'healer_npc'
-                          ? p.y - 90
-                          : p.y - 84;
+                        : p.kind === 'santa_claus'
+                          ? p.y - 110
+                          : p.kind === 'christmas_sleigh'
+                            ? p.y - 122
+                            : p.kind === 'bench'
+                              ? p.y - 62
+                              : p.kind === 'healer_npc'
+                                ? p.y - 90
+                                : p.y - 84;
                 ctx.font = '700 11px "Plus Jakarta Sans", sans-serif';
                 const text =
                   p.kind === 'healer_npc'
@@ -1870,13 +2459,17 @@ export const WorldCanvas: React.FC<WorldCanvasProps> = ({
                 ctx.strokeStyle =
                   p.kind === 'healer_npc'
                     ? '#f472b6'
-                    : p.action === 'heal'
-                      ? '#34d399'
-                      : p.action === 'shop'
+                    : p.action === 'santa_event'
+                      ? '#ef4444'
+                      : p.action === 'sit_bench'
                         ? '#fbbf24'
-                        : p.action === 'professions'
+                        : p.action === 'heal'
                           ? '#34d399'
-                          : '#38bdf8';
+                          : p.action === 'shop'
+                            ? '#fbbf24'
+                            : p.action === 'professions'
+                              ? '#34d399'
+                              : '#38bdf8';
                 ctx.lineWidth = 1.4;
                 ctx.beginPath();
                 ctx.roundRect(p.x - tw / 2, labelY, tw, 22, 6);
@@ -1885,9 +2478,55 @@ export const WorldCanvas: React.FC<WorldCanvasProps> = ({
                 ctx.fillStyle =
                   p.kind === 'healer_npc'
                     ? '#fbcfe8'
-                    : '#f8fafc';
+                    : p.action === 'santa_event'
+                      ? '#fef08a'
+                      : '#f8fafc';
                 ctx.textAlign = 'center';
                 ctx.fillText(text, p.x, labelY + 15);
+              }
+            }
+
+            if (p.kind === 'santa_claus') {
+              const sched = santaDialogueRef.current;
+              if (nowEpoch >= sched.nextAt) {
+                sched.hideAt = nowEpoch + 6800;
+                sched.nextAt = nowEpoch + 60_000;
+              }
+              if (nowEpoch < sched.hideAt) {
+                const remMs = sched.hideAt - nowEpoch;
+                const alpha = remMs < 650 ? Math.max(0, remMs / 650) : 1;
+                const greeting = 'HO HO HO!! Feliz Navidad';
+                ctx.save();
+                ctx.globalAlpha = alpha;
+                ctx.font = '800 12px "Plus Jakarta Sans", sans-serif';
+                const bw = ctx.measureText(greeting).width + 24;
+                const bh = 28;
+                const bx = p.x - bw / 2;
+                const by = p.y - 146;
+
+                ctx.fillStyle = 'rgba(255, 250, 245, 0.98)';
+                ctx.strokeStyle = '#ef4444';
+                ctx.lineWidth = 2.4;
+                ctx.beginPath();
+                ctx.roundRect(bx, by, bw, bh, 9);
+                ctx.fill();
+                ctx.stroke();
+
+                ctx.beginPath();
+                ctx.moveTo(p.x - 5, by + bh - 1);
+                ctx.lineTo(p.x + 5, by + bh - 1);
+                ctx.lineTo(p.x, by + bh + 6);
+                ctx.closePath();
+                ctx.fillStyle = 'rgba(255, 250, 245, 0.98)';
+                ctx.fill();
+                ctx.strokeStyle = '#ef4444';
+                ctx.lineWidth = 2;
+                ctx.stroke();
+
+                ctx.fillStyle = '#b91c1c';
+                ctx.textAlign = 'center';
+                ctx.fillText(greeting, p.x, by + 18);
+                ctx.restore();
               }
             }
           },
@@ -2384,7 +3023,10 @@ export const WorldCanvas: React.FC<WorldCanvasProps> = ({
           const hy = heroPosRef.current.y;
           const activeOutfit = propsRef.current.heroOutfit ?? 'classic';
           const outfitBank = a.heroOutfitSprites?.[activeOutfit]?.[currentGender];
-          const dirFrames = (outfitBank ?? a.heroSprites[currentGender])[heroFacingRef.current];
+          const isSeatedOnBench = Boolean(seatedBenchRef.current && !isMoving);
+          const dirFrames = (outfitBank ?? a.heroSprites[currentGender])[
+            isSeatedOnBench ? 'down' : heroFacingRef.current
+          ];
           const seq = [0, 1, 2, 1];
           const frameIdx = isMoving ? seq[Math.floor(walkCycleRef.current) % 4] : 1;
           const heroFrame = dirFrames[frameIdx];
@@ -2393,14 +3035,29 @@ export const WorldCanvas: React.FC<WorldCanvasProps> = ({
           const sw = (heroFrame.width / heroFrame.height) * sh;
           const stepLift = isMoving && frameIdx !== 1 ? 1.5 : 0;
 
-          ctx.fillStyle = 'rgba(0,0,0,0.32)';
-          ctx.beginPath();
-          ctx.ellipse(hx, hy - 1, 17, 6.5, 0, 0, Math.PI * 2);
-          ctx.fill();
+          if (!isSeatedOnBench) {
+            ctx.fillStyle = 'rgba(0,0,0,0.32)';
+            ctx.beginPath();
+            ctx.ellipse(hx, hy - 1, 17, 6.5, 0, 0, Math.PI * 2);
+            ctx.fill();
+          }
 
           const activeAura = propsRef.current.heroAura ?? 'none';
           drawTrainerPowerAura(ctx, hx, hy, sh, activeAura, now, 'back');
-          ctx.drawImage(heroFrame, hx - sw / 2, hy - sh - stepLift, sw, sh);
+          if (isSeatedOnBench) {
+            drawSeatedTrainerPose(
+              ctx,
+              heroFrame,
+              hx,
+              hy,
+              sh,
+              activeOutfit,
+              currentGender,
+              now
+            );
+          } else {
+            ctx.drawImage(heroFrame, hx - sw / 2, hy - sh - stepLift, sw, sh);
+          }
           drawTrainerPowerAura(ctx, hx, hy, sh, activeAura, now, 'front');
 
           const label = `${pName} · Nv.${pLevel}`;
@@ -2626,8 +3283,19 @@ export const WorldCanvas: React.FC<WorldCanvasProps> = ({
         drawables.push({
           y: ry,
           draw: () => {
+            const isRemoteSeatedOnBench =
+              z.id === 'villa_brisa' &&
+              !rMoving &&
+              z.props.some(
+                (b) =>
+                  b.kind === 'bench' &&
+                  Math.abs(rx - b.x) <= 28 &&
+                  Math.abs(ry - b.y) <= 10
+              );
             const outfitBank = a.heroOutfitSprites?.[rp.outfit]?.[rp.gender];
-            const dirFrames = (outfitBank ?? a.heroSprites[rp.gender])[rp.facing];
+            const dirFrames = (outfitBank ?? a.heroSprites[rp.gender])[
+              isRemoteSeatedOnBench ? 'down' : rp.facing
+            ];
             const seq = [0, 1, 2, 1];
             const frameIdx = rMoving ? seq[Math.floor(rWalk) % 4] : 1;
             const frame = dirFrames[frameIdx];
@@ -2635,13 +3303,28 @@ export const WorldCanvas: React.FC<WorldCanvasProps> = ({
             const sw = (frame.width / frame.height) * sh;
             const stepLift = rMoving && frameIdx !== 1 ? 1.5 : 0;
 
-            ctx.fillStyle = 'rgba(0,0,0,0.32)';
-            ctx.beginPath();
-            ctx.ellipse(rx, ry - 1, 17, 6.5, 0, 0, Math.PI * 2);
-            ctx.fill();
+            if (!isRemoteSeatedOnBench) {
+              ctx.fillStyle = 'rgba(0,0,0,0.32)';
+              ctx.beginPath();
+              ctx.ellipse(rx, ry - 1, 17, 6.5, 0, 0, Math.PI * 2);
+              ctx.fill();
+            }
 
             drawTrainerPowerAura(ctx, rx, ry, sh, rp.aura ?? 'none', now, 'back');
-            ctx.drawImage(frame, rx - sw / 2, ry - sh - stepLift, sw, sh);
+            if (isRemoteSeatedOnBench) {
+              drawSeatedTrainerPose(
+                ctx,
+                frame,
+                rx,
+                ry,
+                sh,
+                rp.outfit ?? 'classic',
+                rp.gender,
+                now
+              );
+            } else {
+              ctx.drawImage(frame, rx - sw / 2, ry - sh - stepLift, sw, sh);
+            }
             drawTrainerPowerAura(ctx, rx, ry, sh, rp.aura ?? 'none', now, 'front');
 
             const label = `${rp.name} · Nv.${rp.level}`;
@@ -2865,6 +3548,27 @@ export const WorldCanvas: React.FC<WorldCanvasProps> = ({
       }
 
       ctx.restore();
+
+      // Gentle serene December snowfall over Villa Brisa
+      if (z.id === 'villa_brisa') {
+        ctx.save();
+        for (let i = 0; i < 54; i++) {
+          const sxSeed = (i * 173 + 29) % 1000;
+          const sySeed = (i * 317 + 71) % 1000;
+          const speedY = 20 + (i % 5) * 4.2;
+          const sway = Math.sin(now * 0.0012 + i * 1.1) * 18;
+          const fx = (((sxSeed / 1000) * cw + sway + now * 0.008 * ((i % 3) - 1)) % cw + cw) % cw;
+          const fy = (((sySeed / 1000) * ch + (now / 1000) * speedY) % ch + ch) % ch;
+          const r = 1.2 + (i % 3) * 0.55;
+          ctx.globalAlpha = 0.34 + (i % 4) * 0.1;
+          ctx.fillStyle = i % 3 === 0 ? '#e0f2fe' : '#f8fafc';
+          ctx.beginPath();
+          ctx.arc(fx, fy, r, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.restore();
+      }
+
       rafId = requestAnimationFrame(loop);
     };
 
@@ -2934,6 +3638,8 @@ export const WorldCanvas: React.FC<WorldCanvasProps> = ({
         (m.captureUntil ?? 0) > nowEpoch;
       if (m.respawnAt > 0 || (m.hp <= 0 && !isDefeatedCapturable)) continue;
       if (Math.hypot(wx - m.x, wy - (m.y - 26)) < 46) {
+        seatedBenchRef.current = null;
+        pendingSitBenchRef.current = null;
         cameraOffsetRef.current.freePan = false;
         onSelectMonster(m.uid);
         return;
@@ -2942,15 +3648,74 @@ export const WorldCanvas: React.FC<WorldCanvasProps> = ({
 
     for (const p of propsRef.current.zone.props) {
       if (!p.action) continue;
-      const hitRadius = p.kind === 'sanctuary' ? 108 : 52;
-      const hitY = p.kind === 'sanctuary' ? p.y - 60 : p.y - 24;
+      const hitRadius =
+        p.kind === 'sanctuary'
+          ? 108
+          : p.kind === 'christmas_sleigh'
+            ? 76
+            : p.kind === 'santa_claus'
+              ? 56
+              : p.kind === 'bench'
+                ? 54
+                : 52;
+      const hitY =
+        p.kind === 'sanctuary'
+          ? p.y - 60
+          : p.kind === 'christmas_sleigh'
+            ? p.y - 42
+            : p.kind === 'santa_claus'
+              ? p.y - 34
+              : p.kind === 'bench'
+                ? p.y - 16
+                : p.y - 24;
       if (Math.hypot(wx - p.x, wy - hitY) < hitRadius) {
         cameraOffsetRef.current.freePan = false;
+        if (p.action === 'sit_bench') {
+          const leftSlotX = p.x - 17;
+          const rightSlotX = p.x + 17;
+          const remotes = propsRef.current.remotePlayers ?? [];
+          const leftBusy = remotes.some(
+            (rp) =>
+              rp.zoneId === propsRef.current.zone.id &&
+              Math.hypot(rp.x - leftSlotX, rp.y - p.y) < 16
+          );
+          const rightBusy = remotes.some(
+            (rp) =>
+              rp.zoneId === propsRef.current.zone.id &&
+              Math.hypot(rp.x - rightSlotX, rp.y - p.y) < 16
+          );
+          const preferRight = wx > p.x;
+          const chosenSeatX =
+            leftBusy && !rightBusy
+              ? rightSlotX
+              : rightBusy && !leftBusy
+                ? leftSlotX
+                : preferRight
+                  ? rightSlotX
+                  : leftSlotX;
+          seatedBenchRef.current = null;
+          pendingSitBenchRef.current = {
+            propId: p.id,
+            x: chosenSeatX,
+            y: p.y,
+            benchX: p.x,
+          };
+          walkDestRef.current = {
+            x: chosenSeatX,
+            y: p.y + 4,
+            createdAt: performance.now(),
+          };
+          return;
+        }
+        seatedBenchRef.current = null;
+        pendingSitBenchRef.current = null;
         onPropAction(p.action, p.id);
         return;
       }
     }
 
+    seatedBenchRef.current = null;
+    pendingSitBenchRef.current = null;
     const z = propsRef.current.zone;
     const padX = z.isSafeHub ? 50 : 140;
     const padY = z.isSafeHub ? 60 : 140;

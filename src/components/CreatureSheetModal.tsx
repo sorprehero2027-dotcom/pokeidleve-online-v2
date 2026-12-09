@@ -501,10 +501,10 @@ export const CreatureSheetModal: React.FC<CreatureSheetModalProps> = ({
                 className="w-9 h-9 object-contain pixelated shrink-0"
               />
               <div className="flex-1 min-w-0">
-                <div className="text-[10px] font-bold text-cyan-300 uppercase tracking-wider">
+                <div className="text-[11px] font-bold text-cyan-300 uppercase tracking-wider">
                   ID POKÉDEX {sp.dexNum} · GEN {sp.gen} · BST {sp.bst}
                 </div>
-                <div className="text-xs text-slate-200 mt-0.5 truncate">
+                <div className="text-[13px] text-slate-200 mt-0.5 truncate">
                   Capturado en <span className="font-bold text-white">{ballInfo.label}</span> ({ballInfo.rateLabel})
                 </div>
               </div>
@@ -514,17 +514,17 @@ export const CreatureSheetModal: React.FC<CreatureSheetModalProps> = ({
             {/* Evolution Panel */}
             <div className="rounded-xl bg-[#0a2140] border border-amber-400/40 p-3.5">
               <div className="flex items-center justify-between mb-2">
-                <h3 className="font-display font-bold text-xs tracking-wider text-amber-300 flex items-center gap-1.5">
-                  <Sparkles className="w-3.5 h-3.5" />
+                <h3 className="font-display font-bold text-sm tracking-wider text-amber-300 flex items-center gap-1.5">
+                  <Sparkles className="w-4 h-4" />
                   <span>EVOLUCIÓN CON PIEDRA</span>
                 </h3>
-                <span className="text-[10px] text-slate-400">
+                <span className="text-xs text-slate-300">
                   {evolutions.length > 0 ? `${evolutions.length} ruta(s)` : 'Máxima'}
                 </span>
               </div>
 
               {evolutions.length === 0 ? (
-                <p className="text-[11px] text-slate-400">
+                <p className="text-xs text-slate-300">
                   {sp.name} ya se encuentra en su etapa evolutiva final.
                 </p>
               ) : (
@@ -553,11 +553,11 @@ export const CreatureSheetModal: React.FC<CreatureSheetModalProps> = ({
                             className="w-11 h-11 object-contain pixelated shrink-0 bg-slate-900 rounded-md p-0.5"
                           />
                           <div className="min-w-0">
-                            <div className="flex items-center gap-1 text-xs font-bold text-white truncate">
-                              <ArrowRight className="w-3 h-3 text-amber-300 shrink-0" />
+                            <div className="flex items-center gap-1 text-[13px] font-bold text-white truncate">
+                              <ArrowRight className="w-3.5 h-3.5 text-amber-300 shrink-0" />
                               <span className="truncate">{targetSp.name}</span>
                             </div>
-                            <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 mt-0.5 text-[10px]">
+                            <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 mt-0.5 text-[11px]">
                               <span className={levelOk ? 'text-emerald-300 font-bold' : 'text-rose-300 font-bold'}>
                                 Nv.{rule.minLevel}
                               </span>
@@ -590,7 +590,7 @@ export const CreatureSheetModal: React.FC<CreatureSheetModalProps> = ({
                         <button
                           disabled={!canEvolve}
                           onClick={() => onEvolveCreature(creature.uid, rule.targetSlug, rule.stoneId)}
-                          className={`px-2.5 py-1.5 rounded-lg text-[11px] font-bold shrink-0 cursor-pointer transition-all ${
+                          className={`px-3 py-1.5 rounded-lg text-xs font-bold shrink-0 cursor-pointer transition-all ${
                             canEvolve
                               ? 'bg-gradient-to-r from-amber-400 to-orange-500 hover:brightness-110 text-slate-950 shadow-[0_0_12px_rgba(251,191,36,0.45)]'
                               : 'bg-slate-800 text-slate-500 border border-slate-700 cursor-not-allowed'
@@ -608,10 +608,10 @@ export const CreatureSheetModal: React.FC<CreatureSheetModalProps> = ({
             {/* Elemental Essences Boost */}
             <div className="rounded-xl bg-[#0a2140] border border-cyan-500/30 p-3.5">
               <div className="flex items-center justify-between mb-2">
-                <h3 className="font-display font-bold text-xs tracking-wider text-cyan-300">
+                <h3 className="font-display font-bold text-sm tracking-wider text-cyan-300">
                   ESENCIAS ELEMENTALES
                 </h3>
-                <span className="font-mono-num text-[11px] font-bold text-emerald-300">
+                <span className="font-mono-num text-xs font-bold text-emerald-300">
                   +{essencePct}% / +10% máx.
                 </span>
               </div>
@@ -653,10 +653,10 @@ export const CreatureSheetModal: React.FC<CreatureSheetModalProps> = ({
           {/* Center Column: Genetics, IVs, Stats & Type Effectiveness Chart */}
           <div className="lg:col-span-4 flex flex-col gap-3">
             <div className="rounded-xl bg-[#0a2140] border border-cyan-500/35 p-3.5">
-              <h3 className="font-display font-bold text-xs tracking-wider text-cyan-300 mb-2">
+              <h3 className="font-display font-bold text-sm tracking-wider text-cyan-300 mb-2">
                 GENÉTICA Y NATURALEZA
               </h3>
-              <div className="space-y-1.5 text-xs">
+              <div className="space-y-1.5 text-[13px]">
                 <div className="flex items-center justify-between">
                   <span className="text-slate-300">POWER TOTAL</span>
                   <span className="font-mono-num font-extrabold text-amber-300">
@@ -690,10 +690,10 @@ export const CreatureSheetModal: React.FC<CreatureSheetModalProps> = ({
 
             <div className="rounded-xl bg-[#0a2140] border border-cyan-500/35 p-3.5">
               <div className="flex items-center justify-between mb-2">
-                <h3 className="font-display font-bold text-xs tracking-wider text-cyan-300">
+                <h3 className="font-display font-bold text-sm tracking-wider text-cyan-300">
                   IVS INDIVIDUALES (0–31)
                 </h3>
-                <span className="font-mono-num text-xs font-bold text-violet-300">
+                <span className="font-mono-num text-[13px] font-bold text-violet-300">
                   {ivSum}/186 · {ivSum >= 155 ? 'Sobresaliente' : ivSum >= 120 ? 'Muy bueno' : 'Equilibrado'}
                 </span>
               </div>
@@ -707,9 +707,9 @@ export const CreatureSheetModal: React.FC<CreatureSheetModalProps> = ({
                   { label: 'DEF.ESP', val: creature.ivs.spDef },
                   { label: 'VEL', val: creature.ivs.vel },
                 ].map((row) => (
-                  <div key={row.label} className="flex items-center gap-2 text-[11px]">
-                    <span className="w-14 text-slate-300 font-semibold">{row.label}</span>
-                    <div className="flex-1 h-1.5 bg-slate-950 rounded-full overflow-hidden">
+                  <div key={row.label} className="flex items-center gap-2 text-xs">
+                    <span className="w-16 text-slate-200 font-semibold">{row.label}</span>
+                    <div className="flex-1 h-2 bg-slate-950 rounded-full overflow-hidden">
                       <div
                         className={`h-full rounded-full ${
                           row.val >= 31
@@ -721,10 +721,10 @@ export const CreatureSheetModal: React.FC<CreatureSheetModalProps> = ({
                         style={{ width: `${Math.round((row.val / 31) * 100)}%` }}
                       />
                     </div>
-                    <span className="font-mono-num w-6 text-right font-bold text-white">
+                    <span className="font-mono-num w-7 text-right font-bold text-white text-[13px]">
                       {row.val}
                     </span>
-                    <span className={`w-18 text-right text-[10px] font-bold ${ivRatingColor(row.val)}`}>
+                    <span className={`w-20 text-right text-[11px] font-bold ${ivRatingColor(row.val)}`}>
                       {ivRatingLabel(row.val)}
                     </span>
                   </div>
@@ -735,16 +735,16 @@ export const CreatureSheetModal: React.FC<CreatureSheetModalProps> = ({
             <div className="rounded-xl bg-[#0a2140] border border-cyan-500/35 p-3.5">
               <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
                 <div className="flex items-center gap-2">
-                  <h3 className="font-display font-bold text-xs tracking-wider text-cyan-300">
+                  <h3 className="font-display font-bold text-sm tracking-wider text-cyan-300">
                     STATS (NV.{creature.level})
                   </h3>
-                  <span className="px-1.5 py-0.5 rounded bg-fuchsia-950/75 border border-fuchsia-400/55 font-mono-num text-[10px] font-extrabold text-amber-300">
+                  <span className="px-2 py-0.5 rounded bg-fuchsia-950/75 border border-fuchsia-400/55 font-mono-num text-[11px] font-extrabold text-amber-300">
                     ({candySummary.totalPoints}/{CANDY_MAX_POINTS}) ·{' '}
                     {candySummary.unlockedStats.length}/{CANDY_MAX_STATS} stats (máx {CANDY_MAX_PER_STAT}/stat)
                   </span>
                 </div>
-                <span className="text-[10px] text-cyan-200 flex items-center gap-1 font-mono-num">
-                  <Wind className="w-3 h-3 text-cyan-300" />
+                <span className="text-xs text-cyan-200 flex items-center gap-1 font-mono-num">
+                  <Wind className="w-3.5 h-3.5 text-cyan-300" />
                   Recarga -{hastePct}% · Esquiva {dodgePct}%
                 </span>
               </div>
@@ -776,8 +776,8 @@ export const CreatureSheetModal: React.FC<CreatureSheetModalProps> = ({
                             candySummary.unlockedStats.length < CANDY_MAX_STATS);
                         const canSub = candyPts > 0;
                         return (
-                          <div key={row.key} className="flex items-center gap-1.5 text-xs">
-                            <span className="w-14 text-slate-300 font-semibold text-[11px] shrink-0">
+                          <div key={row.key} className="flex items-center gap-1.5 text-[13px]">
+                            <span className="w-16 text-slate-200 font-semibold text-xs shrink-0">
                               {row.label}
                             </span>
                             <div className="flex-1 h-2 bg-slate-950 rounded-full overflow-hidden">
@@ -788,11 +788,11 @@ export const CreatureSheetModal: React.FC<CreatureSheetModalProps> = ({
                                 }}
                               />
                             </div>
-                            <span className="font-mono-num w-10 text-right font-bold text-emerald-300 shrink-0">
+                            <span className="font-mono-num w-11 text-right font-bold text-emerald-300 shrink-0">
                               {row.real}
                             </span>
                             <span
-                              className={`font-mono-num w-12 text-right text-[10px] font-bold shrink-0 ${
+                              className={`font-mono-num w-13 text-right text-[11px] font-bold shrink-0 ${
                                 candyPts >= CANDY_MAX_PER_STAT
                                   ? 'text-amber-300'
                                   : candyPts > 0
@@ -854,10 +854,10 @@ export const CreatureSheetModal: React.FC<CreatureSheetModalProps> = ({
                                 alt={`Caramelo ${el}`}
                                 className="w-4 h-4 object-contain"
                               />
-                              <span className="text-[10px] font-bold text-slate-200">
+                              <span className="text-[11px] font-bold text-slate-200">
                                 {el}
                               </span>
-                              <span className="font-mono-num text-[10px] font-extrabold text-amber-300">
+                              <span className="font-mono-num text-[11px] font-extrabold text-amber-300">
                                 x{owned}
                               </span>
                               {owned > 0 && candySummary.remainingPoints > 0 && (
@@ -865,7 +865,7 @@ export const CreatureSheetModal: React.FC<CreatureSheetModalProps> = ({
                                   type="button"
                                   onClick={() => onUseCandy(creature.uid, el, 1)}
                                   title="Aplicar +1 Caramelo en un stat aleatorio"
-                                  className="ml-0.5 px-1.5 py-0.5 rounded bg-fuchsia-600 hover:bg-fuchsia-500 text-white text-[9px] font-extrabold cursor-pointer"
+                                  className="ml-0.5 px-2 py-0.5 rounded bg-fuchsia-600 hover:bg-fuchsia-500 text-white text-[10.5px] font-extrabold cursor-pointer"
                                 >
                                   Azar +1
                                 </button>
@@ -874,7 +874,7 @@ export const CreatureSheetModal: React.FC<CreatureSheetModalProps> = ({
                           );
                         })}
                       </div>
-                      <span className="text-[10px] text-slate-400">
+                      <span className="text-[11px] text-slate-300">
                         1 Caramelo = +1 pt · Máx. 3 stats × {CANDY_MAX_PER_STAT} ({candySummary.totalPoints}/{CANDY_MAX_POINTS})
                       </span>
                     </div>
@@ -885,20 +885,20 @@ export const CreatureSheetModal: React.FC<CreatureSheetModalProps> = ({
 
             {/* Type Effectiveness Table */}
             <div className="rounded-xl bg-[#0a2140] border border-cyan-500/35 p-3.5">
-              <h3 className="font-display font-bold text-xs tracking-wider text-cyan-300 mb-2">
+              <h3 className="font-display font-bold text-sm tracking-wider text-cyan-300 mb-2.5">
                 EFECTIVIDAD DE TIPOS (DEFENSA)
               </h3>
-              <div className="space-y-2 text-[10px]">
+              <div className="space-y-2.5 text-xs">
                 <div>
-                  <div className="text-rose-300 font-bold mb-1">DÉBIL CONTRA:</div>
-                  <div className="flex flex-wrap gap-1">
+                  <div className="text-rose-300 font-extrabold mb-1.5">DÉBIL CONTRA:</div>
+                  <div className="flex flex-wrap gap-1.5">
                     {matchups.weaknesses.length === 0 ? (
                       <span className="text-slate-400">Ninguno</span>
                     ) : (
                       matchups.weaknesses.map((w) => (
                         <span
                           key={w.element}
-                          className={`px-1.5 py-0.5 rounded font-bold text-white border ${ELEMENT_COLORS[w.element].bg} ${ELEMENT_COLORS[w.element].border}`}
+                          className={`px-2 py-0.5 rounded font-bold text-white border ${ELEMENT_COLORS[w.element].bg} ${ELEMENT_COLORS[w.element].border}`}
                         >
                           {w.element} x{w.mult}
                         </span>
@@ -908,15 +908,15 @@ export const CreatureSheetModal: React.FC<CreatureSheetModalProps> = ({
                 </div>
 
                 <div>
-                  <div className="text-emerald-300 font-bold mb-1">RESISTE:</div>
-                  <div className="flex flex-wrap gap-1">
+                  <div className="text-emerald-300 font-extrabold mb-1.5">RESISTE:</div>
+                  <div className="flex flex-wrap gap-1.5">
                     {matchups.resistances.length === 0 ? (
                       <span className="text-slate-400">Ninguno</span>
                     ) : (
                       matchups.resistances.map((r) => (
                         <span
                           key={r.element}
-                          className={`px-1.5 py-0.5 rounded font-bold text-white border ${ELEMENT_COLORS[r.element].bg} ${ELEMENT_COLORS[r.element].border}`}
+                          className={`px-2 py-0.5 rounded font-bold text-white border ${ELEMENT_COLORS[r.element].bg} ${ELEMENT_COLORS[r.element].border}`}
                         >
                           {r.element} x{r.mult}
                         </span>
@@ -927,12 +927,12 @@ export const CreatureSheetModal: React.FC<CreatureSheetModalProps> = ({
 
                 {matchups.immunities.length > 0 && (
                   <div>
-                    <div className="text-amber-300 font-bold mb-1">INMUNE (x0):</div>
-                    <div className="flex flex-wrap gap-1">
+                    <div className="text-amber-300 font-extrabold mb-1.5">INMUNE (x0):</div>
+                    <div className="flex flex-wrap gap-1.5">
                       {matchups.immunities.map((el) => (
                         <span
                           key={el}
-                          className={`px-1.5 py-0.5 rounded font-bold text-white border ${ELEMENT_COLORS[el].bg} ${ELEMENT_COLORS[el].border}`}
+                          className={`px-2 py-0.5 rounded font-bold text-white border ${ELEMENT_COLORS[el].bg} ${ELEMENT_COLORS[el].border}`}
                         >
                           {el} x0
                         </span>
@@ -988,8 +988,8 @@ export const CreatureSheetModal: React.FC<CreatureSheetModalProps> = ({
                 <>
                   <div className="rounded-xl bg-[#0a2140] border border-cyan-500/35 p-3.5">
                     <div className="flex items-center justify-between mb-1.5">
-                      <h3 className="font-display font-bold text-xs tracking-wider text-cyan-300 flex items-center gap-1.5">
-                        <Swords className="w-3.5 h-3.5" />
+                      <h3 className="font-display font-bold text-sm tracking-wider text-cyan-300 flex items-center gap-1.5">
+                        <Swords className="w-4 h-4" />
                         <span>MOVIMIENTOS BASE (ELIGE 1–4)</span>
                       </h3>
                       <div className="flex items-center gap-2">
@@ -997,17 +997,17 @@ export const CreatureSheetModal: React.FC<CreatureSheetModalProps> = ({
                           <button
                             type="button"
                             onClick={() => onUpdateSelectedSkills(creature.uid, [])}
-                            className="text-[10px] font-bold text-amber-300 hover:text-amber-200 underline cursor-pointer"
+                            className="text-xs font-bold text-amber-300 hover:text-amber-200 underline cursor-pointer"
                           >
                             Auto
                           </button>
                         )}
-                        <span className="font-mono-num text-xs font-bold text-slate-300">
+                        <span className="font-mono-num text-xs font-bold text-slate-200">
                           {activeOrderIds.length}/4 en barra
                         </span>
                       </div>
                     </div>
-                    <p className="text-[10px] text-slate-400 mb-2">
+                    <p className="text-xs text-slate-300 mb-2.5">
                       Toca los ataques desbloqueados o MTs para enumerarlos del 1 al 4 y fijarlos automáticamente en la barra de combate.
                     </p>
 
@@ -1031,7 +1031,7 @@ export const CreatureSheetModal: React.FC<CreatureSheetModalProps> = ({
                             }`}
                           >
                             {orderIdx >= 0 && (
-                              <span className="absolute -top-1.5 -right-1.5 w-5 h-5 rounded-full bg-amber-400 border border-slate-950 text-slate-950 font-mono-num text-[10px] font-black flex items-center justify-center shadow">
+                              <span className="absolute -top-1.5 -right-1.5 w-5 h-5 rounded-full bg-amber-400 border border-slate-950 text-slate-950 font-mono-num text-[11px] font-black flex items-center justify-center shadow">
                                 {orderIdx + 1}
                               </span>
                             )}
@@ -1041,20 +1041,20 @@ export const CreatureSheetModal: React.FC<CreatureSheetModalProps> = ({
                                 alt={sk.name}
                                 className="w-6 h-6 object-cover shrink-0 rounded-md"
                               />
-                              <span className="font-bold text-[11px] text-white truncate flex-1">
+                              <span className="font-bold text-xs text-white truncate flex-1">
                                 {sk.name}
                               </span>
                             </div>
-                            <div className="flex items-center justify-between text-[9px] font-bold">
+                            <div className="flex items-center justify-between text-[11px] font-bold">
                               <span className={el.text}>{sk.element}</span>
-                              <span className="text-slate-400">{sk.category}</span>
+                              <span className="text-slate-300">{sk.category}</span>
                             </div>
-                            <div className="font-mono-num text-[10px] text-amber-300 mt-1 flex items-center justify-between">
+                            <div className="font-mono-num text-[11px] text-amber-300 mt-1 flex items-center justify-between">
                               <span>Poder {sk.power}</span>
                               <span>{sk.cooldown}s</span>
                             </div>
                             {!unlocked && (
-                              <div className="text-[9px] text-rose-300 font-bold mt-0.5">
+                              <div className="text-[10.5px] text-rose-300 font-bold mt-0.5">
                                 Desbloquea Nv.{sk.unlockLevel}
                               </div>
                             )}
@@ -1065,7 +1065,7 @@ export const CreatureSheetModal: React.FC<CreatureSheetModalProps> = ({
 
                     {equippedTmDefs.length > 0 && (
                       <div className="mt-2.5 pt-2 border-t border-cyan-500/20">
-                        <div className="text-[10px] font-bold text-amber-300 mb-1.5">
+                        <div className="text-[11px] font-bold text-amber-300 mb-1.5">
                           INCLUIR MTs EQUIPADAS EN BARRA (1–4):
                         </div>
                         <div className="flex flex-wrap gap-1.5">
@@ -1076,14 +1076,14 @@ export const CreatureSheetModal: React.FC<CreatureSheetModalProps> = ({
                                 key={tm.id}
                                 type="button"
                                 onClick={() => handleToggleMoveOrder(tm.id)}
-                                className={`px-2 py-1 rounded-lg border text-[10px] font-bold flex items-center gap-1.5 cursor-pointer transition-all ${
+                                className={`px-2.5 py-1 rounded-lg border text-[11px] font-bold flex items-center gap-1.5 cursor-pointer transition-all ${
                                   orderIdx >= 0
                                     ? 'bg-amber-950/85 border-amber-400 text-amber-200'
                                     : 'bg-slate-900 border-slate-700 text-slate-300 hover:border-amber-400/70'
                                 }`}
                               >
                                 {orderIdx >= 0 && (
-                                  <span className="w-4 h-4 rounded-full bg-amber-400 text-slate-950 font-mono-num text-[9px] font-black flex items-center justify-center">
+                                  <span className="w-4 h-4 rounded-full bg-amber-400 text-slate-950 font-mono-num text-[10px] font-black flex items-center justify-center">
                                     {orderIdx + 1}
                                   </span>
                                 )}
@@ -1093,7 +1093,7 @@ export const CreatureSheetModal: React.FC<CreatureSheetModalProps> = ({
                                   className="w-4 h-4 rounded object-cover"
                                 />
                                 <span>{tm.code} {tm.name}</span>
-                                <span className="font-mono-num text-[9px] text-cyan-300">
+                                <span className="font-mono-num text-[10.5px] text-cyan-300">
                                   · {tm.cooldown}s
                                 </span>
                               </button>
@@ -1107,14 +1107,14 @@ export const CreatureSheetModal: React.FC<CreatureSheetModalProps> = ({
                   {/* Interactive 4 MT Slots (1:1 with 4-slot skill bar) */}
                   <div className="rounded-xl bg-[#0a2140] border border-cyan-500/35 p-3.5">
                     <div className="flex items-center justify-between mb-2">
-                      <h3 className="font-display font-bold text-xs tracking-wider text-cyan-300">
+                      <h3 className="font-display font-bold text-sm tracking-wider text-cyan-300">
                         MÁQUINAS TÉCNICAS (MTs)
                       </h3>
                       <span className="font-mono-num text-xs text-cyan-200 font-bold">
                         {creature.equippedTms.slice(0, 4).filter(Boolean).length}/4 activas
                       </span>
                     </div>
-                    <p className="text-[11px] text-slate-400 mb-2">
+                    <p className="text-xs text-slate-300 mb-2">
                       Haz clic en una ranura para equipar una MT de tu Mochila y usarla en la barra de 4 poderes:
                     </p>
 
@@ -1260,7 +1260,7 @@ export const CreatureSheetModal: React.FC<CreatureSheetModalProps> = ({
             <div className="rounded-xl bg-[#0a2140] border border-cyan-500/35 p-3.5 space-y-3">
               <div>
                 <div className="flex items-center justify-between mb-2">
-                  <h3 className="font-display font-bold text-xs tracking-wider text-cyan-300">
+                  <h3 className="font-display font-bold text-sm tracking-wider text-cyan-300">
                     OBJETOS EQUIPADOS
                   </h3>
                   <span className="font-mono-num text-xs text-cyan-200 font-bold">
@@ -1295,12 +1295,12 @@ export const CreatureSheetModal: React.FC<CreatureSheetModalProps> = ({
                               className="w-8 h-8 object-contain shrink-0"
                             />
                             <div className="min-w-0">
-                              <div className="text-[11px] font-bold text-white truncate">{def.name}</div>
-                              <div className="text-[9px] text-emerald-300 truncate">{def.shortEffect}</div>
+                              <div className="text-xs font-bold text-white truncate">{def.name}</div>
+                              <div className="text-[10.5px] text-emerald-300 truncate">{def.shortEffect}</div>
                             </div>
                           </>
                         ) : (
-                          <div className="w-full text-center text-[11px] text-slate-400 py-1.5">
+                          <div className="w-full text-center text-xs text-slate-300 py-1.5">
                             + Ranura Objeto {i + 1}
                           </div>
                         )}
@@ -1361,10 +1361,10 @@ export const CreatureSheetModal: React.FC<CreatureSheetModalProps> = ({
 
               <div className="pt-2 border-t border-cyan-500/20">
                 <div className="flex items-center justify-between mb-1.5">
-                  <h4 className="font-display font-bold text-[11px] tracking-wider text-emerald-300">
+                  <h4 className="font-display font-bold text-xs tracking-wider text-emerald-300">
                     {tr(lang, 'BAYA EQUIPADA')}
                   </h4>
-                  <span className="text-[10px] font-mono-num text-emerald-200 font-bold">
+                  <span className="text-[11px] font-mono-num text-emerald-200 font-bold">
                     {berryRemainingMs > 0
                       ? `Activa: ${formatDurationCompact(berryRemainingMs)}`
                       : 'Duración < 5m en combate'}
@@ -1391,19 +1391,19 @@ export const CreatureSheetModal: React.FC<CreatureSheetModalProps> = ({
                         className="w-7 h-7 object-contain shrink-0"
                       />
                       <div className="text-left min-w-0">
-                        <div className="text-[11px] font-bold text-white truncate">
+                        <div className="text-xs font-bold text-white truncate">
                           {BERRIES_CATALOG[creature.berry as BerryId].name}
                         </div>
-                        <div className="text-[9px] text-emerald-300 truncate">
+                        <div className="text-[10.5px] text-emerald-300 truncate">
                           {BERRIES_CATALOG[creature.berry as BerryId].shortEffect}
                           {berryRemainingMs > 0 ? ` · ${formatDurationCompact(berryRemainingMs)}` : ''}
                         </div>
                       </div>
                     </div>
                   ) : (
-                    <span className="text-[11px] text-slate-400">+ Equipar Baya táctica</span>
+                    <span className="text-xs text-slate-300">+ Equipar Baya táctica</span>
                   )}
-                  <span className="text-[10px] text-cyan-300 font-bold">Cambiar</span>
+                  <span className="text-[11px] text-cyan-300 font-bold">Cambiar</span>
                 </button>
 
                 {berryPickerOpen && (

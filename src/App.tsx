@@ -20,6 +20,7 @@ import {
   CalendarModal,
   GeneralGameModal,
   HelperModal,
+  SantaEventModal,
   ShopBuyPayload,
   ShopSellPayload,
   TeamModal,
@@ -6766,7 +6767,7 @@ export default function App() {
                   hp: 0,
                   captureAttempted: true,
                   captureUntil: 0,
-                  respawnAt: isLegBoss ? legCooldownEnd : now + 7000,
+                  respawnAt: isLegBoss ? legCooldownEnd : now + 5000,
                 }
               : m
           )
@@ -6831,7 +6832,7 @@ export default function App() {
                   ...m,
                   captureAttempted: true,
                   captureUntil: 0,
-                  respawnAt: isLegBoss ? legCooldownEnd : now + 2200,
+                  respawnAt: isLegBoss ? legCooldownEnd : now + 1500,
                 }
               : m
           )
@@ -9521,14 +9522,14 @@ export default function App() {
           pushChat(
             'Clan',
             'Botín',
-            `¡Has fundado el Clan en la nube [${cleanTag}] ${cleanName}! Ya puedes invitar a otros jugadores.`
+            `¡Has fundado el Clan [${cleanTag}] ${cleanName}! Ya puedes invitar a otros jugadores.`
           );
         } catch (err) {
           setGold((g) => g + CLAN_CREATE_GOLD_COST);
           pushChat(
             'Clan',
             'Sistema',
-            err instanceof Error ? err.message : 'No se pudo fundar el Clan en la nube.'
+            err instanceof Error ? err.message : 'No se pudo fundar el Clan.'
           );
         }
         return;
@@ -9595,12 +9596,12 @@ export default function App() {
             contributionPoints: 0,
           }));
           soundEngine.playRewardSfx();
-          pushChat('Clan', 'Botín', `¡Te uniste al Clan en la nube [${joined.tag}] ${joined.name}!`);
+          pushChat('Clan', 'Botín', `¡Te uniste al Clan [${joined.tag}] ${joined.name}!`);
         } catch (err) {
           pushChat(
             'Clan',
             'Sistema',
-            err instanceof Error ? err.message : 'No se pudo unir al Clan en la nube.'
+            err instanceof Error ? err.message : 'No se pudo unir al Clan.'
           );
         }
         return;
@@ -9773,7 +9774,7 @@ export default function App() {
             pushChat(
               'Clan',
               'Sistema',
-              `No se encontró al entrenador "${cleanName}" en la nube.`
+              `No se encontró al entrenador "${cleanName}".`
             );
             return;
           }
@@ -9786,7 +9787,7 @@ export default function App() {
           pushChat(
             'Clan',
             'Botín',
-            `Invitación enviada en la nube a ${target.playerName}. Podrá aceptarla desde su menú de Clan.`
+            `Invitación enviada a ${target.playerName}. Podrá aceptarla desde su menú de Clan.`
           );
         } catch (err) {
           pushChat(
@@ -10562,15 +10563,21 @@ export default function App() {
         };
       });
 
-      setBackgroundHuntSummary(simResult.summary);
       lastCloudSaveAtRef.current = 0;
-      const labelMode =
-        mode === 'offline_afk' ? 'Caza AFK Offline' : 'Caza en Segundo Plano';
-      pushChatRef.current(
-        labelMode,
-        'Botín',
-        `${targetZone.name} (${formatDurationCompact(simResult.summary.elapsedSec)}): ${simResult.defeatedCount} derrotas, +${simResult.goldEarned.toLocaleString('es-ES')} Oro, +${simResult.totalPokeExpEarned.toLocaleString('es-ES')} EXP Pokémon${simResult.capturedCreatures.length > 0 ? `, ${simResult.capturedCreatures.length} capturados` : ''}.`
-      );
+      const MIN_BACKGROUND_TAB_POPUP_SECONDS = 180;
+      const shouldNotifyBackground =
+        mode === 'offline_afk' ||
+        simResult.summary.elapsedSec >= MIN_BACKGROUND_TAB_POPUP_SECONDS;
+      if (shouldNotifyBackground) {
+        setBackgroundHuntSummary(simResult.summary);
+        const labelMode =
+          mode === 'offline_afk' ? 'Caza AFK Offline' : 'Caza en Segundo Plano';
+        pushChatRef.current(
+          labelMode,
+          'Botín',
+          `${targetZone.name} (${formatDurationCompact(simResult.summary.elapsedSec)}): ${simResult.defeatedCount} derrotas, +${simResult.goldEarned.toLocaleString('es-ES')} Oro, +${simResult.totalPokeExpEarned.toLocaleString('es-ES')} EXP Pokémon${simResult.capturedCreatures.length > 0 ? `, ${simResult.capturedCreatures.length} capturados` : ''}.`
+        );
+      }
       return simResult;
     },
     []
@@ -11437,7 +11444,7 @@ export default function App() {
             return {
               ...m,
               captureUntil: 0,
-              respawnAt: now + 5000,
+              respawnAt: now + 3500,
             };
           }
           if (m.respawnAt > 0 || m.hp <= 0) return m;
@@ -12367,10 +12374,11 @@ export default function App() {
   ]);
 
   const handlePropAction = useCallback(
-    (action: 'heal' | 'shop' | 'chest' | 'professions', propId: string) => {
+    (action: 'heal' | 'shop' | 'chest' | 'professions' | 'santa_event', propId: string) => {
       if (action === 'heal') handleHealTeam();
       else if (action === 'shop') setActiveModal('shop');
       else if (action === 'professions') setActiveModal('professions');
+      else if (action === 'santa_event') setActiveModal('santa_event');
       else if (action === 'chest') {
         if (openedChests.has(propId)) return;
         setOpenedChests((prev) => new Set(prev).add(propId));
@@ -13740,6 +13748,14 @@ export default function App() {
           onCheckVoteNow={() => {
             void syncAndClaimTopIdleVote(false);
           }}
+          onClose={() => setActiveModal(null)}
+        />
+      )}
+
+      {activeModal === 'santa_event' && (
+        <SantaEventModal
+          assets={assets}
+          playerName={playerName}
           onClose={() => setActiveModal(null)}
         />
       )}

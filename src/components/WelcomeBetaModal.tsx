@@ -1,8 +1,8 @@
-import React, { useEffect, useState } from 'react';
-import { Gift, Sparkles } from 'lucide-react';
-import welcomeBetaBgUrl from '../assets/images/welcome_beta_v2_bg_1796791579524.jpg';
+import React, { useState } from 'react';
+import { Gift, HelpCircle } from 'lucide-react';
+import welcomeBetaBgFallbackUrl from '../assets/images/welcome_beta_v2_bg_1796791579524.jpg';
 import { HeldItemId } from '../data/gameTypes';
-import { HELD_ITEM_ORDER, HELD_ITEMS_CATALOG } from '../data/itemsCatalog';
+import { HELD_ITEMS_CATALOG } from '../data/itemsCatalog';
 import { LoadedGameAssets } from '../engine/spriteLoader';
 import { PinkGemIcon } from './PinkGemIcon';
 
@@ -20,16 +20,6 @@ export const WelcomeBetaModal: React.FC<WelcomeBetaModalProps> = ({
   onClose,
 }) => {
   const [claimedHeldItemId, setClaimedHeldItemId] = useState<HeldItemId | null>(null);
-  const [previewIdx, setPreviewIdx] = useState(0);
-
-  // Subtle rotating preview of possible random equipment before the player claims
-  useEffect(() => {
-    if (claimedHeldItemId) return;
-    const id = window.setInterval(() => {
-      setPreviewIdx((prev) => (prev + 1) % HELD_ITEM_ORDER.length);
-    }, 950);
-    return () => window.clearInterval(id);
-  }, [claimedHeldItemId]);
 
   const handleClaim = () => {
     if (claimedHeldItemId) return;
@@ -37,10 +27,9 @@ export const WelcomeBetaModal: React.FC<WelcomeBetaModalProps> = ({
     setClaimedHeldItemId(rolled);
   };
 
-  const activeEquipId: HeldItemId =
-    claimedHeldItemId ?? HELD_ITEM_ORDER[previewIdx % HELD_ITEM_ORDER.length];
-  const activeEquipDef = HELD_ITEMS_CATALOG[activeEquipId];
-  const activeEquipUrl = assets.heldUrls[activeEquipId];
+  const claimedEquipDef = claimedHeldItemId ? HELD_ITEMS_CATALOG[claimedHeldItemId] : null;
+  const claimedEquipUrl = claimedHeldItemId ? assets.heldUrls[claimedHeldItemId] : null;
+  const bgSrc = assets.welcomeBetaBgUrl || welcomeBetaBgFallbackUrl;
 
   return (
     <div
@@ -50,11 +39,14 @@ export const WelcomeBetaModal: React.FC<WelcomeBetaModalProps> = ({
       aria-labelledby="welcome-beta-v2-title"
     >
       <div className="relative w-full max-w-[760px] overflow-hidden rounded-2xl border border-amber-300/35 bg-[#061428] shadow-[0_28px_80px_rgba(2,6,23,0.92)]">
-        {/* Background artwork band preserving full 16:9 panoramic clarity of both trainers & 3-Gen world */}
-        <div className="relative aspect-[16/9] w-full overflow-hidden">
+        {/* Background artwork band (pre-decoded in spriteLoader for instant paint) */}
+        <div className="relative aspect-[16/9] w-full overflow-hidden bg-[#061428]">
           <img
-            src={welcomeBetaBgUrl}
+            src={bgSrc}
             alt="Entrenadores frente a Pokémon de las tres generaciones"
+            loading="eager"
+            decoding="sync"
+            fetchPriority="high"
             className="h-full w-full object-cover object-center select-none"
           />
 
@@ -95,7 +87,7 @@ export const WelcomeBetaModal: React.FC<WelcomeBetaModalProps> = ({
           </div>
         </div>
 
-        {/* Lower reward showcase dock — detailed crisp item icons + compact stylized claim CTA */}
+        {/* Lower reward showcase dock — detailed crisp item icons + enlarged Rainbow claim CTA */}
         <div className="relative z-10 -mt-3 border-t border-cyan-400/20 bg-gradient-to-b from-[#071830]/98 via-[#051226] to-[#030b18] px-4 pb-4 pt-3.5 sm:px-6 sm:pb-5">
           <div className="mb-2.5 flex items-center justify-between gap-2 text-[11px]">
             <div className="flex items-center gap-1.5 font-semibold text-cyan-200">
@@ -162,30 +154,23 @@ export const WelcomeBetaModal: React.FC<WelcomeBetaModalProps> = ({
               </div>
             </div>
 
-            {/* 1 Random Pokemon Equipment */}
+            {/* 1 Random Pokemon Equipment (static crisp emblem until claimed, zero cycling lag) */}
             <div
               className={`flex items-center gap-2.5 rounded-xl border px-3 py-2.5 shadow-inner transition-colors ${
                 claimedHeldItemId
                   ? 'border-amber-300/60 bg-amber-950/35'
-                  : 'border-amber-400/30 bg-slate-900/75'
+                  : 'border-amber-400/35 bg-slate-900/75'
               }`}
             >
-              <div className="relative flex h-11 w-11 shrink-0 items-center justify-center rounded-lg border border-amber-300/35 bg-amber-500/12">
-                {activeEquipUrl && (
+              <div className="relative flex h-11 w-11 shrink-0 items-center justify-center rounded-lg border border-amber-300/40 bg-gradient-to-br from-amber-500/20 via-orange-500/10 to-slate-950">
+                {claimedHeldItemId && claimedEquipUrl ? (
                   <img
-                    src={activeEquipUrl}
-                    alt={claimedHeldItemId ? activeEquipDef.name : 'Equipamiento aleatorio'}
-                    className={`h-8 w-8 object-contain transition-all duration-300 ${
-                      claimedHeldItemId
-                        ? 'scale-105 opacity-100 drop-shadow-[0_2px_10px_rgba(251,191,36,0.6)]'
-                        : 'opacity-80'
-                    }`}
+                    src={claimedEquipUrl}
+                    alt={claimedEquipDef?.name ?? 'Equipamiento obtenido'}
+                    className="h-8 w-8 object-contain drop-shadow-[0_2px_10px_rgba(251,191,36,0.65)]"
                   />
-                )}
-                {!claimedHeldItemId && (
-                  <span className="absolute -right-1 -top-1 flex h-4 w-4 items-center justify-center rounded-full border border-amber-300/70 bg-amber-500 text-[9px] font-black text-slate-950 shadow">
-                    ?
-                  </span>
+                ) : (
+                  <HelpCircle className="h-7 w-7 text-amber-300 drop-shadow-[0_2px_8px_rgba(251,191,36,0.45)]" />
                 )}
               </div>
               <div className="min-w-0">
@@ -193,33 +178,36 @@ export const WelcomeBetaModal: React.FC<WelcomeBetaModalProps> = ({
                   ×1
                 </div>
                 <div className="truncate text-[11px] font-bold text-slate-100">
-                  {claimedHeldItemId ? activeEquipDef.name : 'Equipo Random'}
+                  {claimedEquipDef ? claimedEquipDef.name : 'Equipo Aleatorio'}
                 </div>
-                {claimedHeldItemId && (
+                {claimedEquipDef && (
                   <div className="truncate text-[9px] font-semibold text-amber-300/90">
-                    {activeEquipDef.shortEffect}
+                    {claimedEquipDef.shortEffect}
                   </div>
                 )}
               </div>
             </div>
           </div>
 
-          {/* Compact Stylized Action Button */}
-          <div className="mt-3.5 flex flex-col items-center justify-center gap-1.5">
+          {/* Enlarged Rainbow Claim Button flanked by two detailed Gift icons (no Sparkles logo) */}
+          <div className="mt-4 flex flex-col items-center justify-center gap-1.5">
             {!claimedHeldItemId ? (
               <button
                 type="button"
                 onClick={handleClaim}
-                className="inline-flex items-center gap-2 rounded-xl border border-amber-300/70 bg-gradient-to-r from-emerald-500 via-teal-500 to-cyan-500 px-4 py-2 text-xs font-extrabold tracking-wide text-slate-950 shadow-[0_6px_22px_rgba(16,185,129,0.42)] transition-all duration-150 hover:brightness-110 active:scale-[0.98] cursor-pointer"
+                className="btn-rainbow-claim inline-flex items-center justify-center gap-3 rounded-2xl border-2 border-white/85 px-6 sm:px-8 py-3 text-sm sm:text-base font-display font-black tracking-wide text-slate-950 transition-all duration-150 hover:scale-[1.02] hover:brightness-105 active:scale-[0.98] cursor-pointer"
               >
-                <Sparkles className="h-3.5 w-3.5 shrink-0" />
-                <span>Recibe tu Recompensa por Jugar Esta Beta Oficial V2</span>
+                <Gift className="h-5 w-5 shrink-0 text-slate-950 drop-shadow-[0_1px_2px_rgba(255,255,255,0.75)]" strokeWidth={2.5} />
+                <span className="drop-shadow-[0_1px_0_rgba(255,255,255,0.65)]">
+                  Recibe tu Recompensa por Jugar Esta Beta Oficial V2
+                </span>
+                <Gift className="h-5 w-5 shrink-0 text-slate-950 drop-shadow-[0_1px_2px_rgba(255,255,255,0.75)]" strokeWidth={2.5} />
               </button>
             ) : (
               <button
                 type="button"
                 onClick={onClose}
-                className="inline-flex items-center gap-2 rounded-xl border border-amber-200/75 bg-gradient-to-r from-amber-400 via-yellow-300 to-amber-400 px-5 py-2 text-xs font-black tracking-wide text-slate-950 shadow-[0_6px_22px_rgba(251,191,36,0.42)] transition-all duration-150 hover:brightness-105 active:scale-[0.98] cursor-pointer"
+                className="inline-flex items-center gap-2 rounded-2xl border-2 border-amber-200/85 bg-gradient-to-r from-amber-400 via-yellow-300 to-amber-400 px-7 py-2.5 text-sm font-display font-black tracking-wide text-slate-950 shadow-[0_8px_24px_rgba(251,191,36,0.45)] transition-all duration-150 hover:brightness-105 active:scale-[0.98] cursor-pointer"
               >
                 <span>¡Entrar a Villa Brisa!</span>
               </button>

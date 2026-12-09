@@ -6,10 +6,7 @@ import {
   Pause,
   Play,
   RotateCw,
-  Shirt,
   Sparkles,
-  Sun,
-  UserPlus,
 } from 'lucide-react';
 import {
   CharacterGender,
@@ -24,7 +21,6 @@ import {
 } from '../engine/spriteLoader';
 
 export type StarterSlug = 'bulbasaur' | 'charmander' | 'squirtle';
-type StageBackdropMode = 'meadow' | 'sunrise' | 'twilight';
 
 interface CharacterCreationModalProps {
   assets: LoadedGameAssets;
@@ -82,7 +78,6 @@ export const CharacterCreationModal: React.FC<CharacterCreationModalProps> = ({
   // Interactive preview customization controls
   const [isWalking, setIsWalking] = useState(true);
   const [autoTurn, setAutoTurn] = useState(false);
-  const [stageMode, setStageMode] = useState<StageBackdropMode>('meadow');
   const [showCompanionGlow, setShowCompanionGlow] = useState(true);
 
   const bgCanvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -152,26 +147,67 @@ export const CharacterCreationModal: React.FC<CharacterCreationModalProps> = ({
       const h = canvas.height;
       ctx.clearRect(0, 0, w, h);
 
-      // Soft upper horizon light rays
+      // Drifting Auroras Boreales ribbons across the upper sky behind the modal
+      const auroras = [
+        { baseY: h * 0.19, amp: h * 0.045, bandH: h * 0.23, speed: 0.34, phase: 0, colors: ['rgba(52, 211, 153, 0)', 'rgba(52, 211, 153, 0.24)', 'rgba(34, 211, 238, 0.18)', 'rgba(52, 211, 153, 0)'] },
+        { baseY: h * 0.26, amp: h * 0.055, bandH: h * 0.26, speed: 0.26, phase: 2.1, colors: ['rgba(34, 211, 238, 0)', 'rgba(16, 185, 129, 0.19)', 'rgba(168, 85, 247, 0.17)', 'rgba(34, 211, 238, 0)'] },
+        { baseY: h * 0.14, amp: h * 0.036, bandH: h * 0.19, speed: 0.42, phase: 4.3, colors: ['rgba(110, 231, 183, 0)', 'rgba(45, 212, 191, 0.2)', 'rgba(192, 132, 252, 0.14)', 'rgba(110, 231, 183, 0)'] },
+      ];
+      ctx.save();
+      ctx.globalCompositeOperation = 'screen';
+      for (const a of auroras) {
+        const animT = reduceMotion ? 0 : t * a.speed;
+        const grad = ctx.createLinearGradient(0, a.baseY - a.bandH * 0.6, 0, a.baseY + a.bandH * 0.7);
+        grad.addColorStop(0, a.colors[0]);
+        grad.addColorStop(0.32, a.colors[1]);
+        grad.addColorStop(0.68, a.colors[2]);
+        grad.addColorStop(1, a.colors[3]);
+        ctx.fillStyle = grad;
+        ctx.beginPath();
+        const steps = 16;
+        for (let i = 0; i <= steps; i++) {
+          const rx = (i / steps) * w;
+          const waveTop =
+            a.baseY -
+            a.bandH * 0.36 +
+            Math.sin(animT + i * 0.55 + a.phase) * a.amp +
+            Math.cos(animT * 0.7 + i * 0.9) * a.amp * 0.45;
+          if (i === 0) ctx.moveTo(rx, waveTop);
+          else ctx.lineTo(rx, waveTop);
+        }
+        for (let i = steps; i >= 0; i--) {
+          const rx = (i / steps) * w;
+          const waveBot =
+            a.baseY +
+            a.bandH * 0.48 +
+            Math.sin(animT * 0.85 + i * 0.5 + a.phase + 0.8) * a.amp * 0.9;
+          ctx.lineTo(rx, waveBot);
+        }
+        ctx.closePath();
+        ctx.fill();
+      }
+      ctx.restore();
+
+      // Subtle aurora vertical shimmer curtains & horizon rays
       if (!reduceMotion) {
-        for (let i = 0; i < 4; i++) {
-          const cx = w * (0.18 + i * 0.22) + Math.sin(t * 0.22 + i) * w * 0.03;
-          const beam = ctx.createLinearGradient(cx, 0, cx + w * 0.06, h * 0.85);
-          beam.addColorStop(0, 'rgba(253, 224, 71, 0.09)');
-          beam.addColorStop(0.55, 'rgba(56, 189, 248, 0.04)');
+        for (let i = 0; i < 5; i++) {
+          const cx = w * (0.12 + i * 0.19) + Math.sin(t * 0.25 + i * 1.4) * w * 0.035;
+          const beam = ctx.createLinearGradient(cx, 0, cx + w * 0.04, h * 0.78);
+          beam.addColorStop(0, i % 2 === 0 ? 'rgba(52, 211, 153, 0.11)' : 'rgba(56, 189, 248, 0.09)');
+          beam.addColorStop(0.45, 'rgba(167, 243, 208, 0.04)');
           beam.addColorStop(1, 'rgba(56, 189, 248, 0)');
           ctx.fillStyle = beam;
           ctx.beginPath();
-          ctx.moveTo(cx - w * 0.05, 0);
-          ctx.lineTo(cx + w * 0.05, 0);
-          ctx.lineTo(cx + w * 0.14, h * 0.85);
-          ctx.lineTo(cx - w * 0.02, h * 0.85);
+          ctx.moveTo(cx - w * 0.035, 0);
+          ctx.lineTo(cx + w * 0.035, 0);
+          ctx.lineTo(cx + w * 0.1, h * 0.78);
+          ctx.lineTo(cx - w * 0.02, h * 0.78);
           ctx.closePath();
           ctx.fill();
         }
       }
 
-      // Drifting golden fireflies & breeze motes across the backdrop
+      // Drifting golden fireflies & aurora dust motes across the backdrop
       for (const p of particles) {
         if (!reduceMotion) {
           p.x += (p.vx + Math.sin(t * 0.65 + p.phase) * 0.004) * dt;
@@ -192,7 +228,7 @@ export const CharacterCreationModal: React.FC<CharacterCreationModalProps> = ({
           0,
           p.warm
             ? `rgba(253, 224, 71, ${(0.75 * alpha).toFixed(3)})`
-            : `rgba(103, 232, 249, ${(0.65 * alpha).toFixed(3)})`
+            : `rgba(110, 231, 183, ${(0.68 * alpha).toFixed(3)})`
         );
         halo.addColorStop(1, 'rgba(103, 232, 249, 0)');
         ctx.fillStyle = halo;
@@ -225,30 +261,6 @@ export const CharacterCreationModal: React.FC<CharacterCreationModalProps> = ({
     const seq = [0, 1, 2, 1];
     let rafId = 0;
 
-    const stagePalettes: Record<
-      StageBackdropMode,
-      { skyTop: string; skyBot: string; hill: string; glow: string }
-    > = {
-      meadow: {
-        skyTop: '#0b2b52',
-        skyBot: '#12416e',
-        hill: '#0e3c3c',
-        glow: '#34d399',
-      },
-      sunrise: {
-        skyTop: '#1d2752',
-        skyBot: '#5b3949',
-        hill: '#19352b',
-        glow: '#fbbf24',
-      },
-      twilight: {
-        skyTop: '#0a1636',
-        skyBot: '#1e1b4b',
-        hill: '#0b2538',
-        glow: '#38bdf8',
-      },
-    };
-
     const accentColor =
       starterSlug === 'bulbasaur'
         ? '#34d399'
@@ -256,48 +268,84 @@ export const CharacterCreationModal: React.FC<CharacterCreationModalProps> = ({
           ? '#fb923c'
           : '#38bdf8';
 
+    const grassTufts = Array.from({ length: 42 }, (_, i) => ({
+      x: 6 + ((i * 8.6 + (i % 3) * 3) % 348),
+      yOffset: (i % 5) * 9,
+      h: 7 + (i % 4) * 3,
+      phase: i * 0.52,
+      tone: i % 3,
+      hasFlower: i % 7 === 0,
+      flowerColor: i % 14 === 0 ? '#fde047' : i % 21 === 0 ? '#f8fafc' : '#67e8f9',
+    }));
+
     const drawStage = (now: number) => {
       const w = cvs.width;
       const h = cvs.height;
       const t = now * 0.001;
-      const pal = stagePalettes[stageMode];
 
       ctx.clearRect(0, 0, w, h);
 
-      // 1. Scenic gradient sky
+      // 1. Scenic Meadow Sky with subtle northern aurora mist
       const skyGrad = ctx.createLinearGradient(0, 0, 0, h * 0.72);
-      skyGrad.addColorStop(0, pal.skyTop);
-      skyGrad.addColorStop(1, pal.skyBot);
+      skyGrad.addColorStop(0, '#072244');
+      skyGrad.addColorStop(0.55, '#0e3c68');
+      skyGrad.addColorStop(1, '#145478');
       ctx.fillStyle = skyGrad;
       ctx.fillRect(0, 0, w, h);
 
-      // Soft horizon sun / moonlight bloom
-      const sunY = stageMode === 'sunrise' ? h * 0.44 : h * 0.34;
-      const sunR = stageMode === 'sunrise' ? 88 : 64;
-      const sunGrad = ctx.createRadialGradient(w * 0.5, sunY, 4, w * 0.5, sunY, sunR);
-      sunGrad.addColorStop(
-        0,
-        stageMode === 'sunrise' ? 'rgba(254, 240, 138, 0.36)' : 'rgba(186, 230, 253, 0.2)'
-      );
+      // Delicate Aurora wave in showcase sky
+      const auroraGrad = ctx.createLinearGradient(0, 8, w, 58);
+      auroraGrad.addColorStop(0, 'rgba(52, 211, 153, 0)');
+      auroraGrad.addColorStop(0.35, 'rgba(52, 211, 153, 0.22)');
+      auroraGrad.addColorStop(0.68, 'rgba(56, 189, 248, 0.18)');
+      auroraGrad.addColorStop(1, 'rgba(192, 132, 252, 0)');
+      ctx.fillStyle = auroraGrad;
+      ctx.beginPath();
+      ctx.moveTo(0, 34);
+      for (let ax = 0; ax <= w; ax += 24) {
+        const ay = 26 + Math.sin(ax * 0.025 + (reduceMotion ? 0 : t * 0.9)) * 7;
+        ctx.lineTo(ax, ay);
+      }
+      ctx.lineTo(w, 64);
+      ctx.lineTo(0, 64);
+      ctx.closePath();
+      ctx.fill();
+
+      // Soft horizon light bloom
+      const sunY = h * 0.35;
+      const sunGrad = ctx.createRadialGradient(w * 0.5, sunY, 4, w * 0.5, sunY, 74);
+      sunGrad.addColorStop(0, 'rgba(167, 243, 208, 0.24)');
       sunGrad.addColorStop(1, 'rgba(186, 230, 253, 0)');
       ctx.fillStyle = sunGrad;
       ctx.fillRect(0, 0, w, h);
 
+      // Distant distant rolling silhouette hills
+      ctx.fillStyle = '#0c3040';
+      ctx.beginPath();
+      ctx.moveTo(0, h * 0.67);
+      ctx.quadraticCurveTo(w * 0.26, h * 0.53, w * 0.55, h * 0.62);
+      ctx.quadraticCurveTo(w * 0.82, h * 0.54, w, h * 0.64);
+      ctx.lineTo(w, h);
+      ctx.lineTo(0, h);
+      ctx.closePath();
+      ctx.fill();
+
       // Drifting mini painted clouds inside showcase
       for (let c = 0; c < 3; c++) {
         const cx = ((c * 110 + (reduceMotion ? 0 : t * (7 + c * 3))) % (w + 90)) - 45;
-        const cy = 22 + c * 17;
-        ctx.fillStyle = 'rgba(226, 232, 240, 0.1)';
+        const cy = 20 + c * 15;
+        ctx.fillStyle = 'rgba(226, 232, 240, 0.11)';
         ctx.beginPath();
-        ctx.ellipse(cx, cy, 26 + c * 6, 8, 0, 0, Math.PI * 2);
+        ctx.ellipse(cx, cy, 26 + c * 6, 7.5, 0, 0, Math.PI * 2);
         ctx.fill();
       }
 
-      // 2. Villa Brisa Meadow Floor
-      const floorY = h * 0.68;
+      // 2. Lush Layered Villa Brisa Meadow Floor
+      const floorY = h * 0.66;
       const hillGrad = ctx.createLinearGradient(0, floorY - 10, 0, h);
-      hillGrad.addColorStop(0, pal.hill);
-      hillGrad.addColorStop(1, '#061524');
+      hillGrad.addColorStop(0, '#1c6b42');
+      hillGrad.addColorStop(0.42, '#114d35');
+      hillGrad.addColorStop(1, '#072226');
       ctx.fillStyle = hillGrad;
       ctx.beginPath();
       ctx.moveTo(0, floorY + 8);
@@ -307,16 +355,50 @@ export const CharacterCreationModal: React.FC<CharacterCreationModalProps> = ({
       ctx.closePath();
       ctx.fill();
 
-      // Gentle swaying meadow grass blades along backdrop rim
-      ctx.strokeStyle = pal.glow;
-      ctx.globalAlpha = 0.28;
-      ctx.lineWidth = 1.4;
-      for (let gx = 12; gx < w - 10; gx += 16) {
-        const sway = reduceMotion ? 0 : Math.sin(t * 2.1 + gx * 0.12) * 3;
-        ctx.beginPath();
-        ctx.moveTo(gx, floorY + 6);
-        ctx.quadraticCurveTo(gx + sway * 0.5, floorY - 2, gx + sway, floorY - 7 - (gx % 5));
-        ctx.stroke();
+      // Sunlit meadow crest rim
+      ctx.strokeStyle = 'rgba(110, 231, 183, 0.42)';
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.moveTo(0, floorY + 8);
+      ctx.quadraticCurveTo(w * 0.5, floorY - 12, w, floorY + 6);
+      ctx.stroke();
+
+      // Rich layered swaying meadow grass clusters + wildflowers + breeze highlights
+      const bladeColors = ['#22c55e', '#4ade80', '#16a34a'];
+      for (const gt of grassTufts) {
+        const baseY = floorY + 8 + gt.yOffset;
+        const breeze = reduceMotion
+          ? 0
+          : Math.sin(t * 2.4 + gt.phase) * 3.2 + Math.cos(t * 1.1 + gt.x * 0.04) * 1.4;
+        ctx.lineCap = 'round';
+
+        // Main left/center/right blades of the tuft
+        for (let b = -1; b <= 1; b++) {
+          ctx.strokeStyle = bladeColors[(gt.tone + b + 3) % 3];
+          ctx.globalAlpha = b === 0 ? 0.78 : 0.58;
+          ctx.lineWidth = b === 0 ? 1.8 : 1.3;
+          const bx = gt.x + b * 2.4;
+          const bh = gt.h - Math.abs(b) * 2;
+          ctx.beginPath();
+          ctx.moveTo(bx, baseY);
+          ctx.quadraticCurveTo(
+            bx + breeze * 0.45 + b * 1.1,
+            baseY - bh * 0.55,
+            bx + breeze + b * 2.2,
+            baseY - bh
+          );
+          ctx.stroke();
+        }
+
+        if (gt.hasFlower) {
+          const fx = gt.x + breeze * 0.9;
+          const fy = baseY - gt.h - 1;
+          ctx.globalAlpha = 0.92;
+          ctx.fillStyle = gt.flowerColor;
+          ctx.beginPath();
+          ctx.arc(fx, fy, 1.9, 0, Math.PI * 2);
+          ctx.fill();
+        }
       }
       ctx.globalAlpha = 1;
 
@@ -400,12 +482,27 @@ export const CharacterCreationModal: React.FC<CharacterCreationModalProps> = ({
         ctx.restore();
       }
 
+      // 6. Foreground meadow grass blades framing trainer & companion feet
+      for (let fg = 0; fg < 16; fg++) {
+        const fx = 10 + fg * 22;
+        const fy = h - 4;
+        const breeze = reduceMotion ? 0 : Math.sin(t * 2.7 + fg * 0.7) * 3.4;
+        ctx.strokeStyle = fg % 2 === 0 ? '#4ade80' : '#22c55e';
+        ctx.globalAlpha = 0.48;
+        ctx.lineWidth = 1.8;
+        ctx.beginPath();
+        ctx.moveTo(fx, fy);
+        ctx.quadraticCurveTo(fx + breeze * 0.5, fy - 7, fx + breeze, fy - 12 - (fg % 3) * 2);
+        ctx.stroke();
+      }
+      ctx.globalAlpha = 1;
+
       rafId = requestAnimationFrame(drawStage);
     };
 
     rafId = requestAnimationFrame(drawStage);
     return () => cancelAnimationFrame(rafId);
-  }, [assets, gender, outfit, facing, starterSlug, isWalking, stageMode, showCompanionGlow]);
+  }, [assets, gender, outfit, facing, starterSlug, isWalking, showCompanionGlow]);
 
   const handleSuggestName = () => {
     const pool = gender === 'female' ? TRAINER_NAME_IDEAS_FEMALE : TRAINER_NAME_IDEAS_MALE;
@@ -438,18 +535,12 @@ export const CharacterCreationModal: React.FC<CharacterCreationModalProps> = ({
     { id: 'up', label: 'Espalda' },
   ];
 
-  const backdropOptions: { id: StageBackdropMode; label: string }[] = [
-    { id: 'meadow', label: 'Pradera' },
-    { id: 'sunrise', label: 'Amanecer' },
-    { id: 'twilight', label: 'Noche' },
-  ];
-
   const outfitLayers =
     gender === 'female' ? selectedOutfitDef.layersFemale : selectedOutfitDef.layersMale;
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-5 overflow-y-auto bg-[#041022]">
-      {/* Rich Living Villa Brisa Panoramic Backdrop (no empty void!) */}
+      {/* Rich Living Villa Brisa Panoramic Backdrop + Northern Lights */}
       <img
         src={DEFAULT_CREATION_BG}
         alt=""
@@ -458,7 +549,7 @@ export const CharacterCreationModal: React.FC<CharacterCreationModalProps> = ({
       />
       <div
         aria-hidden="true"
-        className="pointer-events-none fixed inset-0 bg-[radial-gradient(circle_at_50%_20%,rgba(251,191,36,0.14),rgba(4,16,34,0.84)_70%)]"
+        className="pointer-events-none fixed inset-0 bg-[radial-gradient(circle_at_50%_18%,rgba(52,211,153,0.16),rgba(4,16,34,0.86)_72%)]"
       />
       <canvas
         ref={bgCanvasRef}
@@ -470,23 +561,51 @@ export const CharacterCreationModal: React.FC<CharacterCreationModalProps> = ({
         onSubmit={handleSubmit}
         className="relative z-10 modal-frame w-full max-w-[1000px] rounded-2xl overflow-hidden flex flex-col border-2 border-cyan-400/75 shadow-[0_24px_68px_rgba(0,0,0,0.72)] my-auto"
       >
-        {/* Header Bar */}
-        <div className="px-5 sm:px-6 py-3.5 bg-gradient-to-r from-[#071b36] via-[#0b2a52] to-[#071b36] border-b border-cyan-500/40 flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-cyan-950/90 border border-cyan-400/75 flex items-center justify-center text-cyan-300 shrink-0">
-              <UserPlus className="w-5 h-5" />
+        {/* Stylized Header Bar with Custom Villa Brisa Emblem & Spacious Poke Display Title */}
+        <div className="px-5 sm:px-7 py-4 bg-gradient-to-r from-[#061831] via-[#0c2d57] to-[#061831] border-b border-cyan-400/45 flex flex-wrap items-center justify-between gap-4">
+          <div className="flex items-center gap-4">
+            {/* Custom Villa Brisa Crest Icon */}
+            <div className="relative w-13 h-13 rounded-2xl bg-gradient-to-br from-emerald-950/90 via-sky-950/90 to-slate-950 border-2 border-amber-300/70 shadow-[0_0_20px_rgba(52,211,153,0.3)] flex items-center justify-center shrink-0">
+              <svg viewBox="0 0 48 48" className="w-9 h-9" aria-hidden="true">
+                <defs>
+                  <linearGradient id="vbCrestSky" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0%" stopColor="#38bdf8" />
+                    <stop offset="100%" stopColor="#0f766e" />
+                  </linearGradient>
+                  <linearGradient id="vbCrestRoof" x1="0" y1="0" x2="1" y2="1">
+                    <stop offset="0%" stopColor="#fbbf24" />
+                    <stop offset="100%" stopColor="#f59e0b" />
+                  </linearGradient>
+                </defs>
+                <path
+                  d="M24 4 L40 10 V24 C40 34 32 41 24 44 C16 41 8 34 8 24 V10 Z"
+                  fill="url(#vbCrestSky)"
+                  stroke="#fde047"
+                  strokeWidth="2.4"
+                />
+                <path d="M13 28 Q24 22 35 28 L35 34 Q24 40 13 34 Z" fill="#10b981" />
+                <path d="M16 24 L24 14 L32 24 Z" fill="url(#vbCrestRoof)" stroke="#451a03" strokeWidth="1.4" />
+                <rect x="19" y="24" width="10" height="8" rx="1" fill="#fef3c7" stroke="#451a03" strokeWidth="1.3" />
+                <circle cx="24" cy="28" r="2.2" fill="#ef4444" stroke="#0f172a" strokeWidth="0.9" />
+                <path d="M24 7 L25.4 10.2 L28.8 10.6 L26.2 12.8 L26.9 16.1 L24 14.4 L21.1 16.1 L21.8 12.8 L19.2 10.6 L22.6 10.2 Z" fill="#fef08a" />
+              </svg>
             </div>
-            <div>
-              <h1 className="font-display font-extrabold text-base sm:text-lg text-white leading-tight">
-                RECIBIMIENTO EN VILLA BRISA
+            <div className="space-y-1.5">
+              <h1 className="poke-title-arcade font-display font-black text-2xl sm:text-3xl tracking-wide leading-none select-none">
+                CREACIÓN DE PERSONAJE
               </h1>
-              <p className="text-xs text-cyan-200/85">
-                Define tu identidad, atuendo inicial y compañero Pokémon antes de iniciar tu aventura
+              <p className="text-xs sm:text-[13px] text-cyan-100/90 leading-snug">
+                Define tu identidad y compañero Pokémon antes de iniciar tu aventura en Villa Brisa
               </p>
             </div>
           </div>
-          <div className="text-right font-mono-num text-[11px] font-bold text-amber-300">
-            PokeIdleVe · Beta Oficial V2.0
+          <div className="text-right flex flex-col items-end gap-1 shrink-0">
+            <span className="poke-wordmark-yellow font-display font-black text-2xl sm:text-3xl tracking-wider leading-none select-none">
+              POKEIDLEVE
+            </span>
+            <span className="font-mono-num text-[11px] font-bold text-amber-300">
+              Beta Oficial V2.0
+            </span>
           </div>
         </div>
 
@@ -558,14 +677,13 @@ export const CharacterCreationModal: React.FC<CharacterCreationModalProps> = ({
               </button>
             </div>
 
-            {/* Initial Outfits Section with Active Style Breakdown */}
+            {/* Outfits Section */}
             <div className="p-3 rounded-xl bg-slate-950/55 border border-cyan-500/25 space-y-2.5">
-              <div className="flex items-center justify-between gap-2">
-                <div className="flex items-center gap-1.5 text-[11px] font-extrabold text-amber-300 uppercase tracking-wider">
-                  <Shirt className="w-3.5 h-3.5" />
-                  <span>Primeros Atuendos (Gratis al iniciar)</span>
-                </div>
-                <span className="text-[10px] font-bold text-cyan-200 truncate">
+              <div className="flex items-center justify-between gap-2 min-h-[24px]">
+                <span className="text-[11px] font-extrabold text-cyan-300 uppercase tracking-wider">
+                  Atuendos Iniciales
+                </span>
+                <span className="text-[11px] font-bold text-amber-200 truncate">
                   {gender === 'female' ? selectedOutfitDef.femaleName : selectedOutfitDef.maleName}
                 </span>
               </div>
@@ -610,26 +728,12 @@ export const CharacterCreationModal: React.FC<CharacterCreationModalProps> = ({
               </div>
             </div>
 
-            {/* Live Scenic Duo Preview Stage + Animation Controls */}
+            {/* Live Scenic Meadow Duo Preview Stage + Animation Controls */}
             <div className="space-y-2">
               <div className="flex flex-wrap items-center justify-between gap-1.5">
-                <div className="flex items-center gap-1">
-                  {backdropOptions.map((b) => (
-                    <button
-                      key={b.id}
-                      type="button"
-                      onClick={() => setStageMode(b.id)}
-                      className={`px-2 py-1 rounded-md border text-[10px] font-bold cursor-pointer transition-colors flex items-center gap-1 ${
-                        stageMode === b.id
-                          ? 'bg-cyan-500/25 border-cyan-300 text-cyan-100'
-                          : 'bg-slate-950/70 border-slate-700 text-slate-300 hover:border-cyan-500/60'
-                      }`}
-                    >
-                      <Sun className="w-3 h-3" />
-                      <span>{b.label}</span>
-                    </button>
-                  ))}
-                </div>
+                <span className="text-[10px] font-bold uppercase tracking-wider text-emerald-300/90">
+                  Pradera · Villa Brisa
+                </span>
 
                 <div className="flex items-center gap-1">
                   <button
@@ -740,12 +844,12 @@ export const CharacterCreationModal: React.FC<CharacterCreationModalProps> = ({
                           : 'bg-[#091f3d] border-cyan-500/30 hover:border-cyan-300'
                       }`}
                     >
-                      <div className="flex items-center justify-between w-full">
-                        <span className="font-mono-num text-[11px] font-bold text-cyan-300">
+                      <div className="flex items-center justify-between gap-2 w-full">
+                        <span className="font-mono-num px-1.5 py-0.5 rounded bg-slate-950/80 border border-cyan-500/35 text-[11px] font-extrabold text-cyan-300 shrink-0">
                           {sp.dexNum}
                         </span>
-                        <span className={`text-[10px] font-extrabold ${elStyle.text}`}>
-                          {sp.elements.join(' · ')}
+                        <span className="font-mono-num text-[10.5px] font-bold text-amber-300 shrink-0">
+                          Nv. 5
                         </span>
                       </div>
 
@@ -769,12 +873,15 @@ export const CharacterCreationModal: React.FC<CharacterCreationModalProps> = ({
                         <div className="font-display font-extrabold text-sm text-white">
                           {sp.name}
                         </div>
+                        <div className={`text-[11px] font-extrabold tracking-wide mt-0.5 ${elStyle.text}`}>
+                          {sp.elements.join(' · ')}
+                        </div>
                         {firstSkill && (
-                          <div className="text-[10px] text-cyan-200/85 truncate mt-0.5">
+                          <div className="text-[10.5px] text-cyan-200/85 truncate mt-0.5">
                             Técnica: {firstSkill.name}
                           </div>
                         )}
-                        <div className="grid grid-cols-2 gap-x-2 gap-y-0.5 mt-1.5 text-[10px] font-mono-num text-slate-300">
+                        <div className="grid grid-cols-2 gap-x-2 gap-y-0.5 mt-1.5 text-[10.5px] font-mono-num text-slate-300">
                           <span>PS {sp.baseStats.ps}</span>
                           <span>ATQ {sp.baseStats.atk}</span>
                           <span>AT.E {sp.baseStats.spAtk}</span>
@@ -788,28 +895,28 @@ export const CharacterCreationModal: React.FC<CharacterCreationModalProps> = ({
             </div>
 
             {/* Villa Brisa Arrival & Idle Gameplay Tips */}
-            <div className="p-4 rounded-xl bg-[#091e3a] border border-cyan-500/35 space-y-2.5">
-              <div className="flex items-center gap-2 text-xs font-extrabold text-amber-300 uppercase tracking-wider">
-                <Compass className="w-4 h-4 text-cyan-300 shrink-0" />
+            <div className="p-4 sm:p-5 rounded-xl bg-[#091e3a] border border-cyan-500/40 space-y-3">
+              <div className="flex items-center gap-2.5 text-sm font-extrabold text-amber-300 uppercase tracking-wider">
+                <Compass className="w-4.5 h-4.5 text-cyan-300 shrink-0" />
                 <span>Guía de Recibimiento · Villa Brisa</span>
               </div>
 
-              <div className="space-y-1.5 text-[11px] text-slate-200 leading-relaxed">
-                <div className="flex items-start gap-2">
-                  <Footprints className="w-3.5 h-3.5 text-emerald-300 shrink-0 mt-0.5" />
+              <div className="space-y-2 text-[13px] sm:text-sm text-slate-100 leading-relaxed">
+                <div className="flex items-start gap-2.5">
+                  <Footprints className="w-4 h-4 text-emerald-300 shrink-0 mt-1" />
                   <span>
                     <strong className="text-white">Punto de llegada:</strong> Centro de Curación de Villa Brisa (Zona Segura). Tu atuendo inicial elegido queda desbloqueado desde el primer minuto.
                   </span>
                 </div>
-                <div className="flex items-start gap-2">
-                  <Sparkles className="w-3.5 h-3.5 text-amber-300 shrink-0 mt-0.5" />
+                <div className="flex items-start gap-2.5">
+                  <Sparkles className="w-4 h-4 text-amber-300 shrink-0 mt-1" />
                   <span>
                     <strong className="text-white">Tip de progreso:</strong> Activa el <strong className="text-cyan-200">Ayudante Auto-Hunt</strong> al entrar a una ruta de caza para combatir, usar pociones y capturar Pokémon automáticamente.
                   </span>
                 </div>
               </div>
 
-              <div className="pt-1 border-t border-white/10 text-[10.5px] text-slate-300/90">
+              <div className="pt-2 border-t border-white/10 text-xs sm:text-[13px] text-slate-200/95 leading-relaxed">
                 Tu inicial recibe al entrar una rareza aleatoria (Normal, Raro, Épico o Legendario; nunca Shiny). Más atuendos especiales —incluyendo Armada, Doctor y Luchador— te esperan en el Vestidor.
               </div>
             </div>

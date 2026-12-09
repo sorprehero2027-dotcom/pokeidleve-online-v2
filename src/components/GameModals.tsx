@@ -12,6 +12,7 @@ import {
   Crosshair,
   Crown,
   Download,
+  Flame,
   Gift,
   Globe,
   Lock,
@@ -26,6 +27,7 @@ import {
   Settings,
   Shield,
   Shirt,
+  Snowflake,
   Sparkles,
   Store,
   Trash2,
@@ -3257,14 +3259,16 @@ export const GeneralGameModal: React.FC<{
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4 items-start">
                 {/* Columna Izquierda: Stats Base + Efectividad Defensiva completa */}
                 <div className="space-y-3">
-                  <div className="p-3 rounded-xl bg-slate-950/60 border border-cyan-500/25">
-                    <div className="flex items-center justify-between mb-2">
-                      <span className="text-xs font-bold text-cyan-300">
+                  <div className="p-3.5 rounded-xl bg-slate-950/60 border border-cyan-500/25">
+                    <div className="flex items-center justify-between mb-2.5 gap-2">
+                      <span className="text-sm font-bold text-cyan-300">
                         STATS BASE OFICIALES (BST {selectedSp.bst})
                       </span>
-                      <span className="text-[10.5px] text-slate-300">Nv.100 (0 vs 31 IV)</span>
+                      <span className="text-xs font-semibold text-slate-200">
+                        Nv.100 (0 vs 31 IV)
+                      </span>
                     </div>
-                    <div className="space-y-1.5">
+                    <div className="space-y-2">
                       {(
                         [
                           { label: 'PS', base: selectedSp.baseStats.ps, min: zeroStats100.ps, max: maxStats100.ps, bar: 'bg-emerald-400' },
@@ -3275,9 +3279,9 @@ export const GeneralGameModal: React.FC<{
                           { label: 'VEL', base: selectedSp.baseStats.vel, min: zeroStats100.vel, max: maxStats100.vel, bar: 'bg-pink-400' },
                         ] as const
                       ).map((row) => (
-                        <div key={row.label} className="flex items-center gap-2 text-xs">
-                          <span className="w-16 font-semibold text-slate-300 text-[11px]">{row.label}</span>
-                          <span className="font-mono-num w-8 font-extrabold text-white text-right">
+                        <div key={row.label} className="flex items-center gap-2 text-[13px]">
+                          <span className="w-18 font-semibold text-slate-200 text-xs">{row.label}</span>
+                          <span className="font-mono-num w-9 font-extrabold text-white text-right">
                             {row.base}
                           </span>
                           <div className="flex-1 h-2 bg-slate-950 rounded-full overflow-hidden">
@@ -3286,32 +3290,32 @@ export const GeneralGameModal: React.FC<{
                               style={{ width: `${Math.min(100, (row.base / 180) * 100)}%` }}
                             />
                           </div>
-                          <span className="font-mono-num w-24 text-right text-[10px] text-slate-300">
-                            {row.min}–<strong className="text-amber-300">{row.max}</strong>
+                          <span className="font-mono-num w-28 text-right text-xs font-semibold text-slate-200">
+                            {row.min}–<strong className="text-amber-300 font-extrabold">{row.max}</strong>
                           </span>
                         </div>
                       ))}
                     </div>
                   </div>
 
-                  <div className="p-3 rounded-xl bg-slate-950/60 border border-slate-800 space-y-2.5">
+                  <div className="p-3.5 rounded-xl bg-slate-950/60 border border-slate-800 space-y-3">
                     <div className="flex items-center justify-between">
-                      <span className="text-xs font-bold text-cyan-300">EFECTIVIDAD DEFENSIVA</span>
-                      <span className="text-[10px] text-slate-400">Al recibir ataques</span>
+                      <span className="text-sm font-bold text-cyan-300">EFECTIVIDAD DEFENSIVA</span>
+                      <span className="text-xs text-slate-300">Al recibir ataques</span>
                     </div>
 
                     <div>
-                      <div className="text-[10px] font-bold text-rose-300 mb-1">
+                      <div className="text-xs font-extrabold text-rose-300 mb-1.5">
                         Debilidades ({selectedMatchups.weaknesses.length})
                       </div>
                       {selectedMatchups.weaknesses.length === 0 ? (
-                        <span className="text-[10px] text-slate-500">Sin debilidades elementales.</span>
+                        <span className="text-xs text-slate-400">Sin debilidades elementales.</span>
                       ) : (
-                        <div className="flex flex-wrap gap-1 text-[9.5px]">
+                        <div className="flex flex-wrap gap-1.5 text-xs">
                           {selectedMatchups.weaknesses.map((w) => (
                             <span
                               key={`w-${w.element}`}
-                              className={`px-1.5 py-0.5 rounded font-bold text-white ${ELEMENT_COLORS[w.element].bg}`}
+                              className={`px-2 py-0.5 rounded font-bold text-white ${ELEMENT_COLORS[w.element].bg}`}
                             >
                               {w.element} x{w.mult}
                             </span>
@@ -3321,17 +3325,17 @@ export const GeneralGameModal: React.FC<{
                     </div>
 
                     <div>
-                      <div className="text-[10px] font-bold text-emerald-300 mb-1">
+                      <div className="text-xs font-extrabold text-emerald-300 mb-1.5">
                         Resistencias ({selectedMatchups.resistances.length})
                       </div>
                       {selectedMatchups.resistances.length === 0 ? (
-                        <span className="text-[10px] text-slate-500">Sin resistencias elementales.</span>
+                        <span className="text-xs text-slate-400">Sin resistencias elementales.</span>
                       ) : (
-                        <div className="flex flex-wrap gap-1 text-[9.5px]">
+                        <div className="flex flex-wrap gap-1.5 text-xs">
                           {selectedMatchups.resistances.map((r) => (
                             <span
                               key={`r-${r.element}`}
-                              className={`px-1.5 py-0.5 rounded font-bold text-white opacity-90 ${ELEMENT_COLORS[r.element].bg}`}
+                              className={`px-2 py-0.5 rounded font-bold text-white opacity-95 ${ELEMENT_COLORS[r.element].bg}`}
                             >
                               {r.element} x{r.mult}
                             </span>
@@ -3342,14 +3346,14 @@ export const GeneralGameModal: React.FC<{
 
                     {selectedMatchups.immunities.length > 0 && (
                       <div>
-                        <div className="text-[10px] font-bold text-amber-300 mb-1">
+                        <div className="text-xs font-extrabold text-amber-300 mb-1.5">
                           Inmunidades ({selectedMatchups.immunities.length})
                         </div>
-                        <div className="flex flex-wrap gap-1 text-[9.5px]">
+                        <div className="flex flex-wrap gap-1.5 text-xs">
                           {selectedMatchups.immunities.map((el) => (
                             <span
                               key={`i-${el}`}
-                              className={`px-1.5 py-0.5 rounded font-bold text-white border border-amber-300/60 ${ELEMENT_COLORS[el].bg}`}
+                              className={`px-2 py-0.5 rounded font-bold text-white border border-amber-300/60 ${ELEMENT_COLORS[el].bg}`}
                             >
                               {el} x0
                             </span>
@@ -6527,3 +6531,106 @@ export const TrainerProfileModal: React.FC<{
     </ModalShell>
   );
 };
+
+export const SantaEventModal: React.FC<{
+  assets: LoadedGameAssets;
+  playerName: string;
+  onClose: () => void;
+}> = ({ assets, playerName, onClose }) => {
+  return (
+    <ModalShell
+      title="EVENTO DE NAVIDAD · VILLA BRISA"
+      subtitle="Plaza Invernal de Santa Claus · Especial de Diciembre"
+      icon={
+        <img
+          src={assets.propUrls.santa_claus}
+          alt="Santa Claus"
+          className="w-full h-full object-contain pixelated"
+        />
+      }
+      onClose={onClose}
+      maxWidth="max-w-[700px]"
+    >
+      <div className="space-y-4">
+        <div className="relative overflow-hidden rounded-2xl border border-rose-400/50 bg-gradient-to-br from-[#2a0c16] via-[#0c1f3d] to-[#082421] p-5 shadow-[0_14px_38px_rgba(0,0,0,0.55)]">
+          <div className="absolute -right-8 -top-8 w-44 h-44 rounded-full bg-rose-500/15 blur-2xl pointer-events-none" />
+          <div className="absolute -left-8 -bottom-8 w-44 h-44 rounded-full bg-amber-400/12 blur-2xl pointer-events-none" />
+
+          <div className="relative flex flex-col sm:flex-row items-center gap-5">
+            <div className="flex items-end justify-center gap-2 shrink-0 px-3 py-2.5 rounded-xl bg-slate-950/65 border border-amber-300/35">
+              <img
+                src={assets.propUrls.christmas_sleigh}
+                alt="Trineo de Navidad"
+                className="w-28 h-20 object-contain pixelated drop-shadow-[0_6px_12px_rgba(0,0,0,0.65)]"
+              />
+              <img
+                src={assets.propUrls.santa_claus}
+                alt="Santa Claus"
+                className="w-16 h-20 object-contain pixelated drop-shadow-[0_6px_12px_rgba(0,0,0,0.65)]"
+              />
+            </div>
+
+            <div className="flex-1 text-center sm:text-left">
+              <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md bg-rose-500/20 border border-rose-400/55 text-[10px] font-extrabold uppercase tracking-wider text-rose-200 mb-2">
+                <Snowflake className="w-3 h-3 text-sky-300" />
+                <span>Próximamente en Diciembre</span>
+              </div>
+              <h3 className="font-display font-extrabold text-lg sm:text-xl text-amber-200 leading-tight">
+                ¡Ho, ho, ho, {playerName}!
+              </h3>
+              <p className="text-xs sm:text-[13px] text-slate-200 leading-relaxed mt-1.5">
+                Santa Claus ha estacionado su trineo en el corazón nevado de{' '}
+                <strong className="text-sky-200">Villa Brisa</strong>. Muy pronto podrás participar
+                en encargos especiales de Navidad, canjear regalos de temporada y desbloquear
+                sorpresas invernales exclusivas.
+              </p>
+            </div>
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div className="p-3.5 rounded-xl bg-[#0a2140] border border-rose-400/35">
+            <div className="flex items-center gap-2 text-xs font-extrabold text-rose-200 mb-1">
+              <Gift className="w-4 h-4 text-rose-400 shrink-0" />
+              <span>Regalos del Trineo</span>
+            </div>
+            <p className="text-[11px] text-slate-300 leading-snug">
+              Entregas festivas de objetos especiales, Poké Balls conmemorativas y recompensas de evento.
+            </p>
+          </div>
+
+          <div className="p-3.5 rounded-xl bg-[#0a2140] border border-amber-400/35">
+            <div className="flex items-center gap-2 text-xs font-extrabold text-amber-200 mb-1">
+              <Sparkles className="w-4 h-4 text-amber-300 shrink-0" />
+              <span>Misiones de Invierno</span>
+            </div>
+            <p className="text-[11px] text-slate-300 leading-snug">
+              Retos temporales junto a Santa Claus con premios únicos de temporada navideña.
+            </p>
+          </div>
+
+          <div className="p-3.5 rounded-xl bg-[#0a2140] border border-sky-400/35">
+            <div className="flex items-center gap-2 text-xs font-extrabold text-sky-200 mb-1">
+              <Flame className="w-4 h-4 text-orange-400 shrink-0" />
+              <span>Fogatas de Villa Brisa</span>
+            </div>
+            <p className="text-[11px] text-slate-300 leading-snug">
+              Siéntate en las bancas junto al fuego con tu compañero Pokémon mientras comienza el evento.
+            </p>
+          </div>
+        </div>
+
+        <div className="flex justify-end pt-1">
+          <button
+            type="button"
+            onClick={onClose}
+            className="px-5 py-2.5 rounded-xl bg-gradient-to-r from-rose-600 via-red-500 to-amber-500 hover:brightness-110 text-white font-display font-extrabold text-xs sm:text-sm border border-amber-200/70 shadow-lg cursor-pointer transition-all"
+          >
+            Volver a Villa Brisa
+          </button>
+        </div>
+      </div>
+    </ModalShell>
+  );
+};
+
