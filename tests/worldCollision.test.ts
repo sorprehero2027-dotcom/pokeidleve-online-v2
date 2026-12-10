@@ -104,3 +104,100 @@ test('Villa Brisa Christmas hub has enlarged bounds, Santa, sleigh, benches, bon
   }
 });
 
+test('all hunt zones are enlarged (3200x2240) with 3 bridges and unobstructed spawns, clusters, and patrols', () => {
+  for (const zone of HUNT_ZONES) {
+    if (zone.isSafeHub) continue;
+    assert.ok(
+      zone.worldWidth >= 3200 && zone.worldHeight >= 2240,
+      `${zone.id} expected at least 3200x2240, got ${zone.worldWidth}x${zone.worldHeight}`
+    );
+    assert.ok(
+      zone.bridges.length >= 3,
+      `${zone.id} should have at least 3 bridges crossing its river`
+    );
+    assert.equal(
+      isBlockedForPokemon(zone, zone.spawnX, zone.spawnY),
+      false,
+      `${zone.id} spawn (${zone.spawnX}, ${zone.spawnY}) must be unobstructed`
+    );
+    for (const pt of zone.patrolPoints ?? []) {
+      assert.equal(
+        isBlockedForPokemon(zone, pt.x, pt.y),
+        false,
+        `${zone.id} patrol point (${pt.x}, ${pt.y}) must be unobstructed`
+      );
+    }
+    for (const cl of zone.spawnClusters ?? []) {
+      assert.equal(
+        isBlockedForPokemon(zone, cl.x, cl.y),
+        false,
+        `${zone.id} spawnCluster (${cl.x}, ${cl.y}) must be unobstructed`
+      );
+    }
+  }
+
+  const bossArena = HUNT_ZONES.find((z) => z.id === 'world_boss_arena');
+  assert.ok(bossArena, 'world_boss_arena must exist');
+  assert.equal(isBlockedForPokemon(bossArena, 790, 540), false, 'world_boss_arena trainer target must be unobstructed');
+  assert.equal(isBlockedForPokemon(bossArena, 900, 540), false, 'world_boss_arena raider center must be unobstructed');
+});
+
+test('every species in POKEMON_LIST (Gen 1-3) maps to a valid articulated rig archetype', async () => {
+  const { POKEMON_LIST } = await import('../src/data/worldData');
+  const { resolvePokemonRigArchetype } = await import('../src/engine/pokemonArticulation');
+  const valid = new Set([
+    'winged_avian',
+    'mystic_levitate',
+    'aquatic_swim',
+    'serpent_crawler',
+    'quadruped_beast',
+    'compact_elastic',
+    'martial_biped',
+  ]);
+  for (const sp of POKEMON_LIST) {
+    const rig = resolvePokemonRigArchetype(sp.slug, sp.elements);
+    assert.ok(valid.has(rig), `${sp.slug} resolved to invalid rig "${rig}"`);
+  }
+});
+
+test('Villa Brisa places a festive Christmas tree cleanly to the left of the Healing Center', () => {
+  const villa = HUNT_ZONES.find((z) => z.id === 'villa_brisa');
+  assert.ok(villa, 'villa_brisa zone must exist');
+  const healingCenter = villa.props.find((p) => p.kind === 'sanctuary');
+  assert.ok(healingCenter, 'Villa Brisa must have a Healing Center (sanctuary)');
+  const leftTree = villa.trees.find(
+    (t) =>
+      t.sprite === 'Snow_christmass_tree1' &&
+      t.x < healingCenter.x &&
+      Math.hypot(t.x - healingCenter.x, t.y - healingCenter.y) < 160
+  );
+  assert.ok(leftTree, 'Healing Center must have a Snow_christmass_tree1 cleanly to its left');
+});
+
+test('non-ice hunt zones contain zero misplaced ice stamps or glacier borders', () => {
+  const iceStamps = new Set([
+    'ice_crystals',
+    'ice_obelisk',
+    'frost_boulder',
+    'glacier_ridge',
+    'ice_sheet',
+  ]);
+  for (const zone of HUNT_ZONES) {
+    if (zone.isSafeHub || zone.biome === 'ice' || zone.biome === 'arctic') continue;
+    for (const st of zone.stamps ?? []) {
+      assert.equal(
+        iceStamps.has(st.kind),
+        false,
+        `${zone.id} (biome ${zone.biome}) must not contain ice stamp "${st.kind}"`
+      );
+    }
+    assert.notEqual(
+      zone.borderStyle,
+      'ice',
+      `${zone.id} (biome ${zone.biome}) must not use ice borderStyle`
+    );
+  }
+});
+
+
+

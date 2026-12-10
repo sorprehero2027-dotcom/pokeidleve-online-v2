@@ -143,6 +143,27 @@
     0 0 22px rgba(251, 191, 36, 0.35);
 }
 
+@keyframes vipShopMiniAura {
+  0%, 100% {
+    box-shadow:
+      0 0 9px rgba(251, 191, 36, 0.35),
+      0 0 17px rgba(244, 114, 182, 0.2),
+      inset 0 1px 0 rgba(254, 240, 138, 0.45);
+    border-color: rgba(251, 191, 36, 0.82);
+  }
+  50% {
+    box-shadow:
+      0 0 14px rgba(251, 191, 36, 0.58),
+      0 0 24px rgba(244, 114, 182, 0.34),
+      inset 0 1px 0 rgba(254, 249, 195, 0.72);
+    border-color: rgba(253, 224, 71, 0.98);
+  }
+}
+
+.vip-shop-mini-aura {
+  animation: vipShopMiniAura 2.8s ease-in-out infinite;
+}
+
 .poke-wordmark-yellow {
   color: #ffde00;
   -webkit-text-stroke: 4px #ffffff;
@@ -150,6 +171,14 @@
   text-shadow:
     0 3px 0 #1d4ed8,
     0 6px 14px rgba(2, 6, 23, 0.88);
+}
+
+.text-outline-black {
+  -webkit-text-stroke: 2.8px #020617;
+  paint-order: stroke fill;
+  text-shadow:
+    0 1px 2px rgba(2, 6, 23, 0.96),
+    0 2px 6px rgba(2, 6, 23, 0.82);
 }
 
 .poke-title-arcade {
@@ -407,7 +436,8 @@
   .animate-hud-banner-meteor,
   .animate-meteor-streak,
   .animate-loading-shimmer,
-  .animate-loading-float {
+  .animate-loading-float,
+  .vip-shop-mini-aura {
     animation: none !important;
   }
 }

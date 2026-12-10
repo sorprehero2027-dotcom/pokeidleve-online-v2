@@ -23,6 +23,7 @@ import {
   RegionId,
 } from '../data/gameTypes';
 import { formatDurationCompact, tr } from '../data/i18n';
+import { resolveFrontBiomeBanner } from '../data/biomeBanners';
 import {
   ASSET_URLS,
   ELEMENT_COLORS,
@@ -694,7 +695,18 @@ export const AtlasModal: React.FC<AtlasModalProps> = ({
                           <span className="text-[10px] font-bold text-emerald-300">AQUÍ</span>
                         ) : null}
                       </div>
-                      <div className="h-20 rounded-lg bg-slate-950/70 flex items-center justify-center border border-slate-800 relative">
+                      <div className="h-20 rounded-lg bg-slate-950/80 flex items-center justify-center border border-slate-800 relative overflow-hidden">
+                        <img
+                          src={resolveFrontBiomeBanner(z.biome)}
+                          alt={`Paisaje ${z.name}`}
+                          loading="lazy"
+                          referrerPolicy="no-referrer"
+                          className="absolute inset-0 w-full h-full object-cover object-center select-none pointer-events-none"
+                        />
+                        <div
+                          aria-hidden="true"
+                          className="absolute inset-0 bg-gradient-to-t from-slate-950/70 via-slate-950/15 to-slate-950/30"
+                        />
                         <img
                           src={
                             z.isSafeHub
@@ -702,10 +714,10 @@ export const AtlasModal: React.FC<AtlasModalProps> = ({
                               : getPokemonAnimUrl(z.featuredSlug)
                           }
                           alt={z.name}
-                          className="h-16 w-16 object-contain pixelated"
+                          className="relative z-10 h-16 w-16 object-contain pixelated drop-shadow-[0_4px_8px_rgba(0,0,0,0.85)]"
                         />
                         {z.stageLabel && (
-                          <span className="absolute bottom-1 right-1.5 text-[9px] font-bold bg-slate-950/90 text-slate-200 px-1.5 py-0.5 rounded border border-slate-700">
+                          <span className="relative z-10 absolute bottom-1 right-1.5 text-[9px] font-bold bg-slate-950/90 text-slate-200 px-1.5 py-0.5 rounded border border-slate-700">
                             {z.stageLabel}
                           </span>
                         )}
@@ -782,14 +794,21 @@ export const AtlasModal: React.FC<AtlasModalProps> = ({
                       onClick={() => handleTryTravel(entry.zone, sp.slug)}
                       className={`relative h-28 bg-gradient-to-b ${biomeGradient(entry.zone.biome)} flex items-center justify-center cursor-pointer group overflow-hidden`}
                     >
+                      <img
+                        src={resolveFrontBiomeBanner(entry.zone.biome, sp.elements[0])}
+                        alt={`Zona ${entry.zone.name}`}
+                        loading="lazy"
+                        referrerPolicy="no-referrer"
+                        className="absolute inset-0 w-full h-full object-cover object-center select-none pointer-events-none"
+                      />
                       <div
-                        className="absolute inset-x-0 bottom-0 h-10 opacity-85"
-                        style={{ backgroundColor: entry.zone.groundColor }}
+                        aria-hidden="true"
+                        className="absolute inset-0 bg-gradient-to-b from-slate-950/30 via-transparent to-slate-950/70"
                       />
                       <img
                         src={getPokemonAnimUrl(sp.slug)}
                         alt={sp.name}
-                        className="relative z-10 w-20 h-20 object-contain pixelated group-hover:scale-110 transition-transform drop-shadow-[0_6px_8px_rgba(0,0,0,0.65)]"
+                        className="relative z-10 w-20 h-20 object-contain pixelated group-hover:scale-110 transition-transform drop-shadow-[0_6px_10px_rgba(0,0,0,0.85)]"
                       />
 
                       <span className="font-mono-num absolute top-1.5 left-2 z-10 text-[10px] font-bold bg-slate-950/80 text-cyan-200 px-1.5 py-0.5 rounded">

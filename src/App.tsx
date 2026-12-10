@@ -54,6 +54,7 @@ import {
   BerryId,
   BoostItemId,
   BoostKind,
+  CarColorId,
   CharacterGender,
   ChatLinkedPokemon,
   ChatMessage,
@@ -89,11 +90,14 @@ import {
   MarketSoldRecord,
   MissionsProgressState,
   ModalId,
+  MountId,
   ProfessionCraftJob,
   ProfessionId,
   RarityTier,
   RemotePlayerPresence,
   ReviveKind,
+  SantaCandyKind,
+  SantaEventProgressState,
   ServerId,
   SoundSettings,
   StatusAilment,
@@ -127,6 +131,7 @@ import {
   CANDY_MAX_POINTS,
   CANDY_MAX_STATS,
   CANDY_STAT_META,
+  CAR_MOUNT_COLORS,
   CLAN_CREATE_GOLD_COST,
   CLAN_CREATE_MIN_LEVEL,
   CLAN_MAX_MEMBERS,
@@ -134,6 +139,7 @@ import {
   CLAN_WEEKLY_CHALLENGES,
   computeClanEffectiveLevel,
   computeClanWeeklyChestReward,
+  createDefaultSantaEventState,
   DEFAULT_GUILD_DONORS,
   ensureCurrentClanWeekly,
   ESSENCE_ELEMENTS,
@@ -145,6 +151,7 @@ import {
   HUD_BANNER_CATALOG,
   LEAGUE_LEADERS,
   LeagueLeaderDef,
+  normalizeSantaEventState,
   OUTFIT_CATALOG,
   POTION_CATALOG,
   PREMIUM_PASS_GEM_COST,
@@ -155,6 +162,9 @@ import {
   REVIVE_CATALOG,
   rollProfessionMaterialDrop,
   rollRandomWelcomeHeldItem,
+  rollSantaCandyDrop,
+  SANTA_CANDY_DEFS,
+  SANTA_EVENT_PHASES,
   selectHuntTmDrop,
   STATUS_HEAL_CATALOG,
   TM_BY_ID,
@@ -506,6 +516,10 @@ interface SavedGameState {
   afkHuntCheckpoint?: AfkHuntCheckpoint;
   activeProfession?: ProfessionId | null;
   professionCraftJob?: ProfessionCraftJob | null;
+  santaEvent?: SantaEventProgressState;
+  unlockedMounts?: MountId[];
+  equippedMount?: MountId;
+  mountColor?: CarColorId;
   lastVoteAt?: number;
   totalVotes?: number;
 }
@@ -776,7 +790,11 @@ const VALID_OUTFITS: TrainerOutfitId[] = [
   'armada',
   'doctor',
   'brawler',
+  'santa_noel',
 ];
+
+const VALID_MOUNTS: MountId[] = ['none', 'holiday_convertible'];
+const VALID_CAR_COLORS: CarColorId[] = ['red', 'blue', 'white', 'green'];
 
 const VALID_AURAS: TrainerAuraId[] = [
   'none',
@@ -861,6 +879,10 @@ function createFreshSaveState(
     missions: createFreshMissionsState(),
     activeProfession: null,
     professionCraftJob: null,
+    santaEvent: createDefaultSantaEventState(),
+    unlockedMounts: [],
+    equippedMount: 'none',
+    mountColor: 'red',
   };
 }
 
@@ -970,6 +992,25 @@ function parseSavedStateObject(
             completesAt: parsed.professionCraftJob.completesAt,
           }
         : null,
+    santaEvent: normalizeSantaEventState(parsed.santaEvent),
+    unlockedMounts: Array.isArray(parsed.unlockedMounts)
+      ? Array.from(
+          new Set(
+            parsed.unlockedMounts.filter(
+              (m): m is MountId => m === 'holiday_convertible'
+            )
+          )
+        )
+      : [],
+    equippedMount:
+      VALID_MOUNTS.includes(parsed.equippedMount as MountId) &&
+      Array.isArray(parsed.unlockedMounts) &&
+      parsed.unlockedMounts.includes(parsed.equippedMount as MountId)
+        ? (parsed.equippedMount as MountId)
+        : 'none',
+    mountColor: VALID_CAR_COLORS.includes(parsed.mountColor as CarColorId)
+      ? (parsed.mountColor as CarColorId)
+      : 'red',
     heroX:
       typeof parsed.heroX === 'number' ? parsed.heroX : HUNT_ZONES[0].spawnX,
     heroY:
@@ -1639,7 +1680,7 @@ function spawnMonstersForZone(
     ];
   }
   const pool = getZoneSpawnPool(zone);
-  const count = 16;
+  const count = zone.worldWidth >= 3000 ? 22 : 16;
   const list: WildMonsterEntity[] = [];
   const validPriority =
     prioritySlug && pool.some((p) => p.slug === prioritySlug)
@@ -1793,6 +1834,20 @@ export default function App() {
   );
   const [professionCraftJob, setProfessionCraftJob] = useState<ProfessionCraftJob | null>(
     () => initialSave?.professionCraftJob ?? null
+  );
+  const [santaEvent, setSantaEvent] = useState<SantaEventProgressState>(
+    () => normalizeSantaEventState(initialSave?.santaEvent)
+  );
+  const santaEventRef = useRef(santaEvent);
+  santaEventRef.current = santaEvent;
+  const [unlockedMounts, setUnlockedMounts] = useState<MountId[]>(
+    () => initialSave?.unlockedMounts ?? []
+  );
+  const [equippedMount, setEquippedMount] = useState<MountId>(
+    () => initialSave?.equippedMount ?? 'none'
+  );
+  const [mountColor, setMountColor] = useState<CarColorId>(
+    () => initialSave?.mountColor ?? 'red'
   );
   const [playerLevel, setPlayerLevel] = useState(
     initialSave?.playerLevel ?? 1
@@ -2555,6 +2610,10 @@ export default function App() {
       missions: missionsState,
       activeProfession,
       professionCraftJob,
+      santaEvent,
+      unlockedMounts,
+      equippedMount,
+      mountColor,
       lastVoteAt,
       totalVotes,
       afkHuntCheckpoint:
@@ -2615,6 +2674,10 @@ export default function App() {
     missionsState,
     activeProfession,
     professionCraftJob,
+    santaEvent,
+    unlockedMounts,
+    equippedMount,
+    mountColor,
     lastVoteAt,
     totalVotes,
   ]);
@@ -2648,6 +2711,10 @@ export default function App() {
     setUnlockedBanners(data.unlockedBanners ?? ['default']);
     setActiveProfession(data.activeProfession ?? null);
     setProfessionCraftJob(data.professionCraftJob ?? null);
+    setSantaEvent(normalizeSantaEventState(data.santaEvent));
+    setUnlockedMounts(data.unlockedMounts ?? []);
+    setEquippedMount(data.equippedMount ?? 'none');
+    setMountColor(data.mountColor ?? 'red');
     heroPosRef.current = { x: data.heroX, y: data.heroY };
     companionPosRef.current = {
       x: data.heroX - 68,
@@ -4362,6 +4429,123 @@ export default function App() {
       );
     },
     [pushChat, unlockedBanners]
+  );
+
+  const handleEquipMount = useCallback(
+    (mountId: MountId) => {
+      if (mountId !== 'none' && !unlockedMounts.includes(mountId)) {
+        pushChat(
+          'Monturas',
+          'Sistema',
+          'Completa las 3 fases del Evento de Santa para desbloquear el Auto Deportivo Descapotable.'
+        );
+        return;
+      }
+      setEquippedMount(mountId);
+      if (mountId === 'holiday_convertible') {
+        soundEngine.playRewardSfx();
+        pushChat(
+          'Monturas',
+          'Sistema',
+          '¡Auto Deportivo Descapotable equipado! (+28% velocidad de movimiento sin interferir con tu Pokémon).'
+        );
+      } else {
+        pushChat('Monturas', 'Sistema', 'Montura guardada en tu garaje.');
+      }
+    },
+    [pushChat, unlockedMounts]
+  );
+
+  const handleSelectMountColor = useCallback(
+    (color: CarColorId) => {
+      const def = CAR_MOUNT_COLORS.find((c) => c.id === color);
+      if (!def) return;
+      setMountColor(color);
+      pushChat(
+        'Monturas',
+        'Sistema',
+        `Pintura del deportivo cambiada a ${def.name}.`
+      );
+    },
+    [pushChat]
+  );
+
+  const handleClaimSantaPhase = useCallback(
+    (phaseNum: 1 | 2 | 3) => {
+      const def = SANTA_EVENT_PHASES.find((p) => p.phase === phaseNum);
+      if (!def) return;
+      const cur = santaEventRef.current;
+      if (cur.claimedPhases.includes(phaseNum)) return;
+      if (phaseNum > 1 && !cur.claimedPhases.includes(phaseNum - 1)) {
+        pushChat(
+          'Santa Claus',
+          'Sistema',
+          `Primero debes completar y reclamar la Fase ${phaseNum - 1} del Evento de Santa.`
+        );
+        return;
+      }
+      const haveCount = cur.candies[def.candyId] ?? 0;
+      if (haveCount < def.requiredCount) {
+        const candyDef = SANTA_CANDY_DEFS[def.candyId];
+        pushChat(
+          'Santa Claus',
+          'Sistema',
+          `Aún te faltan ${def.requiredCount - haveCount}× ${candyDef.name} (Pokémon ${def.targetElement}).`
+        );
+        return;
+      }
+
+      const nextSanta: SantaEventProgressState = {
+        ...cur,
+        claimedPhases: [...cur.claimedPhases, phaseNum].sort((a, b) => a - b),
+        completedAt: phaseNum === 3 ? Date.now() : cur.completedAt,
+      };
+      santaEventRef.current = nextSanta;
+      setSantaEvent(nextSanta);
+
+      setGold((prev) => prev + def.rewards.gold);
+      setGems((prev) => prev + def.rewards.gems);
+      setInventory((prev) => ({
+        ...prev,
+        balls: {
+          ...prev.balls,
+          poke: (prev.balls.poke ?? 0) + (def.rewards.balls.poke ?? 0),
+          great: (prev.balls.great ?? 0) + (def.rewards.balls.great ?? 0),
+          ultra: (prev.balls.ultra ?? 0) + (def.rewards.balls.ultra ?? 0),
+          premier: (prev.balls.premier ?? 0) + (def.rewards.balls.premier ?? 0),
+          master: (prev.balls.master ?? 0) + (def.rewards.balls.master ?? 0),
+        },
+        heldItems: {
+          ...prev.heldItems,
+          [def.rewards.heldItemId]:
+            (prev.heldItems[def.rewards.heldItemId] ?? 0) + 1,
+        },
+        boosts: {
+          ...(prev.boosts ?? createDefaultBoosts()),
+          [def.rewards.boostId]:
+            ((prev.boosts?.[def.rewards.boostId] ?? 0) + 1),
+        },
+      }));
+
+      if (def.rewards.unlocksCarMount) {
+        setUnlockedMounts((prev) =>
+          prev.includes('holiday_convertible')
+            ? prev
+            : [...prev, 'holiday_convertible']
+        );
+        setEquippedMount('holiday_convertible');
+      }
+
+      soundEngine.playRewardSfx();
+      const heldName = HELD_ITEMS_CATALOG[def.rewards.heldItemId]?.name ?? def.rewards.heldItemId;
+      const boostName = BOOST_CATALOG[def.rewards.boostId]?.name ?? def.rewards.boostId;
+      pushChat(
+        'Santa Claus',
+        'Botín',
+        `¡Fase ${phaseNum} de Santa completada! +${def.rewards.gold.toLocaleString('es-ES')} Oro, +${def.rewards.gems} Gemas Rosadas, +1 ${heldName}, +1 ${boostName}${def.rewards.unlocksCarMount ? ' y ¡Gran Premio Desbloqueado: Auto Deportivo Descapotable Navideño!' : '.'}`
+      );
+    },
+    [pushChat]
   );
 
   const handleJoinProfession = useCallback(
@@ -7906,6 +8090,27 @@ export default function App() {
           dropNotices.push(`+1 ${matDrop.name}`);
         }
 
+        const santaCandyDrop: SantaCandyKind | null = wildSp
+          ? rollSantaCandyDrop(wildSp.elements, santaEventRef.current, isTargetShiny)
+          : null;
+        if (santaCandyDrop) {
+          const sDef = SANTA_CANDY_DEFS[santaCandyDrop];
+          dropNotices.push(`+1 ${sDef.name}`);
+          setSantaEvent((prev) => {
+            const phaseReq =
+              SANTA_EVENT_PHASES.find((p) => p.candyId === santaCandyDrop)?.requiredCount ?? 2;
+            const curCnt = prev.candies[santaCandyDrop] ?? 0;
+            if (curCnt >= phaseReq) return prev;
+            return {
+              ...prev,
+              candies: {
+                ...prev.candies,
+                [santaCandyDrop]: Math.min(phaseReq, curCnt + 1),
+              },
+            };
+          });
+        }
+
         if (
           ballDropKey ||
           gotPotion ||
@@ -7982,7 +8187,8 @@ export default function App() {
           (shinyStoneDropped ? 1 : 0) +
           (berryDropId ? 1 : 0) +
           (tmDropId ? 1 : 0) +
-          (matDrop ? 1 : 0);
+          (matDrop ? 1 : 0) +
+          (santaCandyDrop ? 1 : 0);
         const totalPokeExpEarned = expGain + sharedTeamExpEach * deployedOtherCount;
         const freshDrops: HuntSessionDropEntry[] = [];
         if (ballDropKey) {
@@ -8058,6 +8264,15 @@ export default function App() {
             label: matDrop.name,
             count: 1,
             kind: 'material',
+          });
+        }
+        if (santaCandyDrop) {
+          freshDrops.push({
+            id: santaCandyDrop,
+            label: SANTA_CANDY_DEFS[santaCandyDrop].name,
+            count: 1,
+            kind: 'santa_candy',
+            element: SANTA_CANDY_DEFS[santaCandyDrop].stolenByType,
           });
         }
 
@@ -10326,10 +10541,27 @@ export default function App() {
         captureBonusPct,
         creaturesCount: creaturesRef.current.length,
         maxStorageCapacity: Math.max(300, creaturesRef.current.length + 30),
+        santaEvent: santaEventRef.current,
       });
 
       if (simResult.defeatedCount <= 0 && !simResult.faintedWarning) {
         return null;
+      }
+
+      if (Object.keys(simResult.gainedSantaCandies ?? {}).length > 0) {
+        setSantaEvent((prev) => {
+          const nextCandies = { ...prev.candies };
+          for (const phase of SANTA_EVENT_PHASES) {
+            const added = simResult.gainedSantaCandies[phase.candyId] ?? 0;
+            if (added > 0) {
+              nextCandies[phase.candyId] = Math.min(
+                phase.requiredCount,
+                (nextCandies[phase.candyId] ?? 0) + added
+              );
+            }
+          }
+          return { ...prev, candies: nextCandies };
+        });
       }
 
       if (simResult.goldEarned > 0) {
@@ -10788,6 +11020,8 @@ export default function App() {
     heroGender,
     heroOutfit,
     heroAura,
+    mountId: equippedMount,
+    mountColor,
     activeVipTier,
     clanBadge: clanState.activeClan
       ? {
@@ -10806,6 +11040,8 @@ export default function App() {
     heroGender,
     heroOutfit,
     heroAura,
+    mountId: equippedMount,
+    mountColor,
     activeVipTier,
     clanBadge: clanState.activeClan
       ? {
@@ -10983,6 +11219,8 @@ export default function App() {
         gender: m.heroGender,
         outfit: m.heroOutfit,
         aura: m.heroAura,
+        mountId: m.mountId,
+        mountColor: m.mountColor,
         vipTier: m.activeVipTier,
         clanBadge: m.clanBadge,
         zoneId: m.zoneId,
@@ -11255,7 +11493,7 @@ export default function App() {
       const speech = trainerSpeechRef.current;
       const activeSpeech = speech && now < speech.until ? speech.text : '';
       const key = isSharedZone
-        ? `${zId}|${hx}|${hy}|${heroMotionRef.current.facing}|${heroMotionRef.current.isMoving}|${m.playerName}|${m.playerLevel}|${m.heroGender}|${m.heroOutfit}|${m.heroAura}|${m.activeVipTier}|${m.companionSlug}|${m.companionShiny}|${activeSpeech}`
+        ? `${zId}|${hx}|${hy}|${heroMotionRef.current.facing}|${heroMotionRef.current.isMoving}|${m.playerName}|${m.playerLevel}|${m.heroGender}|${m.heroOutfit}|${m.heroAura}|${m.mountId}|${m.mountColor}|${m.activeVipTier}|${m.companionSlug}|${m.companionShiny}|${activeSpeech}`
         : `${zId}|${m.playerName}`;
 
       const heartbeatInterval = isSharedZone ? 3500 : 8000;
@@ -12564,6 +12802,8 @@ export default function App() {
         heroGender={heroGender}
         heroOutfit={heroOutfit}
         heroAura={heroAura}
+        equippedMount={equippedMount}
+        mountColor={mountColor}
         vipTier={activeVipTier}
         trainerSpeechRef={trainerSpeechRef}
         remotePlayers={
@@ -13642,6 +13882,9 @@ export default function App() {
           playerExpPct={playerExpPct}
           heroGender={heroGender}
           heroOutfit={heroOutfit}
+          unlockedMounts={unlockedMounts}
+          equippedMount={equippedMount}
+          mountColor={mountColor}
           gold={gold}
           gems={gems}
           creatures={creatures}
@@ -13657,6 +13900,9 @@ export default function App() {
           currentZoneName={currentZone.name}
           onOpenWardrobe={() => setActiveModal('wardrobe')}
           onOpenVip={() => setActiveModal('vip')}
+          onOpenSantaEvent={() => setActiveModal('santa_event')}
+          onEquipMount={handleEquipMount}
+          onSelectMountColor={handleSelectMountColor}
           onRenamePlayer={handleRenamePlayer}
           onClose={() => setActiveModal(null)}
         />
@@ -13756,6 +14002,14 @@ export default function App() {
         <SantaEventModal
           assets={assets}
           playerName={playerName}
+          heroGender={heroGender}
+          heroOutfit={heroOutfit}
+          santaEvent={santaEvent}
+          unlockedMounts={unlockedMounts}
+          mountColor={mountColor}
+          onClaimPhase={handleClaimSantaPhase}
+          onSelectMountColor={handleSelectMountColor}
+          onEquipMount={handleEquipMount}
           onClose={() => setActiveModal(null)}
         />
       )}

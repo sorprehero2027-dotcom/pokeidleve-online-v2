@@ -1,13 +1,12 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
-  Compass,
   Dices,
-  Footprints,
   Pause,
   Play,
   RotateCw,
   Sparkles,
 } from 'lucide-react';
+import { BIOME_FRONT_BANNERS } from '../data/biomeBanners';
 import {
   CharacterGender,
   FacingDirection,
@@ -19,6 +18,86 @@ import {
   getPokemonSpriteFrameWithBounds,
   LoadedGameAssets,
 } from '../engine/spriteLoader';
+
+const PixelCompassIcon: React.FC<{ className?: string }> = ({ className = 'w-11 h-11' }) => (
+  <svg viewBox="0 0 16 16" shapeRendering="crispEdges" className={className} aria-hidden="true">
+    <rect x="5" y="1" width="6" height="1" fill="#fbbf24" />
+    <rect x="4" y="2" width="1" height="1" fill="#f59e0b" />
+    <rect x="11" y="2" width="1" height="1" fill="#f59e0b" />
+    <rect x="5" y="2" width="6" height="1" fill="#451a03" />
+    <rect x="3" y="3" width="10" height="10" fill="#1e293b" />
+    <rect x="4" y="3" width="8" height="1" fill="#fbbf24" />
+    <rect x="4" y="12" width="8" height="1" fill="#b45309" />
+    <rect x="2" y="5" width="1" height="6" fill="#f59e0b" />
+    <rect x="13" y="5" width="1" height="6" fill="#f59e0b" />
+    <rect x="4" y="4" width="8" height="8" fill="#0f172a" />
+    <rect x="5" y="5" width="6" height="6" fill="#134e4a" />
+    <rect x="7" y="4" width="2" height="1" fill="#fde047" />
+    <rect x="7" y="11" width="2" height="1" fill="#fde047" />
+    <rect x="4" y="7" width="1" height="2" fill="#fde047" />
+    <rect x="11" y="7" width="1" height="2" fill="#fde047" />
+    <rect x="8" y="5" width="2" height="2" fill="#ef4444" />
+    <rect x="9" y="5" width="1" height="1" fill="#fca5a5" />
+    <rect x="7" y="7" width="2" height="2" fill="#fde047" />
+    <rect x="6" y="9" width="2" height="2" fill="#f8fafc" />
+    <rect x="6" y="10" width="1" height="1" fill="#94a3b8" />
+  </svg>
+);
+
+const PixelHealingCenterIcon: React.FC<{ className?: string }> = ({ className = 'w-11 h-11' }) => (
+  <svg viewBox="0 0 16 16" shapeRendering="crispEdges" className={className} aria-hidden="true">
+    <rect x="2" y="5" width="12" height="3" fill="#dc2626" />
+    <rect x="3" y="4" width="10" height="1" fill="#ef4444" />
+    <rect x="4" y="3" width="8" height="1" fill="#f8fafc" />
+    <rect x="2" y="8" width="12" height="6" fill="#f1f5f9" />
+    <rect x="2" y="13" width="12" height="1" fill="#94a3b8" />
+    <rect x="7" y="4" width="2" height="2" fill="#ffffff" />
+    <rect x="6" y="5" width="4" height="1" fill="#fde047" />
+    <rect x="6" y="9" width="4" height="5" fill="#0284c7" />
+    <rect x="7" y="10" width="2" height="4" fill="#38bdf8" />
+    <rect x="3" y="9" width="2" height="2" fill="#7dd3fc" />
+    <rect x="11" y="9" width="2" height="2" fill="#7dd3fc" />
+    <rect x="1" y="12" width="1" height="2" fill="#16a34a" />
+    <rect x="14" y="12" width="1" height="2" fill="#16a34a" />
+  </svg>
+);
+
+const PixelAutoHuntIcon: React.FC<{ className?: string }> = ({ className = 'w-11 h-11' }) => (
+  <svg viewBox="0 0 16 16" shapeRendering="crispEdges" className={className} aria-hidden="true">
+    <rect x="11" y="1" width="1" height="3" fill="#fbbf24" />
+    <rect x="10" y="1" width="1" height="1" fill="#fde047" />
+    <rect x="3" y="3" width="10" height="11" fill="#334155" />
+    <rect x="2" y="4" width="1" height="9" fill="#1e293b" />
+    <rect x="13" y="4" width="1" height="9" fill="#1e293b" />
+    <rect x="4" y="4" width="8" height="6" fill="#064e3b" />
+    <rect x="5" y="5" width="6" height="4" fill="#10b981" />
+    <rect x="6" y="6" width="4" height="2" fill="#6ee7b7" />
+    <rect x="7" y="6" width="2" height="1" fill="#ef4444" />
+    <rect x="7" y="7" width="2" height="1" fill="#ffffff" />
+    <rect x="4" y="11" width="3" height="2" fill="#fbbf24" />
+    <rect x="9" y="11" width="1" height="1" fill="#38bdf8" />
+    <rect x="11" y="11" width="1" height="1" fill="#f43f5e" />
+    <rect x="9" y="12" width="3" height="1" fill="#94a3b8" />
+  </svg>
+);
+
+const PixelMysteryRewardIcon: React.FC<{ className?: string }> = ({ className = 'w-11 h-11' }) => (
+  <svg viewBox="0 0 16 16" shapeRendering="crispEdges" className={className} aria-hidden="true">
+    <rect x="5" y="1" width="1" height="2" fill="#fbbf24" />
+    <rect x="7" y="1" width="2" height="2" fill="#fde047" />
+    <rect x="10" y="1" width="1" height="2" fill="#fbbf24" />
+    <rect x="5" y="3" width="6" height="1" fill="#b45309" />
+    <rect x="5" y="4" width="6" height="1" fill="#fef3c7" />
+    <rect x="4" y="5" width="8" height="2" fill="#fef9c3" />
+    <rect x="3" y="7" width="10" height="5" fill="#fde68a" />
+    <rect x="4" y="12" width="8" height="2" fill="#f59e0b" />
+    <rect x="5" y="14" width="6" height="1" fill="#92400e" />
+    <rect x="5" y="7" width="2" height="2" fill="#10b981" />
+    <rect x="9" y="9" width="2" height="2" fill="#10b981" />
+    <rect x="7" y="5" width="2" height="1" fill="#34d399" />
+    <rect x="6" y="10" width="2" height="2" fill="#34d399" />
+  </svg>
+);
 
 export type StarterSlug = 'bulbasaur' | 'charmander' | 'squirtle';
 
@@ -539,17 +618,17 @@ export const CharacterCreationModal: React.FC<CharacterCreationModalProps> = ({
     gender === 'female' ? selectedOutfitDef.layersFemale : selectedOutfitDef.layersMale;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-5 overflow-y-auto bg-[#041022]">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-5 overflow-y-auto bg-[#090f14]">
       {/* Rich Living Villa Brisa Panoramic Backdrop + Northern Lights */}
       <img
         src={DEFAULT_CREATION_BG}
         alt=""
         aria-hidden="true"
-        className="animate-creation-horizon pointer-events-none fixed inset-0 w-full h-full object-cover blur-md opacity-40"
+        className="animate-creation-horizon pointer-events-none fixed inset-0 w-full h-full object-cover blur-sm opacity-45"
       />
       <div
         aria-hidden="true"
-        className="pointer-events-none fixed inset-0 bg-[radial-gradient(circle_at_50%_18%,rgba(52,211,153,0.16),rgba(4,16,34,0.86)_72%)]"
+        className="pointer-events-none fixed inset-0 bg-[radial-gradient(circle_at_50%_18%,rgba(16,185,129,0.16),rgba(10,16,22,0.84)_74%)]"
       />
       <canvas
         ref={bgCanvasRef}
@@ -559,13 +638,13 @@ export const CharacterCreationModal: React.FC<CharacterCreationModalProps> = ({
 
       <form
         onSubmit={handleSubmit}
-        className="relative z-10 modal-frame w-full max-w-[1000px] rounded-2xl overflow-hidden flex flex-col border-2 border-cyan-400/75 shadow-[0_24px_68px_rgba(0,0,0,0.72)] my-auto"
+        className="relative z-10 modal-frame w-full max-w-[1020px] rounded-2xl overflow-hidden flex flex-col border-2 border-amber-300/60 shadow-[0_24px_68px_rgba(0,0,0,0.78)] my-auto"
       >
         {/* Stylized Header Bar with Custom Villa Brisa Emblem & Spacious Poke Display Title */}
-        <div className="px-5 sm:px-7 py-4 bg-gradient-to-r from-[#061831] via-[#0c2d57] to-[#061831] border-b border-cyan-400/45 flex flex-wrap items-center justify-between gap-4">
+        <div className="px-5 sm:px-7 py-4 bg-gradient-to-r from-[#102422] via-[#162d30] to-[#1a2219] border-b border-amber-400/40 flex flex-wrap items-center justify-between gap-4">
           <div className="flex items-center gap-4">
             {/* Custom Villa Brisa Crest Icon */}
-            <div className="relative w-13 h-13 rounded-2xl bg-gradient-to-br from-emerald-950/90 via-sky-950/90 to-slate-950 border-2 border-amber-300/70 shadow-[0_0_20px_rgba(52,211,153,0.3)] flex items-center justify-center shrink-0">
+            <div className="relative w-13 h-13 rounded-2xl bg-gradient-to-br from-emerald-950/90 via-amber-950/60 to-slate-950 border-2 border-amber-300/75 shadow-[0_0_20px_rgba(251,191,36,0.28)] flex items-center justify-center shrink-0">
               <svg viewBox="0 0 48 48" className="w-9 h-9" aria-hidden="true">
                 <defs>
                   <linearGradient id="vbCrestSky" x1="0" y1="0" x2="0" y2="1">
@@ -594,7 +673,7 @@ export const CharacterCreationModal: React.FC<CharacterCreationModalProps> = ({
               <h1 className="poke-title-arcade font-display font-black text-2xl sm:text-3xl tracking-wide leading-none select-none">
                 CREACIÓN DE PERSONAJE
               </h1>
-              <p className="text-xs sm:text-[13px] text-cyan-100/90 leading-snug">
+              <p className="text-xs sm:text-[13px] text-emerald-100/90 leading-snug">
                 Define tu identidad y compañero Pokémon antes de iniciar tu aventura en Villa Brisa
               </p>
             </div>
@@ -609,9 +688,9 @@ export const CharacterCreationModal: React.FC<CharacterCreationModalProps> = ({
           </div>
         </div>
 
-        <div className="p-4 sm:p-6 bg-[#061529]/95 grid grid-cols-1 lg:grid-cols-12 gap-5">
+        <div className="p-4 sm:p-6 bg-[#0d161d]/95 grid grid-cols-1 lg:grid-cols-12 gap-5">
           {/* Left Column: Identity, Initial Outfits & Live Animated Duo Stage */}
-          <div className="lg:col-span-6 p-4 rounded-xl bg-[#091e3a] border border-cyan-500/35 flex flex-col gap-3.5">
+          <div className="lg:col-span-6 p-4 rounded-xl bg-[#131e25] border border-emerald-500/30 flex flex-col gap-3.5">
             {/* Trainer Name + Sugerencia + Name Tip */}
             <div>
               <div className="flex items-center justify-between gap-2 mb-1">
@@ -678,17 +757,23 @@ export const CharacterCreationModal: React.FC<CharacterCreationModalProps> = ({
             </div>
 
             {/* Outfits Section */}
-            <div className="p-3 rounded-xl bg-slate-950/55 border border-cyan-500/25 space-y-2.5">
-              <div className="flex items-center justify-between gap-2 min-h-[24px]">
-                <span className="text-[11px] font-extrabold text-cyan-300 uppercase tracking-wider">
+            <div className="relative p-3 rounded-xl bg-[#101920]/90 border border-amber-400/30 space-y-2.5 overflow-hidden">
+              <img
+                src={BIOME_FRONT_BANNERS.autumn}
+                alt=""
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-0 w-full h-full object-cover opacity-15 select-none"
+              />
+              <div className="relative z-10 flex items-center justify-between gap-2 min-h-[24px]">
+                <span className="text-[11px] font-extrabold text-amber-300 uppercase tracking-wider">
                   Atuendos Iniciales
                 </span>
-                <span className="text-[11px] font-bold text-amber-200 truncate">
+                <span className="text-[11px] font-bold text-emerald-200 truncate">
                   {gender === 'female' ? selectedOutfitDef.femaleName : selectedOutfitDef.maleName}
                 </span>
               </div>
 
-              <div className="grid grid-cols-4 gap-2">
+              <div className="relative z-10 grid grid-cols-4 gap-2">
                 {OUTFIT_CATALOG.slice(0, 4).map((o) => {
                   const selected = outfit === o.id;
                   const label = gender === 'female' ? o.femaleName : o.maleName;
@@ -703,8 +788,8 @@ export const CharacterCreationModal: React.FC<CharacterCreationModalProps> = ({
                       title={label}
                       className={`p-2 rounded-xl border flex flex-col items-center gap-1 cursor-pointer transition-all ${
                         selected
-                          ? 'bg-sky-900/75 border-amber-400 ring-1 ring-amber-300 -translate-y-0.5'
-                          : 'bg-[#081a34] border-slate-700/80 hover:border-cyan-400'
+                          ? 'bg-emerald-950/85 border-amber-400 ring-1 ring-amber-300 -translate-y-0.5 shadow-[0_0_12px_rgba(251,191,36,0.22)]'
+                          : 'bg-slate-950/75 border-slate-700/85 hover:border-amber-300/70'
                       }`}
                     >
                       <img
@@ -720,9 +805,9 @@ export const CharacterCreationModal: React.FC<CharacterCreationModalProps> = ({
                 })}
               </div>
 
-              <div className="text-[10.5px] text-slate-300 leading-snug border-t border-white/10 pt-2 space-y-1">
-                <div className="font-semibold text-cyan-100">{selectedOutfitDef.tagline}</div>
-                <div className="text-[10px] text-slate-400">
+              <div className="relative z-10 text-[10.5px] text-slate-200 leading-snug border-t border-white/10 pt-2 space-y-1">
+                <div className="font-semibold text-amber-100">{selectedOutfitDef.tagline}</div>
+                <div className="text-[10px] text-slate-300">
                   Incluye: {outfitLayers.join(' · ')}
                 </div>
               </div>
@@ -815,10 +900,10 @@ export const CharacterCreationModal: React.FC<CharacterCreationModalProps> = ({
           <div className="lg:col-span-6 flex flex-col justify-between gap-4">
             <div>
               <div className="flex items-center justify-between gap-2 mb-2.5">
-                <span className="text-xs font-extrabold text-cyan-300 uppercase tracking-wider">
+                <span className="text-xs font-extrabold text-amber-300 uppercase tracking-wider">
                   Elige tu Pokémon Inicial · Nv. 5
                 </span>
-                <span className="text-[11px] text-amber-300 font-semibold flex items-center gap-1">
+                <span className="text-[11px] text-emerald-300 font-semibold flex items-center gap-1">
                   <Sparkles className="w-3.5 h-3.5" />
                   <span>Rareza aleatoria al iniciar</span>
                 </span>
@@ -832,6 +917,24 @@ export const CharacterCreationModal: React.FC<CharacterCreationModalProps> = ({
                   const mainEl = sp.elements[0];
                   const elStyle = ELEMENT_COLORS[mainEl];
                   const firstSkill = sp.skills[0];
+                  const starterSceneUrl =
+                    slug === 'bulbasaur'
+                      ? BIOME_FRONT_BANNERS.meadow
+                      : slug === 'charmander'
+                        ? BIOME_FRONT_BANNERS.volcanic
+                        : BIOME_FRONT_BANNERS.water;
+                  const starterCardTone =
+                    slug === 'bulbasaur'
+                      ? selected
+                        ? 'bg-emerald-950/70 border-emerald-400 ring-1 ring-emerald-300 shadow-[0_0_22px_rgba(16,185,129,0.28)]'
+                        : 'bg-[#121d1a] border-emerald-500/35 hover:border-emerald-400'
+                      : slug === 'charmander'
+                        ? selected
+                          ? 'bg-orange-950/70 border-amber-400 ring-1 ring-amber-300 shadow-[0_0_22px_rgba(251,146,60,0.28)]'
+                          : 'bg-[#1f1614] border-orange-500/35 hover:border-amber-400'
+                        : selected
+                          ? 'bg-sky-950/75 border-cyan-300 ring-1 ring-cyan-300 shadow-[0_0_22px_rgba(56,189,248,0.28)]'
+                          : 'bg-[#111c24] border-sky-500/35 hover:border-cyan-400';
 
                   return (
                     <button
@@ -839,13 +942,11 @@ export const CharacterCreationModal: React.FC<CharacterCreationModalProps> = ({
                       type="button"
                       onClick={() => setStarterSlug(slug)}
                       className={`p-3.5 rounded-xl border-2 text-left flex flex-col justify-between gap-2.5 cursor-pointer transition-all ${
-                        selected
-                          ? 'bg-sky-900/65 border-amber-400 ring-1 ring-amber-400 -translate-y-0.5 shadow-[0_0_20px_rgba(251,191,36,0.24)]'
-                          : 'bg-[#091f3d] border-cyan-500/30 hover:border-cyan-300'
-                      }`}
+                        selected ? '-translate-y-0.5' : ''
+                      } ${starterCardTone}`}
                     >
                       <div className="flex items-center justify-between gap-2 w-full">
-                        <span className="font-mono-num px-1.5 py-0.5 rounded bg-slate-950/80 border border-cyan-500/35 text-[11px] font-extrabold text-cyan-300 shrink-0">
+                        <span className="font-mono-num px-1.5 py-0.5 rounded bg-slate-950/85 border border-white/15 text-[11px] font-extrabold text-amber-200 shrink-0">
                           {sp.dexNum}
                         </span>
                         <span className="font-mono-num text-[10.5px] font-bold text-amber-300 shrink-0">
@@ -853,10 +954,20 @@ export const CharacterCreationModal: React.FC<CharacterCreationModalProps> = ({
                         </span>
                       </div>
 
-                      <div className="h-24 w-full rounded-lg bg-slate-950/80 border border-white/10 flex items-center justify-center relative overflow-hidden">
+                      <div className="h-26 w-full rounded-lg bg-slate-950/90 border border-white/15 flex items-center justify-center relative overflow-hidden">
+                        <img
+                          src={starterSceneUrl}
+                          alt={`Hábitat ${sp.name}`}
+                          referrerPolicy="no-referrer"
+                          className="absolute inset-0 w-full h-full object-cover object-center select-none pointer-events-none"
+                        />
+                        <div
+                          aria-hidden="true"
+                          className="absolute inset-0 bg-gradient-to-t from-slate-950/70 via-slate-950/15 to-slate-950/25"
+                        />
                         {selected && (
                           <div
-                            className="absolute inset-0 opacity-25"
+                            className="absolute inset-0 opacity-35"
                             style={{
                               background: `radial-gradient(circle at 50% 60%, ${starterAccent.hex}, transparent 72%)`,
                             }}
@@ -865,7 +976,7 @@ export const CharacterCreationModal: React.FC<CharacterCreationModalProps> = ({
                         <img
                           src={getPokemonAnimUrl(slug, false)}
                           alt={sp.name}
-                          className="relative z-10 w-20 h-20 object-contain pixelated"
+                          className="relative z-10 w-20 h-20 object-contain pixelated drop-shadow-[0_6px_10px_rgba(0,0,0,0.85)]"
                         />
                       </div>
 
@@ -877,7 +988,7 @@ export const CharacterCreationModal: React.FC<CharacterCreationModalProps> = ({
                           {sp.elements.join(' · ')}
                         </div>
                         {firstSkill && (
-                          <div className="text-[10.5px] text-cyan-200/85 truncate mt-0.5">
+                          <div className="text-[10.5px] text-slate-200/85 truncate mt-0.5">
                             Técnica: {firstSkill.name}
                           </div>
                         )}
@@ -894,30 +1005,60 @@ export const CharacterCreationModal: React.FC<CharacterCreationModalProps> = ({
               </div>
             </div>
 
-            {/* Villa Brisa Arrival & Idle Gameplay Tips */}
-            <div className="p-4 sm:p-5 rounded-xl bg-[#091e3a] border border-cyan-500/40 space-y-3">
-              <div className="flex items-center gap-2.5 text-sm font-extrabold text-amber-300 uppercase tracking-wider">
-                <Compass className="w-4.5 h-4.5 text-cyan-300 shrink-0" />
-                <span>Guía de Recibimiento · Villa Brisa</span>
+            {/* Villa Brisa Arrival & Idle Gameplay Tips with Crisp Large 2D Pixel-Art Icons */}
+            <div className="relative rounded-xl bg-[#141c22] border border-amber-400/40 overflow-hidden">
+              {/* Scenic Villa Brisa Winter Banner Header */}
+              <div className="relative px-4 py-2.5 border-b border-amber-400/30 flex items-center gap-3 overflow-hidden">
+                <img
+                  src={BIOME_FRONT_BANNERS.village}
+                  alt="Villa Brisa"
+                  referrerPolicy="no-referrer"
+                  className="pointer-events-none absolute inset-0 w-full h-full object-cover opacity-35 select-none"
+                />
+                <div
+                  aria-hidden="true"
+                  className="pointer-events-none absolute inset-0 bg-gradient-to-r from-[#0f171f]/95 via-[#132028]/80 to-[#141c22]/90"
+                />
+                <div className="relative z-10 w-12 h-12 rounded-xl bg-slate-950/85 border border-amber-300/60 flex items-center justify-center shrink-0 shadow-[0_4px_12px_rgba(0,0,0,0.45)]">
+                  <PixelCompassIcon className="w-10 h-10" />
+                </div>
+                <div className="relative z-10">
+                  <div className="text-sm font-display font-black text-amber-300 uppercase tracking-wider leading-tight">
+                    Guía de Recibimiento · Villa Brisa
+                  </div>
+                  <div className="text-[11px] font-semibold text-emerald-200/90">
+                    Tu punto de partida seguro con eventos navideños activos
+                  </div>
+                </div>
               </div>
 
-              <div className="space-y-2 text-[13px] sm:text-sm text-slate-100 leading-relaxed">
-                <div className="flex items-start gap-2.5">
-                  <Footprints className="w-4 h-4 text-emerald-300 shrink-0 mt-1" />
+              <div className="p-4 space-y-3 text-[13px] sm:text-sm text-slate-100 leading-relaxed">
+                <div className="flex items-start gap-3">
+                  <div className="w-12 h-12 rounded-xl bg-rose-950/60 border border-rose-400/45 flex items-center justify-center shrink-0">
+                    <PixelHealingCenterIcon className="w-10 h-10" />
+                  </div>
                   <span>
                     <strong className="text-white">Punto de llegada:</strong> Centro de Curación de Villa Brisa (Zona Segura). Tu atuendo inicial elegido queda desbloqueado desde el primer minuto.
                   </span>
                 </div>
-                <div className="flex items-start gap-2.5">
-                  <Sparkles className="w-4 h-4 text-amber-300 shrink-0 mt-1" />
+
+                <div className="flex items-start gap-3">
+                  <div className="w-12 h-12 rounded-xl bg-emerald-950/60 border border-emerald-400/45 flex items-center justify-center shrink-0">
+                    <PixelAutoHuntIcon className="w-10 h-10" />
+                  </div>
                   <span>
-                    <strong className="text-white">Tip de progreso:</strong> Activa el <strong className="text-cyan-200">Ayudante Auto-Hunt</strong> al entrar a una ruta de caza para combatir, usar pociones y capturar Pokémon automáticamente.
+                    <strong className="text-white">Tip de progreso:</strong> Activa el <strong className="text-amber-200">Ayudante Auto-Hunt</strong> al entrar a una ruta de caza para combatir, usar pociones y capturar Pokémon automáticamente.
                   </span>
                 </div>
-              </div>
 
-              <div className="pt-2 border-t border-white/10 text-xs sm:text-[13px] text-slate-200/95 leading-relaxed">
-                Tu inicial recibe al entrar una rareza aleatoria (Normal, Raro, Épico o Legendario; nunca Shiny). Más atuendos especiales —incluyendo Armada, Doctor y Luchador— te esperan en el Vestidor.
+                <div className="pt-2.5 border-t border-white/10 flex items-start gap-3 text-xs sm:text-[13px] text-slate-200/95">
+                  <div className="w-12 h-12 rounded-xl bg-amber-950/60 border border-amber-400/45 flex items-center justify-center shrink-0">
+                    <PixelMysteryRewardIcon className="w-10 h-10" />
+                  </div>
+                  <span>
+                    Tu inicial recibe al entrar una <strong className="text-amber-200">rareza aleatoria</strong> (Normal, Raro, Épico o Legendario; nunca Shiny). Más atuendos especiales —incluyendo Armada, Doctor y Luchador— te esperan en el Vestidor.
+                  </span>
+                </div>
               </div>
             </div>
 

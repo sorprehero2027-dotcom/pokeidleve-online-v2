@@ -92,6 +92,9 @@ function resolveHuntDropIcon(entry: HuntSessionDropEntry, assets: LoadedGameAsse
   if (entry.kind === 'candy') {
     return (entry.element && assets.candyUrls?.[entry.element]) || assets.dockIconUrls.bag;
   }
+  if (entry.kind === 'santa_candy') {
+    return assets.propUrls.santa_claus ?? assets.dockIconUrls.bag;
+  }
   if (entry.kind === 'berry') {
     return assets.berryUrls?.[entry.id as BerryId] || assets.dockIconUrls.bag;
   }
@@ -382,20 +385,19 @@ export const HudOverlay: React.FC<HudOverlayProps> = ({
           ctx.fillRect(rx, ry, rw, rh);
         }
 
-        // Subtle radar grid overlay (tactical 4x4 lines)
-        ctx.strokeStyle = 'rgba(226, 232, 240, 0.08)';
-        ctx.lineWidth = 0.75;
-        for (let i = 1; i <= 3; i++) {
-          const gPos = (size / 4) * i;
-          ctx.beginPath();
-          ctx.moveTo(gPos, 0);
-          ctx.lineTo(gPos, size);
-          ctx.stroke();
-          ctx.beginPath();
-          ctx.moveTo(0, gPos);
-          ctx.lineTo(size, gPos);
-          ctx.stroke();
-        }
+        // Subtle soft depth vignette around map borders (no repetitive grid lines)
+        const miniVignette = ctx.createRadialGradient(
+          size * 0.5,
+          size * 0.5,
+          size * 0.25,
+          size * 0.5,
+          size * 0.5,
+          size * 0.72
+        );
+        miniVignette.addColorStop(0, 'rgba(255, 255, 255, 0.04)');
+        miniVignette.addColorStop(1, 'rgba(2, 6, 23, 0.26)');
+        ctx.fillStyle = miniVignette;
+        ctx.fillRect(0, 0, size, size);
 
         // Roads & Plazas with subtle border & center path
         for (const rd of zone.roads) {
@@ -1197,18 +1199,111 @@ export const HudOverlay: React.FC<HudOverlayProps> = ({
         <div className="flex flex-col items-end gap-2">
           <div className="flex items-start gap-2">
             <div className="pointer-events-auto flex flex-col items-end gap-1.5 pt-1">
-              <div className="grid grid-cols-4 gap-1.5">
-                <button
-                  onClick={() => onOpenModal('wardrobe')}
-                  className="w-9 h-9 rounded-xl hud-panel border-amber-400/50 hover:border-amber-300 flex items-center justify-center p-1 hover:scale-105 transition-transform cursor-pointer"
-                  title={tr(lang, 'Tienda VIP')}
+              <button
+                type="button"
+                onClick={() => onOpenModal('wardrobe')}
+                title={tr(lang, 'Tienda VIP')}
+                className="vip-shop-mini-aura group relative flex items-center gap-2 w-[142px] h-[40px] px-2.5 rounded-lg border-[1.5px] border-amber-400/85 bg-gradient-to-r from-[#1c1306]/96 via-[#23121d]/96 to-[#140e24]/96 overflow-hidden hover:scale-[1.03] active:scale-[0.98] transition-transform cursor-pointer"
+              >
+                {/* Delicate inner mini-aura radial sheen solely for Tienda VIP */}
+                <span
+                  aria-hidden="true"
+                  className="pointer-events-none absolute -left-3 -top-3 w-16 h-16 rounded-full bg-radial from-amber-300/25 via-pink-400/10 to-transparent blur-[2px]"
+                />
+                <span
+                  aria-hidden="true"
+                  className="pointer-events-none absolute inset-x-1.5 top-[1px] h-[1px] bg-gradient-to-r from-transparent via-amber-200/70 to-transparent"
+                />
+                <span
+                  aria-hidden="true"
+                  className="pointer-events-none absolute inset-x-2 bottom-[1px] h-[1px] bg-gradient-to-r from-transparent via-pink-300/45 to-transparent"
+                />
+
+                {/* Super detailed Tienda VIP crest logo (royal crown + faceted pink gem + filigree) */}
+                <svg
+                  viewBox="0 0 36 36"
+                  className="relative z-10 w-8 h-8 shrink-0 drop-shadow-[0_2px_6px_rgba(251,191,36,0.55)] group-hover:scale-105 transition-transform"
+                  aria-hidden="true"
                 >
-                  <img
-                    src={assets.hudMenuIconUrls.wardrobe}
-                    alt={tr(lang, 'Tienda VIP')}
-                    className="w-full h-full object-contain drop-shadow"
+                  <defs>
+                    <linearGradient id="vipShopGold" x1="0%" y1="0%" x2="100%" y2="100%">
+                      <stop offset="0%" stopColor="#fef9c3" />
+                      <stop offset="45%" stopColor="#facc15" />
+                      <stop offset="100%" stopColor="#b45309" />
+                    </linearGradient>
+                    <linearGradient id="vipShopGem" x1="0%" y1="0%" x2="100%" y2="100%">
+                      <stop offset="0%" stopColor="#fbcfe8" />
+                      <stop offset="45%" stopColor="#f43f5e" />
+                      <stop offset="100%" stopColor="#9d174d" />
+                    </linearGradient>
+                    <linearGradient id="vipShopPlate" x1="0%" y1="0%" x2="0%" y2="100%">
+                      <stop offset="0%" stopColor="#2a190a" />
+                      <stop offset="100%" stopColor="#12091c" />
+                    </linearGradient>
+                  </defs>
+
+                  {/* Ornate octagonal crest shield */}
+                  <polygon
+                    points="18,2 30,7 34,19 28,31 18,34 8,31 2,19 6,7"
+                    fill="url(#vipShopPlate)"
+                    stroke="url(#vipShopGold)"
+                    strokeWidth="1.6"
                   />
-                </button>
+                  <polygon
+                    points="18,4.6 28,8.6 31.2,18.8 26.2,29 18,31.4 9.8,29 4.8,18.8 8,8.6"
+                    fill="none"
+                    stroke="#fde68a"
+                    strokeOpacity="0.4"
+                    strokeWidth="0.7"
+                  />
+
+                  {/* Royal 3-peak crown */}
+                  <path
+                    d="M10.5 14.5 L9.5 8.5 L14.2 11.8 L18 6.8 L21.8 11.8 L26.5 8.5 L25.5 14.5 Z"
+                    fill="url(#vipShopGold)"
+                    stroke="#451a03"
+                    strokeWidth="0.9"
+                    strokeLinejoin="round"
+                  />
+                  <rect x="10.2" y="14.2" width="15.6" height="2.4" rx="1" fill="#f59e0b" stroke="#451a03" strokeWidth="0.7" />
+                  <circle cx="9.5" cy="8.2" r="1.2" fill="#fef08a" />
+                  <circle cx="18" cy="6.4" r="1.4" fill="#38bdf8" stroke="#fef08a" strokeWidth="0.5" />
+                  <circle cx="26.5" cy="8.2" r="1.2" fill="#fef08a" />
+                  <circle cx="14.5" cy="15.4" r="0.8" fill="#ef4444" />
+                  <circle cx="18" cy="15.4" r="0.9" fill="#fde047" />
+                  <circle cx="21.5" cy="15.4" r="0.8" fill="#ef4444" />
+
+                  {/* Faceted pink royal diamond centerpiece */}
+                  <polygon
+                    points="18,17.5 25.5,22 18,29.5 10.5,22"
+                    fill="url(#vipShopGem)"
+                    stroke="#fef08a"
+                    strokeWidth="1"
+                  />
+                  <polygon points="18,17.5 22,22 18,24 14,22" fill="#fce7f3" fillOpacity="0.72" />
+                  <polygon points="14,22 18,24 18,29.5 10.5,22" fill="#be185d" fillOpacity="0.55" />
+                  <polygon points="22,22 25.5,22 18,29.5 18,24" fill="#db2777" fillOpacity="0.45" />
+
+                  {/* Crisp micro sparkles */}
+                  <path d="M5.5 10.5 L6.1 12 L7.6 12.6 L6.1 13.2 L5.5 14.7 L4.9 13.2 L3.4 12.6 L4.9 12 Z" fill="#fef08a" />
+                  <path d="M30.5 22.5 L31 23.7 L32.2 24.2 L31 24.7 L30.5 25.9 L30 24.7 L28.8 24.2 L30 23.7 Z" fill="#fbcfe8" />
+                </svg>
+
+                {/* Detailed metallic TIENDA VIP typography */}
+                <div className="relative z-10 flex flex-col items-start justify-center leading-none min-w-0 flex-1">
+                  <span className="text-[8.5px] font-black uppercase tracking-[0.23em] text-amber-100/95 drop-shadow-[0_1px_2px_rgba(0,0,0,0.95)]">
+                    TIENDA
+                  </span>
+                  <div className="mt-0.5 flex items-center gap-1">
+                    <span className="font-display text-[13.5px] font-black uppercase tracking-[0.14em] bg-gradient-to-b from-[#fffbeb] via-[#fde047] to-[#f59e0b] bg-clip-text text-transparent drop-shadow-[0_1px_2px_rgba(0,0,0,0.95)]">
+                      VIP
+                    </span>
+                    <span className="h-[5px] w-[5px] rotate-45 bg-gradient-to-br from-pink-200 to-rose-500 border border-amber-200/80 shadow-[0_0_5px_rgba(244,114,182,0.85)]" />
+                  </div>
+                </div>
+              </button>
+
+              <div className="grid grid-cols-3 gap-1.5">
                 <button
                   onClick={() => onOpenModal('settings')}
                   className="w-9 h-9 rounded-xl hud-panel border-cyan-400/45 hover:border-cyan-300 flex items-center justify-center p-1 hover:scale-105 transition-transform cursor-pointer"
@@ -1242,7 +1337,6 @@ export const HudOverlay: React.FC<HudOverlayProps> = ({
                     className="w-full h-full object-contain drop-shadow"
                   />
                 </button>
-                <span aria-hidden="true" />
                 <button
                   onClick={() => (onOpenWiki ? onOpenWiki() : onOpenModal('wiki'))}
                   className="w-9 h-9 rounded-xl hud-panel border-emerald-400/60 hover:border-emerald-300 flex items-center justify-center p-1 hover:scale-105 transition-transform cursor-pointer shadow-[0_0_10px_rgba(16,185,129,0.25)]"
@@ -1423,10 +1517,10 @@ export const HudOverlay: React.FC<HudOverlayProps> = ({
 
           <div className="pointer-events-auto flex flex-col items-end gap-1.5 pr-1">
             <div className="text-right">
-              <div className="font-display font-bold text-xs tracking-wider text-white drop-shadow">
+              <div className="font-display font-extrabold text-[13px] tracking-wider text-white text-outline-black">
                 {zone.name}
               </div>
-              <div className="text-[11px] text-slate-300">
+              <div className="text-[11.5px] font-bold text-slate-100 text-outline-black">
                 {zone.tierLabel} ·{' '}
                 {zone.isSafeHub
                   ? tr(lang, 'Centro y Tienda', 'Centro e Loja')
@@ -1460,19 +1554,21 @@ export const HudOverlay: React.FC<HudOverlayProps> = ({
 
             <button
               onClick={() => onOpenModal('compete')}
-              className="flex items-center gap-2 mt-0.5 text-right cursor-pointer group"
+              className="flex items-center gap-2.5 mt-0.5 text-right cursor-pointer group"
             >
               <div>
-                <div className="text-[10px] font-bold tracking-wider text-amber-300">
+                <div className="text-[11px] font-extrabold tracking-wider text-amber-300 text-outline-black">
                   LIGA POKEIDLEVE
                 </div>
-                <div className="text-[11px] font-semibold text-white">Abierto · Compite</div>
+                <div className="text-[11.5px] font-bold text-white text-outline-black">
+                  Abierto · Compite
+                </div>
               </div>
-              <div className="w-10 h-10 rounded-full hud-panel border-amber-400/80 flex items-center justify-center p-1 overflow-hidden group-hover:scale-105 transition-transform shadow-[0_0_12px_rgba(251,191,36,0.35)]">
+              <div className="w-14 h-14 rounded-full hud-panel border-2 border-amber-400/90 flex items-center justify-center p-0.5 overflow-hidden group-hover:scale-105 transition-transform shadow-[0_0_16px_rgba(251,191,36,0.45)] shrink-0">
                 <img
                   src={assets.dockIconUrls.league_hud}
                   alt="Liga PokeIdleVe"
-                  className="w-full h-full object-contain drop-shadow"
+                  className="w-full h-full object-contain scale-115 drop-shadow-[0_2px_4px_rgba(0,0,0,0.65)]"
                 />
               </div>
             </button>

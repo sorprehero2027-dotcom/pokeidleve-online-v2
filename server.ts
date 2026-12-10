@@ -21,6 +21,8 @@ interface PlayerPresence {
   isMoving: boolean;
   companionSlug: string | null;
   companionShiny: boolean;
+  mountId?: string;
+  mountColor?: string;
   speechText?: string;
   speechUntil?: number;
   accountKey?: string;
@@ -1400,6 +1402,11 @@ async function startServer() {
             isMoving: Boolean(p.isMoving),
             companionSlug: typeof p.companionSlug === 'string' ? p.companionSlug : null,
             companionShiny: Boolean(p.companionShiny),
+            mountId: p.mountId === 'holiday_convertible' ? 'holiday_convertible' : 'none',
+            mountColor:
+              p.mountColor === 'blue' || p.mountColor === 'white' || p.mountColor === 'green'
+                ? p.mountColor
+                : 'red',
             speechText: typeof p.speechText === 'string' ? p.speechText.slice(0, 90) : undefined,
             speechUntil: typeof p.speechUntil === 'number' ? p.speechUntil : undefined,
             accountKey: typeof p.accountKey === 'string' ? p.accountKey.slice(0, 64).toLowerCase() : undefined,

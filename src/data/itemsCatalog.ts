@@ -4,6 +4,7 @@ import {
   BerryId,
   BoostItemId,
   BoostKind,
+  CarColorId,
   ClanDef,
   ClanEmblemId,
   ClanMember,
@@ -21,6 +22,8 @@ import {
   ProfessionMissionDef,
   RarityTier,
   ReviveKind,
+  SantaCandyKind,
+  SantaEventProgressState,
   SeasonId,
   StatusAilment,
   StatusHealKind,
@@ -1149,6 +1152,25 @@ export const OUTFIT_CATALOG: OutfitDef[] = [
       'Top: Top deportivo marcial grafito y carmesí de alta movilidad',
       'Puños: Vendajes de entrenamiento en antebrazos y puños libres',
       'Combate: Pantalón ancho de combate con cinta roja y dorada',
+    ],
+  },
+  {
+    id: 'santa_noel',
+    maleName: 'Traje Navideño de Santa',
+    femaleName: 'Traje Navideño de Noel',
+    tagline: 'Abrigo de terciopelo rojo carmesí con cuello nevado, cinturón áureo y gorro festivo de Navidad.',
+    gemCost: 35,
+    accentHex: '#ef4444',
+    badgeClass: 'bg-rose-950 border-rose-400 text-rose-100',
+    layersMale: [
+      'Gorro: Gorro navideño rojo con borde blanco afelpado y pompón',
+      'Abrigo: Casaca roja de Santa con cuello de piel blanca y cinturón dorado',
+      'Botas: Botas invernales oscuras con puños nevados',
+    ],
+    layersFemale: [
+      'Gorro: Gorro navideño rojo con ribete blanco suave y pompón',
+      'Abrigo: Vestido y abrigo carmesí de Noel con cuello nevado y hebilla de oro',
+      'Botas: Botas invernales oscuras con detalle navideño',
     ],
   },
 ];
@@ -2679,4 +2701,225 @@ export function selectHuntTmDrop(
 
   return pool[Math.floor(rng() * pool.length)] ?? null;
 }
+
+export interface CarMountColorDef {
+  id: CarColorId;
+  name: string;
+  primaryHex: string;
+  darkHex: string;
+  highlightHex: string;
+  stripeHex: string;
+  swatchClass: string;
+}
+
+export const CAR_MOUNT_COLORS: CarMountColorDef[] = [
+  {
+    id: 'red',
+    name: 'Rojo Navidad',
+    primaryHex: '#dc2626',
+    darkHex: '#7f1d1d',
+    highlightHex: '#fca5a5',
+    stripeHex: '#fde047',
+    swatchClass: 'bg-gradient-to-br from-red-500 to-rose-700 border-amber-300',
+  },
+  {
+    id: 'blue',
+    name: 'Azul Zafiro',
+    primaryHex: '#0284c7',
+    darkHex: '#0c4a6e',
+    highlightHex: '#7dd3fc',
+    stripeHex: '#e0f2fe',
+    swatchClass: 'bg-gradient-to-br from-sky-400 to-blue-700 border-cyan-200',
+  },
+  {
+    id: 'white',
+    name: 'Blanco Polar',
+    primaryHex: '#f1f5f9',
+    darkHex: '#94a3b8',
+    highlightHex: '#ffffff',
+    stripeHex: '#ef4444',
+    swatchClass: 'bg-gradient-to-br from-white to-slate-300 border-rose-300',
+  },
+  {
+    id: 'green',
+    name: 'Verde Pino',
+    primaryHex: '#16a34a',
+    darkHex: '#14532d',
+    highlightHex: '#86efac',
+    stripeHex: '#fde047',
+    swatchClass: 'bg-gradient-to-br from-emerald-400 to-green-700 border-amber-300',
+  },
+];
+
+export interface SantaCandyDef {
+  id: SantaCandyKind;
+  name: string;
+  stolenByType: ElementType;
+  accentHex: string;
+  dropRateLabel: string;
+  dropChance: number;
+  zoneHint: string;
+  lore: string;
+}
+
+export const SANTA_CANDY_DEFS: Record<SantaCandyKind, SantaCandyDef> = {
+  candy_mint: {
+    id: 'candy_mint',
+    name: 'Bastón de Menta Esmeralda',
+    stolenByType: 'PLANTA',
+    accentHex: '#34d399',
+    dropRateLabel: 'Drop ~14% (farmeable)',
+    dropChance: 0.14,
+    zoneHint: 'Praderas y Bosques (Kanto, Johto o Hoenn)',
+    lore: 'Los Pokémon de tipo Planta escondieron estos bastones entre las copas de los árboles nevados.',
+  },
+  candy_star: {
+    id: 'candy_star',
+    name: 'Caramelo Estrella Voltio',
+    stolenByType: 'ELÉCTRICO',
+    accentHex: '#facc15',
+    dropRateLabel: 'Drop ~11% (farmeable)',
+    dropChance: 0.11,
+    zoneHint: 'Centrales Eléctricas y Llanuras de Voltaje',
+    lore: 'Atrapas chispas doradas: los Pokémon Eléctricos se los llevaron para recargar sus baterías.',
+  },
+  candy_ruby: {
+    id: 'candy_ruby',
+    name: 'Dulce Rubí Polar',
+    stolenByType: 'HIELO',
+    accentHex: '#38bdf8',
+    dropRateLabel: 'Drop ~7% (zona alta difícil)',
+    dropChance: 0.07,
+    zoneHint: 'Gruta Helada (Nv.60+), Glaciar Ártico (Nv.92+) y Abismo Glacial',
+    lore: 'El botín más custodiado por Pokémon de Hielo en las cumbres heladas de alto nivel.',
+  },
+};
+
+export interface SantaPhaseRewardDef {
+  gold: number;
+  gems: number;
+  balls: Partial<Record<BallKind, number>>;
+  heldItemId: HeldItemId;
+  boostId: BoostItemId;
+  unlocksCarMount?: boolean;
+}
+
+export interface SantaEventPhaseDef {
+  phase: 1 | 2 | 3;
+  title: string;
+  subtitle: string;
+  candyId: SantaCandyKind;
+  requiredCount: number;
+  targetElement: ElementType;
+  difficultyLabel: string;
+  rewards: SantaPhaseRewardDef;
+}
+
+export const SANTA_EVENT_PHASES: SantaEventPhaseDef[] = [
+  {
+    phase: 1,
+    title: 'Fase 1 · Travesura en la Arboleda',
+    subtitle: 'Recupera 2 bastones de menta derrotando Pokémon salvajes de tipo Planta.',
+    candyId: 'candy_mint',
+    requiredCount: 2,
+    targetElement: 'PLANTA',
+    difficultyLabel: 'Acceso Temprano / Medio',
+    rewards: {
+      gold: 18000,
+      gems: 5,
+      balls: { great: 25, ultra: 10 },
+      heldItemId: 'item_leftovers',
+      boostId: 'boost_poke_exp_1h',
+    },
+  },
+  {
+    phase: 2,
+    title: 'Fase 2 · Chispa Fugitiva',
+    subtitle: 'Recupera 2 caramelos estrella derrotando Pokémon salvajes de tipo Eléctrico.',
+    candyId: 'candy_star',
+    requiredCount: 2,
+    targetElement: 'ELÉCTRICO',
+    difficultyLabel: 'Nivel Intermedio',
+    rewards: {
+      gold: 35000,
+      gems: 8,
+      balls: { ultra: 20, premier: 12 },
+      heldItemId: 'item_choice_band',
+      boostId: 'boost_capture_40_1h',
+    },
+  },
+  {
+    phase: 3,
+    title: 'Fase 3 · Asalto en el Glaciar',
+    subtitle: 'Recupera 3 dulces rubí polar de Pokémon de tipo Hielo en zonas heladas de alto nivel.',
+    candyId: 'candy_ruby',
+    requiredCount: 3,
+    targetElement: 'HIELO',
+    difficultyLabel: 'Zona Alta · Desafío Polar',
+    rewards: {
+      gold: 75000,
+      gems: 15,
+      balls: { ultra: 30, premier: 18, master: 3 },
+      heldItemId: 'item_expert_belt',
+      boostId: 'boost_shiny_40_1h',
+      unlocksCarMount: true,
+    },
+  },
+];
+
+export function createDefaultSantaEventState(): SantaEventProgressState {
+  return {
+    candies: {
+      candy_mint: 0,
+      candy_star: 0,
+      candy_ruby: 0,
+    },
+    claimedPhases: [],
+  };
+}
+
+export function normalizeSantaEventState(
+  raw?: Partial<SantaEventProgressState>
+): SantaEventProgressState {
+  const c = raw?.candies;
+  const claimed = Array.isArray(raw?.claimedPhases)
+    ? Array.from(
+        new Set(
+          raw!.claimedPhases.filter(
+            (p): p is number => typeof p === 'number' && (p === 1 || p === 2 || p === 3)
+          )
+        )
+      ).sort((a, b) => a - b)
+    : [];
+  return {
+    candies: {
+      candy_mint: Math.max(0, Math.min(2, Math.floor(c?.candy_mint ?? 0))),
+      candy_star: Math.max(0, Math.min(2, Math.floor(c?.candy_star ?? 0))),
+      candy_ruby: Math.max(0, Math.min(3, Math.floor(c?.candy_ruby ?? 0))),
+    },
+    claimedPhases: claimed,
+    completedAt: typeof raw?.completedAt === 'number' ? raw.completedAt : undefined,
+  };
+}
+
+export function rollSantaCandyDrop(
+  elements: ElementType[],
+  santaState: SantaEventProgressState,
+  isShiny: boolean,
+  rng: () => number = Math.random
+): SantaCandyKind | null {
+  for (const phase of SANTA_EVENT_PHASES) {
+    if (santaState.claimedPhases.includes(phase.phase)) continue;
+    const current = santaState.candies[phase.candyId] ?? 0;
+    if (current >= phase.requiredCount) continue;
+    if (!elements.includes(phase.targetElement)) continue;
+    const def = SANTA_CANDY_DEFS[phase.candyId];
+    const chance = def.dropChance * (isShiny ? 1.45 : 1);
+    if (rng() < chance) {
+      return phase.candyId;
+    }
+  }
+  return null;
+}
+
 

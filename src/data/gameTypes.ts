@@ -40,7 +40,18 @@ export type TrainerOutfitId =
   | 'sailor'
   | 'armada'
   | 'doctor'
-  | 'brawler';
+  | 'brawler'
+  | 'santa_noel';
+
+export type MountId = 'none' | 'holiday_convertible';
+export type CarColorId = 'red' | 'blue' | 'white' | 'green';
+export type SantaCandyKind = 'candy_mint' | 'candy_star' | 'candy_ruby';
+
+export interface SantaEventProgressState {
+  candies: Record<SantaCandyKind, number>;
+  claimedPhases: number[];
+  completedAt?: number;
+}
 
 export type HeroBannerId =
   | 'default'
@@ -245,7 +256,17 @@ export interface HuntSessionDropEntry {
   id: string;
   label: string;
   count: number;
-  kind: 'ball' | 'potion' | 'stone' | 'essence' | 'tm' | 'key' | 'candy' | 'berry' | 'material';
+  kind:
+    | 'ball'
+    | 'potion'
+    | 'stone'
+    | 'essence'
+    | 'tm'
+    | 'key'
+    | 'candy'
+    | 'berry'
+    | 'material'
+    | 'santa_candy';
   element?: ElementType;
 }
 
@@ -906,6 +927,8 @@ export interface RemotePlayerPresence {
   isMoving: boolean;
   companionSlug: string | null;
   companionShiny: boolean;
+  mountId?: MountId;
+  mountColor?: CarColorId;
   speechText?: string;
   speechUntil?: number;
   updatedAt: number;

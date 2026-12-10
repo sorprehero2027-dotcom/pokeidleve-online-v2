@@ -23,15 +23,20 @@ import {
 import { HelperConfig, InventoryState, WildMonsterEntity } from '../src/data/gameTypes';
 import {
   AURA_CATALOG,
+  CAR_MOUNT_COLORS,
+  createDefaultSantaEventState,
   HELD_ITEM_ORDER,
   HELD_ITEMS_CATALOG,
   HUD_BANNER_CATALOG,
+  normalizeSantaEventState,
   OUTFIT_CATALOG,
   PROFESSION_CRAFT_DURATION_MS,
   PROFESSION_MIN_TRAINER_LEVEL,
   PROFESSION_MISSIONS,
   rollProfessionMaterialDrop,
   rollRandomWelcomeHeldItem,
+  rollSantaCandyDrop,
+  SANTA_EVENT_PHASES,
 } from '../src/data/itemsCatalog';
 
 function makeTestInventory(overrides: Partial<InventoryState> = {}): InventoryState {
@@ -566,6 +571,52 @@ test('updated Pink Gem catalog prices match balanced store and wardrobe tiers', 
     assert.equal(HELD_ITEMS_CATALOG[heldId].gemCost, 12, `${heldId} should cost 12 Pink Gems`);
   }
 });
+
+test('Santa Event 3-phase candy heist, convertible car colors, and 35-gem Santa suit are properly configured', () => {
+  const santaSuit = OUTFIT_CATALOG.find((o) => o.id === 'santa_noel');
+  assert.ok(santaSuit, 'santa_noel outfit should be present in OUTFIT_CATALOG');
+  assert.equal(santaSuit.gemCost, 35, 'santa_noel should cost 35 Pink Gems');
+  assert.ok(santaSuit.layersMale.length >= 3 && santaSuit.layersFemale.length >= 3);
+
+  assert.deepEqual(
+    CAR_MOUNT_COLORS.map((c) => c.id),
+    ['red', 'blue', 'white', 'green']
+  );
+
+  assert.equal(SANTA_EVENT_PHASES.length, 3);
+  assert.deepEqual(
+    SANTA_EVENT_PHASES.map((p) => ({
+      phase: p.phase,
+      target: p.targetElement,
+      count: p.requiredCount,
+      candy: p.candyId,
+      car: Boolean(p.rewards.unlocksCarMount),
+    })),
+    [
+      { phase: 1, target: 'PLANTA', count: 2, candy: 'candy_mint', car: false },
+      { phase: 2, target: 'ELÉCTRICO', count: 2, candy: 'candy_star', car: false },
+      { phase: 3, target: 'HIELO', count: 3, candy: 'candy_ruby', car: true },
+    ]
+  );
+
+  const initial = createDefaultSantaEventState();
+  assert.equal(rollSantaCandyDrop(['PLANTA'], initial, false, () => 0.01), 'candy_mint');
+  assert.equal(rollSantaCandyDrop(['PLANTA'], initial, false, () => 0.5), null);
+  assert.equal(rollSantaCandyDrop(['FUEGO'], initial, false, () => 0.001), null);
+  assert.equal(rollSantaCandyDrop(['HIELO'], initial, true, () => 0.08), 'candy_ruby');
+  assert.equal(rollSantaCandyDrop(['HIELO'], initial, false, () => 0.08), null);
+
+  const capped = normalizeSantaEventState({
+    candies: { candy_mint: 2, candy_star: 99, candy_ruby: -4 },
+    claimedPhases: [3, 1, 1, 99],
+  });
+  assert.deepEqual(capped.candies, { candy_mint: 2, candy_star: 2, candy_ruby: 0 });
+  assert.deepEqual(capped.claimedPhases, [1, 3]);
+  assert.equal(rollSantaCandyDrop(['PLANTA'], capped, false, () => 0.001), null);
+  assert.equal(rollSantaCandyDrop(['ELÉCTRICO'], capped, false, () => 0.001), null);
+  assert.equal(rollSantaCandyDrop(['HIELO'], capped, false, () => 0.001), null);
+});
+
 
 
 

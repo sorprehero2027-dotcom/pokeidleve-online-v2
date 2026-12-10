@@ -2,6 +2,7 @@ import React, { useEffect, useRef } from 'react';
 import {
   AutoCaptureFilterConfig,
   BallThrowEffect,
+  CarColorId,
   CharacterGender,
   ClanEmblemId,
   CombatEffect,
@@ -9,6 +10,7 @@ import {
   FacingDirection,
   FloatingCombatText,
   HuntZoneDef,
+  MountId,
   RemotePlayerPresence,
   TrainerAuraId,
   TrainerOutfitId,
@@ -19,6 +21,8 @@ import {
 import { GROUND_POOL_STAMPS } from '../data/worldCollision';
 import { POKEMON_BY_SLUG, RARITY_CONFIG } from '../data/worldData';
 import { drawBallThrowVfx, drawCombatVfx, drawTrainerPowerAura } from '../engine/combatVfx';
+import { drawConvertibleCarMount } from '../engine/mountRenderer';
+import { renderArticulatedPokemonParts } from '../engine/pokemonArticulation';
 import {
   BRIDGE_SLICES,
   BUSH_SLICES,
@@ -67,6 +71,8 @@ export interface WorldCanvasProps {
   heroGender: CharacterGender;
   heroOutfit?: TrainerOutfitId;
   heroAura?: TrainerAuraId;
+  equippedMount?: MountId;
+  mountColor?: CarColorId;
   vipTier?: VipTierId | null;
   trainerSpeechRef?: React.MutableRefObject<{ text: string; until: number } | null>;
   lastHeroManualMoveAtRef?: React.MutableRefObject<number>;
@@ -279,7 +285,7 @@ function drawSeatedTrainerPose(
   ctx.fill();
 
   // 1) Upper torso + head at FULL standing 1:1 scale (no shrinking!), seated squarely at cushion level
-  const torsoFrac = 0.64;
+  const torsoFrac = 0.61;
   const srcH = Math.round(heroFrame.height * torsoFrac);
   const drawH = sh * torsoFrac;
   const torsoTopY = y - 15 - drawH + seatSway;
@@ -396,6 +402,8 @@ export const WorldCanvas: React.FC<WorldCanvasProps> = ({
   heroGender,
   heroOutfit = 'classic',
   heroAura = 'none',
+  equippedMount = 'none',
+  mountColor = 'red',
   vipTier = null,
   trainerSpeechRef,
   lastHeroManualMoveAtRef,
@@ -468,6 +476,8 @@ export const WorldCanvas: React.FC<WorldCanvasProps> = ({
     heroGender,
     heroOutfit,
     heroAura,
+    equippedMount,
+    mountColor,
     vipTier,
     trainerSpeechRef,
     lastHeroManualMoveAtRef,
@@ -503,6 +513,8 @@ export const WorldCanvas: React.FC<WorldCanvasProps> = ({
     heroGender,
     heroOutfit,
     heroAura,
+    equippedMount,
+    mountColor,
     vipTier,
     trainerSpeechRef,
     lastHeroManualMoveAtRef,
@@ -525,7 +537,10 @@ export const WorldCanvas: React.FC<WorldCanvasProps> = ({
       const ctx = off.getContext('2d')!;
       ctx.imageSmoothingEnabled = false;
 
-      // 1. Rich Biome-Matched Tiled Ground Floor
+      // 1. Seamless Mirror-Tiled Biome Ground Floor (zero square seams or checkerboard stripes)
+      ctx.fillStyle = z.groundColor;
+      ctx.fillRect(0, 0, z.worldWidth, z.worldHeight);
+
       const tileImg =
         z.biome === 'volcanic' || z.biome === 'ghost'
           ? a.groundTiles.volcanic
@@ -535,74 +550,202 @@ export const WorldCanvas: React.FC<WorldCanvasProps> = ({
               ? a.groundTiles.autumn
               : a.groundTiles.meadow;
 
-      const tileSpan = 220;
-      for (let ty = 0; ty < z.worldHeight; ty += tileSpan) {
-        for (let tx = 0; tx < z.worldWidth; tx += tileSpan) {
-          ctx.drawImage(tileImg, tx, ty, tileSpan, tileSpan);
-          const h = seededHash(tx / tileSpan, ty / tileSpan);
-          if (h > 0.72) {
-            ctx.fillStyle = z.id === 'villa_brisa' ? 'rgba(186, 230, 253, 0.09)' : 'rgba(0, 0, 0, 0.055)';
-            ctx.fillRect(tx, ty, tileSpan, tileSpan);
-          } else if (h < 0.22) {
-            ctx.fillStyle = z.id === 'villa_brisa' ? 'rgba(255, 255, 255, 0.14)' : 'rgba(255, 255, 255, 0.035)';
-            ctx.fillRect(tx, ty, tileSpan, tileSpan);
-          }
+      const tileSpan = 280;
+      ctx.save();
+      ctx.globalAlpha =
+        z.id === 'villa_brisa'
+          ? 0.32
+          : z.biome === 'psychic' || z.biome === 'ghost'
+            ? 0.36
+            : z.biome === 'water' || z.biome === 'electric'
+              ? 0.40
+              : 0.48;
+      let rowIdx = 0;
+      for (let ty = 0; ty < z.worldHeight; ty += tileSpan, rowIdx++) {
+        let colIdx = 0;
+        for (let tx = 0; tx < z.worldWidth; tx += tileSpan, colIdx++) {
+          const flipX = colIdx % 2 === 1 ? -1 : 1;
+          const flipY = rowIdx % 2 === 1 ? -1 : 1;
+          ctx.save();
+          ctx.translate(tx + tileSpan / 2, ty + tileSpan / 2);
+          ctx.scale(flipX, flipY);
+          ctx.drawImage(tileImg, -tileSpan / 2 - 1, -tileSpan / 2 - 1, tileSpan + 2, tileSpan + 2);
+          ctx.restore();
         }
       }
+      ctx.restore();
 
-      // Subtle biome color wash so water/arctic/village/electric/psychic/ghost hues stay cohesive with palettes
-      if (z.biome === 'water') {
-        ctx.fillStyle = 'rgba(14, 116, 144, 0.14)';
-        ctx.fillRect(0, 0, z.worldWidth, z.worldHeight);
-      } else if (z.biome === 'arctic') {
-        ctx.fillStyle = 'rgba(186, 230, 253, 0.14)';
-        ctx.fillRect(0, 0, z.worldWidth, z.worldHeight);
-      } else if (z.id === 'villa_brisa') {
-        ctx.fillStyle = 'rgba(224, 242, 254, 0.18)';
-        ctx.fillRect(0, 0, z.worldWidth, z.worldHeight);
-        // Sculpted gentle snowdrifts across Villa Brisa winter lawns
-        for (let dy = 60; dy < z.worldHeight - 40; dy += 110) {
-          for (let dx = 70; dx < z.worldWidth - 50; dx += 150) {
-            const h = seededHash(dx * 0.13 + 7, dy * 0.19 + 11);
-            if (h > 0.42) {
-              ctx.fillStyle = `rgba(255, 255, 255, ${(0.12 + (h - 0.42) * 0.28).toFixed(2)})`;
-              ctx.beginPath();
-              ctx.ellipse(dx + (h - 0.5) * 44, dy + (h - 0.5) * 28, 44 + h * 30, 14 + h * 10, 0, 0, Math.PI * 2);
-              ctx.fill();
-            }
-          }
+      // Organic soft radial biome terrain undulations (breaks any remaining grid repetition)
+      const blobCount = z.isSafeHub ? 22 : 42;
+      for (let b = 0; b < blobCount; b++) {
+        const bx = seededHash(b * 3.17, 1.9) * z.worldWidth;
+        const by = seededHash(4.71, b * 2.43) * z.worldHeight;
+        const br = 120 + seededHash(b * 5.1, b * 1.7) * 190;
+        const warm = seededHash(b * 2.3, 9.1) > 0.48;
+        const grad = ctx.createRadialGradient(bx, by, br * 0.12, bx, by, br);
+        if (z.id === 'villa_brisa' || z.biome === 'ice' || z.biome === 'arctic') {
+          grad.addColorStop(0, warm ? 'rgba(255, 255, 255, 0.22)' : 'rgba(186, 230, 253, 0.16)');
+          grad.addColorStop(1, 'rgba(255, 255, 255, 0)');
+        } else if (z.biome === 'volcanic') {
+          grad.addColorStop(0, warm ? 'rgba(154, 52, 18, 0.20)' : 'rgba(24, 18, 16, 0.26)');
+          grad.addColorStop(1, 'rgba(24, 18, 16, 0)');
+        } else if (z.biome === 'water') {
+          grad.addColorStop(0, warm ? 'rgba(253, 230, 138, 0.18)' : 'rgba(14, 165, 233, 0.16)');
+          grad.addColorStop(1, 'rgba(14, 165, 233, 0)');
+        } else if (z.biome === 'electric') {
+          grad.addColorStop(0, warm ? 'rgba(250, 204, 21, 0.16)' : 'rgba(22, 101, 52, 0.18)');
+          grad.addColorStop(1, 'rgba(22, 101, 52, 0)');
+        } else if (z.biome === 'autumn') {
+          grad.addColorStop(0, warm ? 'rgba(234, 88, 12, 0.17)' : 'rgba(120, 53, 15, 0.18)');
+          grad.addColorStop(1, 'rgba(120, 53, 15, 0)');
+        } else if (z.biome === 'psychic') {
+          grad.addColorStop(0, warm ? 'rgba(192, 132, 252, 0.22)' : 'rgba(88, 28, 135, 0.26)');
+          grad.addColorStop(1, 'rgba(88, 28, 135, 0)');
+        } else if (z.biome === 'ghost') {
+          grad.addColorStop(0, warm ? 'rgba(79, 70, 229, 0.20)' : 'rgba(15, 23, 42, 0.34)');
+          grad.addColorStop(1, 'rgba(15, 23, 42, 0)');
+        } else {
+          grad.addColorStop(0, warm ? 'rgba(163, 230, 53, 0.16)' : 'rgba(21, 128, 61, 0.16)');
+          grad.addColorStop(1, 'rgba(21, 128, 61, 0)');
         }
+        ctx.fillStyle = grad;
+        ctx.beginPath();
+        ctx.ellipse(bx, by, br * 1.25, br * 0.85, seededHash(b, 3) * Math.PI, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // Subtle cohesive biome tone balance & distinct ground landmarks
+      if (z.biome === 'water') {
+        ctx.fillStyle = 'rgba(14, 116, 144, 0.12)';
+        ctx.fillRect(0, 0, z.worldWidth, z.worldHeight);
+        // Sunlit coastal sandbars & shell shoals
+        for (let i = 0; i < 18; i++) {
+          const sx = 240 + seededHash(i * 4.1, 2.7) * (z.worldWidth - 480);
+          const sy = 240 + seededHash(3.3, i * 6.2) * (z.worldHeight - 480);
+          ctx.fillStyle = 'rgba(253, 230, 138, 0.16)';
+          ctx.beginPath();
+          ctx.ellipse(sx, sy, 62 + (i % 3) * 24, 28 + (i % 2) * 14, (i % 5) * 0.35, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      } else if (z.biome === 'arctic' || z.biome === 'ice') {
+        ctx.fillStyle = 'rgba(186, 230, 253, 0.12)';
+        ctx.fillRect(0, 0, z.worldWidth, z.worldHeight);
+        for (let i = 0; i < 20; i++) {
+          const sx = 200 + seededHash(i * 7.3, 1.4) * (z.worldWidth - 400);
+          const sy = 200 + seededHash(8.1, i * 3.9) * (z.worldHeight - 400);
+          ctx.fillStyle = 'rgba(240, 249, 255, 0.22)';
+          ctx.beginPath();
+          ctx.ellipse(sx, sy, 76, 18, -0.25, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      } else if (z.id === 'villa_brisa') {
+        ctx.fillStyle = 'rgba(224, 242, 254, 0.16)';
+        ctx.fillRect(0, 0, z.worldWidth, z.worldHeight);
+        for (let i = 0; i < 28; i++) {
+          const dx = 90 + seededHash(i * 3.7, 5.1) * (z.worldWidth - 180);
+          const dy = 80 + seededHash(2.9, i * 4.3) * (z.worldHeight - 160);
+          const h = seededHash(dx * 0.13, dy * 0.19);
+          ctx.fillStyle = `rgba(255, 255, 255, ${(0.16 + h * 0.16).toFixed(2)})`;
+          ctx.beginPath();
+          ctx.ellipse(dx, dy, 48 + h * 34, 15 + h * 11, (h - 0.5) * 0.4, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      } else if (z.biome === 'volcanic') {
+        // Cooled basalt rock cracks & ember glow veins
+        ctx.strokeStyle = 'rgba(249, 115, 22, 0.24)';
+        ctx.lineWidth = 2;
+        for (let i = 0; i < 16; i++) {
+          const vx = 260 + seededHash(i * 6.7, 3.1) * (z.worldWidth - 520);
+          const vy = 260 + seededHash(2.1, i * 5.9) * (z.worldHeight - 520);
+          ctx.beginPath();
+          ctx.moveTo(vx, vy);
+          ctx.lineTo(vx + 22, vy + 9);
+          ctx.lineTo(vx + 36, vy - 4);
+          ctx.stroke();
+        }
+      } else if (z.biome === 'electric') {
+        ctx.fillStyle = 'rgba(234, 179, 8, 0.10)';
+        ctx.fillRect(0, 0, z.worldWidth, z.worldHeight);
+        for (let i = 0; i < 18; i++) {
+          const ex = 260 + seededHash(i * 5.4, 2.2) * (z.worldWidth - 520);
+          const ey = 260 + seededHash(1.8, i * 7.1) * (z.worldHeight - 520);
+          ctx.fillStyle = 'rgba(250, 204, 21, 0.13)';
+          ctx.beginPath();
+          ctx.ellipse(ex, ey, 54, 22, (i % 4) * 0.4, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      } else if (z.biome === 'psychic') {
+        ctx.fillStyle = 'rgba(109, 40, 217, 0.22)';
+        ctx.fillRect(0, 0, z.worldWidth, z.worldHeight);
+        // Soft mystic starlight rings
+        for (let i = 0; i < 12; i++) {
+          const px = 320 + seededHash(i * 8.2, 1.1) * (z.worldWidth - 640);
+          const py = 300 + seededHash(6.4, i * 5.3) * (z.worldHeight - 600);
+          ctx.strokeStyle = 'rgba(216, 180, 254, 0.18)';
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.ellipse(px, py, 36, 18, 0, 0, Math.PI * 2);
+          ctx.stroke();
+        }
+      } else if (z.biome === 'ghost') {
+        ctx.fillStyle = 'rgba(30, 27, 75, 0.36)';
+        ctx.fillRect(0, 0, z.worldWidth, z.worldHeight);
       } else if (z.biome === 'village') {
         ctx.fillStyle = 'rgba(132, 204, 22, 0.08)';
         ctx.fillRect(0, 0, z.worldWidth, z.worldHeight);
-      } else if (z.biome === 'electric') {
-        ctx.fillStyle = 'rgba(234, 179, 8, 0.12)';
-        ctx.fillRect(0, 0, z.worldWidth, z.worldHeight);
-      } else if (z.biome === 'psychic') {
-        ctx.fillStyle = 'rgba(109, 40, 217, 0.26)';
-        ctx.fillRect(0, 0, z.worldWidth, z.worldHeight);
-      } else if (z.biome === 'ghost') {
-        ctx.fillStyle = 'rgba(30, 27, 75, 0.42)';
-        ctx.fillRect(0, 0, z.worldWidth, z.worldHeight);
       }
 
-      // 2. Fine organic surface micro-details
-      const microTile = 48;
-      for (let ty = 0; ty < z.worldHeight; ty += microTile) {
-        for (let tx = 0; tx < z.worldWidth; tx += microTile) {
-          const h = seededHash(tx / microTile + 17, ty / microTile + 31);
-          if (h > 0.78) {
-            ctx.globalAlpha = z.id === 'villa_brisa' ? 0.34 : 0.24;
-            ctx.fillStyle =
-              z.biome === 'ice' || z.biome === 'arctic' || z.id === 'villa_brisa'
-                ? '#f0f9ff'
-                : z.biome === 'volcanic'
-                  ? '#7c2d12'
-                  : z.biome === 'autumn'
-                    ? '#b45309'
-                    : '#4d7c0f';
-            ctx.fillRect(tx + 12, ty + 16, 3, 6);
-            ctx.fillRect(tx + 17, ty + 14, 3, 7);
+      // 2. Organic, Non-Gridded Micro Surface Details Scattered Naturally by Seeded Coordinates
+      const scatterCount = z.isSafeHub ? 280 : 620;
+      for (let i = 0; i < scatterCount; i++) {
+        const h = seededHash(i * 1.37 + 11, i * 2.91 + 29);
+        const h2 = seededHash(i * 4.13 + 7, i * 1.73 + 53);
+        const px = Math.floor(h * (z.worldWidth - 24)) + 12;
+        const py = Math.floor(h2 * (z.worldHeight - 24)) + 12;
+        const variant = seededHash(px * 0.07, py * 0.09);
+
+        if (z.biome === 'ice' || z.biome === 'arctic' || z.id === 'villa_brisa') {
+          ctx.globalAlpha = z.id === 'villa_brisa' ? 0.42 : 0.34;
+          ctx.fillStyle = variant > 0.68 ? '#ffffff' : '#bae6fd';
+          ctx.fillRect(px, py, 4, 2);
+          ctx.fillRect(px + 1, py - 1, 2, 4);
+        } else if (z.biome === 'volcanic') {
+          ctx.globalAlpha = variant > 0.72 ? 0.48 : 0.30;
+          ctx.fillStyle = variant > 0.72 ? '#f97316' : variant > 0.4 ? '#7c2d12' : '#44403c';
+          ctx.fillRect(px, py, 5, 2);
+          ctx.fillRect(px + 2, py - 2, 3, 2);
+        } else if (z.biome === 'autumn') {
+          ctx.globalAlpha = 0.42;
+          ctx.fillStyle = variant > 0.65 ? '#ea580c' : variant > 0.32 ? '#f59e0b' : '#b45309';
+          ctx.fillRect(px, py, 4, 3);
+          ctx.fillRect(px + 3, py + 2, 2, 2);
+        } else if (z.biome === 'water') {
+          ctx.globalAlpha = 0.34;
+          ctx.fillStyle = variant > 0.62 ? '#fef08a' : variant > 0.3 ? '#e2e8f0' : '#38bdf8';
+          ctx.fillRect(px, py, 4, 3);
+          ctx.fillRect(px + 5, py - 1, 2, 2);
+        } else if (z.biome === 'psychic' || z.biome === 'ghost') {
+          ctx.globalAlpha = 0.36;
+          ctx.fillStyle =
+            z.biome === 'psychic'
+              ? variant > 0.62 ? '#f472b6' : '#c084fc'
+              : variant > 0.62 ? '#a5b4fc' : '#6366f1';
+          ctx.fillRect(px, py, 3, 3);
+          ctx.fillRect(px + 4, py - 2, 2, 2);
+        } else if (z.biome === 'electric') {
+          ctx.globalAlpha = 0.38;
+          ctx.fillStyle = variant > 0.68 ? '#fde047' : '#65a30d';
+          ctx.fillRect(px, py, 3, 5);
+          ctx.fillRect(px + 4, py - 2, 3, 5);
+        } else {
+          ctx.globalAlpha = 0.3;
+          ctx.fillStyle = '#4d7c0f';
+          ctx.fillRect(px, py, 3, 6);
+          ctx.fillRect(px + 4, py - 1, 3, 6);
+          if (variant > 0.78) {
+            ctx.globalAlpha = 0.56;
+            ctx.fillStyle = variant > 0.89 ? '#fde047' : '#f9a8d4';
+            ctx.fillRect(px + 2, py - 2, 3, 3);
           }
         }
       }
@@ -1075,7 +1218,11 @@ export const WorldCanvas: React.FC<WorldCanvasProps> = ({
             Math.min(95, Math.max(0, currentVel - 16) * 0.48)
         )
       );
-      const speed = Math.max(168, Math.round(compMoveSpeed * 1.16));
+      const isHeroCarMounted = propsRef.current.equippedMount === 'holiday_convertible';
+      const baseWalkSpeed = Math.max(168, Math.round(compMoveSpeed * 1.16));
+      const speed = isHeroCarMounted && !seatedBenchRef.current
+        ? Math.round(baseWalkSpeed * 1.28)
+        : baseWalkSpeed;
       let dx = 0;
       let dy = 0;
       const keys = keysPressedRef.current;
@@ -1466,8 +1613,8 @@ export const WorldCanvas: React.FC<WorldCanvasProps> = ({
         ? monsters.find((m) => m.uid === targetId && m.hp > 0 && m.respawnAt === 0)
         : null;
 
-      // Companion stays near trainer (~68px) while trainer walks away, and only engages target within ~2m range when stopped
-      const followDist = 68;
+      // Companion stays clear of trainer & sports car mount (~92px when driving, ~68px walking)
+      const followDist = isHeroCarMounted ? 92 : 68;
       let desiredCompX = heroPosRef.current.x - followDist;
       let desiredCompY = heroPosRef.current.y + 8;
       const recentUserWalk =
@@ -1500,19 +1647,19 @@ export const WorldCanvas: React.FC<WorldCanvasProps> = ({
         switch (heroFacingRef.current) {
           case 'right':
             desiredCompX = heroPosRef.current.x - followDist;
-            desiredCompY = heroPosRef.current.y + 8;
+            desiredCompY = heroPosRef.current.y + 10;
             break;
           case 'left':
             desiredCompX = heroPosRef.current.x + followDist;
-            desiredCompY = heroPosRef.current.y + 8;
+            desiredCompY = heroPosRef.current.y + 10;
             break;
           case 'down':
-            desiredCompX = heroPosRef.current.x - 30;
-            desiredCompY = heroPosRef.current.y - 62;
+            desiredCompX = heroPosRef.current.x - (isHeroCarMounted ? 42 : 30);
+            desiredCompY = heroPosRef.current.y - (isHeroCarMounted ? 70 : 62);
             break;
           case 'up':
-            desiredCompX = heroPosRef.current.x + 30;
-            desiredCompY = heroPosRef.current.y + 62;
+            desiredCompX = heroPosRef.current.x + (isHeroCarMounted ? 42 : 30);
+            desiredCompY = heroPosRef.current.y + (isHeroCarMounted ? 70 : 62);
             break;
         }
       }
@@ -1805,7 +1952,45 @@ export const WorldCanvas: React.FC<WorldCanvasProps> = ({
               ctx.ellipse(st.x, st.y - dh * 0.06, dw * 0.32, dh * 0.07, 0, 0, Math.PI * 2);
               ctx.fill();
             }
+            if (
+              (z.biome === 'electric' || z.biome === 'psychic') &&
+              (st.kind === 'obsidian_spire' || st.kind === 'moss_monolith')
+            ) {
+              const pulse = 0.45 + 0.55 * Math.sin(now * 0.004 + st.x * 0.02);
+              const aura = ctx.createRadialGradient(
+                st.x,
+                st.y - dh * 0.45,
+                6,
+                st.x,
+                st.y - dh * 0.45,
+                dw * 0.45
+              );
+              aura.addColorStop(
+                0,
+                z.biome === 'electric'
+                  ? `rgba(250, 204, 21, ${(0.22 + pulse * 0.14).toFixed(2)})`
+                  : `rgba(192, 132, 252, ${(0.24 + pulse * 0.14).toFixed(2)})`
+              );
+              aura.addColorStop(1, 'rgba(0, 0, 0, 0)');
+              ctx.fillStyle = aura;
+              ctx.beginPath();
+              ctx.arc(st.x, st.y - dh * 0.45, dw * 0.46, 0, Math.PI * 2);
+              ctx.fill();
+            }
             ctx.drawImage(img, st.x - dw / 2, st.y - dh, dw, dh);
+            if (z.biome === 'electric' && st.kind === 'obsidian_spire') {
+              // Subtle amber static spark arcs near the tip of electric monoliths
+              const arcPhase = Math.sin(now * 0.012 + st.x);
+              if (arcPhase > 0.15) {
+                ctx.strokeStyle = 'rgba(254, 240, 138, 0.82)';
+                ctx.lineWidth = 1.6;
+                ctx.beginPath();
+                ctx.moveTo(st.x - 10, st.y - dh * 0.72);
+                ctx.lineTo(st.x - 2, st.y - dh * 0.8);
+                ctx.lineTo(st.x + 7, st.y - dh * 0.74);
+                ctx.stroke();
+              }
+            }
             ctx.restore();
           },
         });
@@ -1830,7 +2015,7 @@ export const WorldCanvas: React.FC<WorldCanvasProps> = ({
         });
       }
 
-      // Trimmed Trees
+      // Trimmed Trees (with Villa Brisa twinkling Christmas lights, golden star, & wrapped gifts)
       for (const t of z.trees) {
         if (t.x < visLeft || t.x > visRight || t.y < visTop || t.y > visBottom) continue;
         const img = a.trees[t.sprite];
@@ -1838,6 +2023,8 @@ export const WorldCanvas: React.FC<WorldCanvasProps> = ({
         const sc = t.scale ?? 1.35;
         const dw = img.width * sc;
         const dh = img.height * sc;
+        const isDecoratedXmasTree =
+          z.id === 'villa_brisa' && t.sprite.startsWith('Snow_christmass_tree');
         drawables.push({
           y: t.y,
           draw: () => {
@@ -1849,6 +2036,69 @@ export const WorldCanvas: React.FC<WorldCanvasProps> = ({
             ctx.ellipse(t.x, t.y - 2, dw * 0.28, 10 * sc, 0, 0, Math.PI * 2);
             ctx.fill();
             ctx.drawImage(img, t.x - dw / 2, t.y - dh, dw, dh);
+
+            if (isDecoratedXmasTree) {
+              // Subtle glowing golden star topper
+              const starY = t.y - dh + 6 * sc;
+              const starPulse = 0.65 + 0.35 * Math.sin(now * 0.0045 + t.x * 0.05);
+              ctx.save();
+              ctx.globalAlpha = occludes ? 0.45 : starPulse;
+              ctx.fillStyle = '#fde047';
+              ctx.beginPath();
+              ctx.arc(t.x, starY, 3.6 * Math.min(1.3, sc * 0.72), 0, Math.PI * 2);
+              ctx.fill();
+              ctx.restore();
+
+              // Warm twinkling Christmas bulbs along tree tiers
+              const bulbPalette = ['#ef4444', '#facc15', '#38bdf8', '#4ade80', '#fb923c'];
+              const bulbOffsets = [
+                { ox: -0.08, oy: 0.28 },
+                { ox: 0.07, oy: 0.34 },
+                { ox: -0.15, oy: 0.46 },
+                { ox: 0.02, oy: 0.48 },
+                { ox: 0.16, oy: 0.52 },
+                { ox: -0.2, oy: 0.63 },
+                { ox: -0.04, oy: 0.66 },
+                { ox: 0.18, oy: 0.68 },
+              ];
+              bulbOffsets.forEach((bo, idx) => {
+                const twinkle = 0.42 + 0.58 * Math.sin(now * 0.0055 + idx * 1.4 + t.x * 0.03);
+                const bx = t.x + bo.ox * dw;
+                const by = t.y - dh + bo.oy * dh;
+                ctx.save();
+                ctx.globalAlpha = occludes ? twinkle * 0.45 : twinkle;
+                ctx.fillStyle = bulbPalette[idx % bulbPalette.length];
+                ctx.beginPath();
+                ctx.arc(bx, by, 2.3, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.fillStyle = '#ffffff';
+                ctx.beginPath();
+                ctx.arc(bx - 0.5, by - 0.5, 0.8, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.restore();
+              });
+
+              // Wrapped Christmas gift boxes neatly tucked under tree base
+              const drawGiftBox = (gx: number, gy: number, gw: number, gh: number, body: string, ribbon: string) => {
+                ctx.fillStyle = body;
+                ctx.strokeStyle = '#0f172a';
+                ctx.lineWidth = 1;
+                ctx.beginPath();
+                ctx.roundRect(gx - gw / 2, gy - gh, gw, gh, 2);
+                ctx.fill();
+                ctx.stroke();
+                ctx.fillStyle = ribbon;
+                ctx.fillRect(gx - 1.5, gy - gh, 3, gh);
+                ctx.fillRect(gx - gw / 2, gy - gh * 0.55, gw, 2.6);
+                ctx.beginPath();
+                ctx.arc(gx - 2, gy - gh - 1, 2, 0, Math.PI * 2);
+                ctx.arc(gx + 2, gy - gh - 1, 2, 0, Math.PI * 2);
+                ctx.fill();
+              };
+              drawGiftBox(t.x - 16, t.y - 2, 13, 11, '#dc2626', '#fbbf24');
+              drawGiftBox(t.x + 15, t.y - 1, 12, 10, '#16a34a', '#ef4444');
+              drawGiftBox(t.x + 2, t.y + 1, 10, 9, '#0284c7', '#fde047');
+            }
             ctx.restore();
           },
         });
@@ -1906,6 +2156,8 @@ export const WorldCanvas: React.FC<WorldCanvasProps> = ({
         drawables.push({
           y: p.kind === 'bench' ? p.y - 2 : p.y,
           draw: () => {
+            let npcDrawX = p.x;
+            let npcDrawY = p.y;
             if (p.kind === 'sanctuary') {
               const sw = 225;
               const sh = (a.sanctuary.height / a.sanctuary.width) * sw;
@@ -1946,71 +2198,125 @@ export const WorldCanvas: React.FC<WorldCanvasProps> = ({
                     : p.kind === 'santa_claus'
                       ? a.characters.santaClaus
                       : a.characters.shopkeeper;
-              const sh =
-                p.kind === 'santa_claus' ? 82 : p.kind === 'healer_npc' ? 66 : 62;
+              const sh = p.kind === 'santa_claus' ? 94 : 78;
               const sw = (sprite.width / sprite.height) * sh;
-              const bob = Math.sin(now * 0.004 + p.x) * 1.5;
+
+              // Subtle grounded idle breathing + gentle 4-step NPC patrols & Santa 1-minute step
+              let drawX = p.x;
+              let drawY = p.y;
+              let faceScaleX = 1;
+              let stepLift = Math.sin(now * 0.0028 + p.x) * 0.25;
+
+              if (p.kind === 'shop_npc' || p.kind === 'professions_npc') {
+                const cycleMs = 7400;
+                const phaseOffset = p.kind === 'shop_npc' ? 0 : 2100;
+                const phase = ((now + phaseOffset) % cycleMs) / cycleMs;
+                const strideRange = 18;
+                if (phase < 0.28) {
+                  // 4 crisp little steps to the right
+                  const u = phase / 0.28;
+                  drawX = p.x - strideRange + u * strideRange * 2;
+                  stepLift = -Math.abs(Math.sin(u * Math.PI * 4)) * 1.65;
+                  faceScaleX = 1;
+                } else if (phase < 0.50) {
+                  drawX = p.x + strideRange;
+                  stepLift = Math.sin(now * 0.0025 + p.x) * 0.2;
+                } else if (phase < 0.78) {
+                  // 4 crisp little steps back to the left
+                  const u = (phase - 0.50) / 0.28;
+                  drawX = p.x + strideRange - u * strideRange * 2;
+                  stepLift = -Math.abs(Math.sin(u * Math.PI * 4)) * 1.65;
+                  faceScaleX = -1;
+                } else {
+                  drawX = p.x - strideRange;
+                  stepLift = Math.sin(now * 0.0025 + p.x) * 0.2;
+                }
+              } else if (p.kind === 'santa_claus') {
+                const minPhase = nowEpoch % 60_000;
+                if (minPhase < 2800) {
+                  // 1 gentle step forward and return once per minute
+                  const u = minPhase / 2800;
+                  const stepFrac = u < 0.42 ? u / 0.42 : u < 0.58 ? 1 : (1 - u) / 0.42;
+                  drawY = p.y + stepFrac * 12;
+                  const activeWalk = u < 0.42 ? u / 0.42 : u > 0.58 ? (u - 0.58) / 0.42 : 0;
+                  stepLift = activeWalk > 0 ? -Math.sin(activeWalk * Math.PI) * 1.8 : 0;
+                }
+              }
+              npcDrawX = drawX;
+              npcDrawY = drawY;
 
               if (p.kind === 'santa_claus') {
                 const pulse = 0.5 + 0.5 * Math.sin(now * 0.0038);
                 const santaGlow = ctx.createRadialGradient(
-                  p.x,
-                  p.y - sh * 0.42,
+                  drawX,
+                  drawY - sh * 0.42,
                   8,
-                  p.x,
-                  p.y - sh * 0.42,
-                  42 + pulse * 6
+                  drawX,
+                  drawY - sh * 0.42,
+                  46 + pulse * 6
                 );
-                santaGlow.addColorStop(0, `rgba(251, 191, 36, ${0.26 + pulse * 0.08})`);
-                santaGlow.addColorStop(0.6, `rgba(239, 68, 68, ${0.15 + pulse * 0.06})`);
+                santaGlow.addColorStop(0, `rgba(251, 191, 36, ${0.24 + pulse * 0.08})`);
+                santaGlow.addColorStop(0.6, `rgba(239, 68, 68, ${0.14 + pulse * 0.06})`);
                 santaGlow.addColorStop(1, 'rgba(239, 68, 68, 0)');
                 ctx.fillStyle = santaGlow;
                 ctx.beginPath();
-                ctx.arc(p.x, p.y - sh * 0.42, 46 + pulse * 6, 0, Math.PI * 2);
+                ctx.arc(drawX, drawY - sh * 0.42, 50 + pulse * 6, 0, Math.PI * 2);
                 ctx.fill();
 
                 ctx.strokeStyle = `rgba(251, 191, 36, ${0.46 + pulse * 0.28})`;
                 ctx.lineWidth = 1.7;
                 ctx.beginPath();
-                ctx.ellipse(p.x, p.y - 1, 26 + pulse * 3, 9.5 + pulse * 1.2, 0, 0, Math.PI * 2);
+                ctx.ellipse(drawX, drawY - 1, 28 + pulse * 3, 10 + pulse * 1.2, 0, 0, Math.PI * 2);
                 ctx.stroke();
               } else if (p.kind === 'healer_npc') {
                 const pulse = 0.5 + 0.5 * Math.sin(now * 0.0045);
                 const auraGrad = ctx.createRadialGradient(
-                  p.x,
-                  p.y - sh * 0.38,
+                  drawX,
+                  drawY - sh * 0.38,
                   6,
-                  p.x,
-                  p.y - sh * 0.38,
-                  34 + pulse * 6
+                  drawX,
+                  drawY - sh * 0.38,
+                  36 + pulse * 6
                 );
-                auraGrad.addColorStop(0, `rgba(244, 114, 182, ${0.26 + pulse * 0.1})`);
-                auraGrad.addColorStop(0.65, `rgba(52, 211, 153, ${0.14 + pulse * 0.06})`);
+                auraGrad.addColorStop(0, `rgba(244, 114, 182, ${0.24 + pulse * 0.09})`);
+                auraGrad.addColorStop(0.65, `rgba(239, 68, 68, ${0.14 + pulse * 0.06})`);
                 auraGrad.addColorStop(1, 'rgba(244, 114, 182, 0)');
                 ctx.fillStyle = auraGrad;
                 ctx.beginPath();
-                ctx.arc(p.x, p.y - sh * 0.38, 38 + pulse * 6, 0, Math.PI * 2);
+                ctx.arc(drawX, drawY - sh * 0.38, 40 + pulse * 6, 0, Math.PI * 2);
                 ctx.fill();
 
                 ctx.strokeStyle = `rgba(244, 114, 182, ${0.42 + pulse * 0.28})`;
                 ctx.lineWidth = 1.6;
                 ctx.beginPath();
-                ctx.ellipse(p.x, p.y - 1, 22 + pulse * 3, 8.5 + pulse * 1.2, 0, 0, Math.PI * 2);
+                ctx.ellipse(drawX, drawY - 1, 24 + pulse * 3, 9 + pulse * 1.2, 0, 0, Math.PI * 2);
                 ctx.stroke();
               } else if (p.kind === 'professions_npc') {
                 const pulse = 0.5 + 0.5 * Math.sin(now * 0.004);
                 ctx.strokeStyle = `rgba(52, 211, 153, ${0.38 + pulse * 0.24})`;
                 ctx.lineWidth = 1.5;
                 ctx.beginPath();
-                ctx.ellipse(p.x, p.y - 1, 20 + pulse * 2.5, 7.5 + pulse * 1.0, 0, 0, Math.PI * 2);
+                ctx.ellipse(drawX, drawY - 1, 22 + pulse * 2.5, 8 + pulse * 1.0, 0, 0, Math.PI * 2);
                 ctx.stroke();
               }
 
               ctx.fillStyle = 'rgba(0,0,0,0.28)';
               ctx.beginPath();
-              ctx.ellipse(p.x, p.y - 1, p.kind === 'santa_claus' ? 21 : 16, p.kind === 'santa_claus' ? 7.5 : 6, 0, 0, Math.PI * 2);
+              ctx.ellipse(
+                drawX,
+                drawY - 1,
+                p.kind === 'santa_claus' ? 23 : 18,
+                p.kind === 'santa_claus' ? 8 : 6.5,
+                0,
+                0,
+                Math.PI * 2
+              );
               ctx.fill();
-              ctx.drawImage(sprite, p.x - sw / 2, p.y - sh + bob, sw, sh);
+              ctx.save();
+              ctx.translate(drawX, drawY - sh + stepLift);
+              if (faceScaleX < 0) ctx.scale(-1, 1);
+              ctx.drawImage(sprite, -sw / 2, 0, sw, sh);
+              ctx.restore();
             } else if (p.kind === 'christmas_sleigh') {
               const sprite = a.props.christmas_sleigh;
               if (!sprite) return;
@@ -2082,16 +2388,10 @@ export const WorldCanvas: React.FC<WorldCanvasProps> = ({
               }
             } else if (p.kind === 'reindeer_pokemon') {
               const rInfo = getPokemonSpriteFrameWithBounds('stantler', false, now);
+              const rSp = POKEMON_BY_SLUG.stantler;
               if (rInfo) {
                 const { frame, bounds } = rInfo;
-                const rawW = frame.width || 56;
-                const rawH = frame.height || 56;
-                const scaleF = 1.08;
-                const sw = rawW * scaleF;
-                const sh = rawH * scaleF;
-                const drawOffX = -((bounds.minX + bounds.maxX) * 0.5) * scaleF;
-                const drawOffY = -sh + (rawH - bounds.maxY) * scaleF + 1;
-                const bob = Math.sin(now * 0.0042 + p.x * 0.08) * 1.4;
+                const scaleF = 1.1;
                 const faceRight = p.id === 'santa_reindeer_left';
 
                 ctx.fillStyle = 'rgba(2, 6, 23, 0.28)';
@@ -2099,15 +2399,23 @@ export const WorldCanvas: React.FC<WorldCanvasProps> = ({
                 ctx.ellipse(p.x, p.y - 1, 20, 6.8, 0, 0, Math.PI * 2);
                 ctx.fill();
 
-                ctx.save();
-                ctx.translate(p.x, p.y - 2 + bob);
-                if (faceRight) ctx.scale(-1, 1);
-                ctx.drawImage(frame, drawOffX, drawOffY, sw, sh);
-                ctx.restore();
+                renderArticulatedPokemonParts(ctx, {
+                  slug: 'stantler',
+                  elements: rSp?.elements ?? ['NORMAL'],
+                  frame,
+                  bounds,
+                  x: p.x,
+                  y: p.y - 1,
+                  scale: scaleF,
+                  faceRight,
+                  nowMs: now,
+                  seedOffset: p.x * 0.05,
+                  isMoving: false,
+                });
 
                 // Subtle festive crimson collar + golden sleigh bell
                 const bellX = p.x + (faceRight ? 5 : -5);
-                const bellY = p.y - (bounds.h * scaleF) * 0.46 + bob;
+                const bellY = p.y - (bounds.h * scaleF) * 0.46;
                 ctx.fillStyle = '#dc2626';
                 ctx.fillRect(bellX - 4, bellY - 1.5, 8, 2.5);
                 ctx.fillStyle = '#facc15';
@@ -2390,6 +2698,44 @@ export const WorldCanvas: React.FC<WorldCanvasProps> = ({
               ctx.drawImage(sprite, p.x - targetW / 2, p.y - sh, targetW, sh);
 
               if (p.kind === 'stall') {
+                // Subtle Christmas touches on the shopkeeper stall ("chazita de el vendedor")
+                if (z.id === 'villa_brisa') {
+                  const stallTop = p.y - sh;
+                  // Soft snow frosting along roof peak & canopy eaves
+                  ctx.fillStyle = 'rgba(248, 250, 252, 0.88)';
+                  ctx.beginPath();
+                  ctx.roundRect(p.x - targetW * 0.42, stallTop + sh * 0.14, targetW * 0.84, 5, 3);
+                  ctx.fill();
+
+                  // Subtle pine garland & warm fairy lights beneath the awning
+                  const garY = stallTop + sh * 0.43;
+                  ctx.strokeStyle = '#14532d';
+                  ctx.lineWidth = 4;
+                  ctx.beginPath();
+                  ctx.moveTo(p.x - targetW * 0.4, garY);
+                  ctx.quadraticCurveTo(p.x, garY + 6, p.x + targetW * 0.4, garY);
+                  ctx.stroke();
+
+                  const stallBulbs = ['#ef4444', '#facc15', '#34d399', '#fb923c', '#38bdf8'];
+                  for (let b = 0; b < 5; b++) {
+                    const bx = p.x + (b - 2) * (targetW * 0.16);
+                    const by = garY + (b === 2 ? 4 : Math.abs(b - 2) === 1 ? 2.8 : 0.6);
+                    ctx.fillStyle = stallBulbs[b];
+                    ctx.beginPath();
+                    ctx.arc(bx, by, 2.2, 0, Math.PI * 2);
+                    ctx.fill();
+                  }
+
+                  // Crimson festive corner bows & mini counter gift box
+                  ctx.fillStyle = '#dc2626';
+                  ctx.fillRect(p.x - targetW * 0.39, garY - 3, 6, 4);
+                  ctx.fillRect(p.x + targetW * 0.33, garY - 3, 6, 4);
+                  ctx.fillStyle = '#e11d48';
+                  ctx.fillRect(p.x + targetW * 0.2, p.y - sh * 0.29, 10, 8);
+                  ctx.fillStyle = '#fde047';
+                  ctx.fillRect(p.x + targetW * 0.2 + 4, p.y - sh * 0.29, 2, 8);
+                }
+
                 // Distinct Potion badge centered above the shop stall roof (no bright halo)
                 const potSize = 24;
                 const potY = p.y - sh * 0.66;
@@ -2439,14 +2785,16 @@ export const WorldCanvas: React.FC<WorldCanvasProps> = ({
                       : isBuilding
                         ? p.y - 148
                         : p.kind === 'santa_claus'
-                          ? p.y - 110
+                          ? npcDrawY - 122
                           : p.kind === 'christmas_sleigh'
                             ? p.y - 122
                             : p.kind === 'bench'
                               ? p.y - 62
-                              : p.kind === 'healer_npc'
-                                ? p.y - 90
-                                : p.y - 84;
+                              : p.kind === 'healer_npc' ||
+                                  p.kind === 'shop_npc' ||
+                                  p.kind === 'professions_npc'
+                                ? npcDrawY - 98
+                                : p.y - 86;
                 ctx.font = '700 11px "Plus Jakarta Sans", sans-serif';
                 const text =
                   p.kind === 'healer_npc'
@@ -2472,7 +2820,7 @@ export const WorldCanvas: React.FC<WorldCanvasProps> = ({
                               : '#38bdf8';
                 ctx.lineWidth = 1.4;
                 ctx.beginPath();
-                ctx.roundRect(p.x - tw / 2, labelY, tw, 22, 6);
+                ctx.roundRect(npcDrawX - tw / 2, labelY, tw, 22, 6);
                 ctx.fill();
                 ctx.stroke();
                 ctx.fillStyle =
@@ -2482,7 +2830,7 @@ export const WorldCanvas: React.FC<WorldCanvasProps> = ({
                       ? '#fef08a'
                       : '#f8fafc';
                 ctx.textAlign = 'center';
-                ctx.fillText(text, p.x, labelY + 15);
+                ctx.fillText(text, npcDrawX, labelY + 15);
               }
             }
 
@@ -2501,8 +2849,8 @@ export const WorldCanvas: React.FC<WorldCanvasProps> = ({
                 ctx.font = '800 12px "Plus Jakarta Sans", sans-serif';
                 const bw = ctx.measureText(greeting).width + 24;
                 const bh = 28;
-                const bx = p.x - bw / 2;
-                const by = p.y - 146;
+                const bx = npcDrawX - bw / 2;
+                const by = npcDrawY - 158;
 
                 ctx.fillStyle = 'rgba(255, 250, 245, 0.98)';
                 ctx.strokeStyle = '#ef4444';
@@ -2513,9 +2861,9 @@ export const WorldCanvas: React.FC<WorldCanvasProps> = ({
                 ctx.stroke();
 
                 ctx.beginPath();
-                ctx.moveTo(p.x - 5, by + bh - 1);
-                ctx.lineTo(p.x + 5, by + bh - 1);
-                ctx.lineTo(p.x, by + bh + 6);
+                ctx.moveTo(npcDrawX - 5, by + bh - 1);
+                ctx.lineTo(npcDrawX + 5, by + bh - 1);
+                ctx.lineTo(npcDrawX, by + bh + 6);
                 ctx.closePath();
                 ctx.fillStyle = 'rgba(255, 250, 245, 0.98)';
                 ctx.fill();
@@ -2525,7 +2873,7 @@ export const WorldCanvas: React.FC<WorldCanvasProps> = ({
 
                 ctx.fillStyle = '#b91c1c';
                 ctx.textAlign = 'center';
-                ctx.fillText(greeting, p.x, by + 18);
+                ctx.fillText(greeting, npcDrawX, by + 18);
                 ctx.restore();
               }
             }
@@ -2607,9 +2955,7 @@ export const WorldCanvas: React.FC<WorldCanvasProps> = ({
 
             const isWildMoving = !isDefeatedCapturable && Math.hypot(m.vx, m.vy) > 4;
             const wildWalkPhase = now * 0.013 + m.homeX * 0.05;
-            const wildStepBob = isWildMoving ? Math.abs(Math.sin(wildWalkPhase)) * 2.5 : 0;
-            const wildStrideTilt = isWildMoving ? Math.sin(wildWalkPhase) * 0.042 : 0;
-            const wildShadowScale = isWildMoving ? 1 - Math.abs(Math.sin(wildWalkPhase)) * 0.14 : 1;
+            const wildShadowScale = isWildMoving ? 1 - Math.abs(Math.sin(wildWalkPhase)) * 0.09 : 1;
 
             ctx.fillStyle = 'rgba(0,0,0,0.28)';
             ctx.beginPath();
@@ -2618,6 +2964,7 @@ export const WorldCanvas: React.FC<WorldCanvasProps> = ({
 
             if (spriteFrame) {
               ctx.save();
+              ctx.imageSmoothingEnabled = false;
               if (isDefeatedCapturable) {
                 ctx.globalAlpha = 0.65;
                 ctx.filter = 'grayscale(0.35)';
@@ -2633,36 +2980,40 @@ export const WorldCanvas: React.FC<WorldCanvasProps> = ({
                 : m.vx > 1;
               let lungeX = 0;
               let lungeY = 0;
+              let attackProgress = 0;
               if (!isDefeatedCapturable && now < m.attackBobUntil) {
                 const ldx = companionPosRef.current.x - m.x;
                 const ldy = companionPosRef.current.y - m.y;
                 const lDist = Math.max(1, Math.hypot(ldx, ldy));
-                const pulse = Math.sin(((m.attackBobUntil - now) / 220) * Math.PI);
+                attackProgress = Math.max(0, Math.min(1, 1 - (m.attackBobUntil - now) / 220));
+                const pulse = Math.sin(attackProgress * Math.PI);
                 lungeX = (ldx / lDist) * 14 * pulse;
                 lungeY = (ldy / lDist) * 8 * pulse;
-              }
-              const drawX = m.x + lungeX;
-              const drawY = m.y + lungeY - wildStepBob;
-              ctx.translate(drawX, drawY);
-              if (wildStrideTilt !== 0) {
-                ctx.rotate(wildStrideTilt);
               }
               const critRemaining =
                 !isDefeatedCapturable && m.critImpactUntil
                   ? m.critImpactUntil - now
                   : 0;
-              if (critRemaining > 0) {
-                const progress = Math.max(0, Math.min(1, (260 - critRemaining) / 260));
-                const critScale = 1 + 0.24 * Math.sin(progress * Math.PI);
-                const centerY = -visH * 0.5;
-                ctx.translate(0, centerY);
-                ctx.scale(critScale, critScale);
-                ctx.translate(0, -centerY);
-              }
-              if (facingRight) {
-                ctx.scale(-1, 1);
-              }
-              ctx.drawImage(spriteFrame, drawOffX, drawOffY, sw, sh);
+              const critProgress =
+                critRemaining > 0 ? Math.max(0, Math.min(1, (260 - critRemaining) / 260)) : 0;
+
+              renderArticulatedPokemonParts(ctx, {
+                slug: m.speciesSlug,
+                elements: sp.elements,
+                frame: spriteFrame,
+                bounds,
+                x: Math.round(m.x + lungeX),
+                y: Math.round(m.y + lungeY),
+                scale: stageScale,
+                faceRight: facingRight,
+                nowMs: now,
+                seedOffset: m.homeX * 0.04 + m.homeY * 0.02,
+                isMoving: isWildMoving,
+                moveSpeedRatio: isWildMoving ? 0.65 : 0,
+                attackProgress,
+                critProgress,
+                defeatedDim: isDefeatedCapturable,
+              });
               ctx.restore();
             }
 
@@ -2849,9 +3200,12 @@ export const WorldCanvas: React.FC<WorldCanvasProps> = ({
 
             const isCompMoving = compDist > 4;
             const compWalkPhase = now * (0.009 + (compMoveSpeed / 295) * 0.008);
-            const compStepBob = isCompMoving ? Math.abs(Math.sin(compWalkPhase)) * 2.6 : 0;
-            const compStrideTilt = isCompMoving ? Math.sin(compWalkPhase) * 0.04 : 0;
-            const compShadowScale = isCompMoving ? 1 - Math.abs(Math.sin(compWalkPhase)) * 0.14 : 1;
+            const compShadowScale = isCompMoving ? 1 - Math.abs(Math.sin(compWalkPhase)) * 0.09 : 1;
+            const compAttackProgress =
+              companionPosRef.current.lungeUntil && now < companionPosRef.current.lungeUntil
+                ? Math.max(0, Math.min(1, 1 - (companionPosRef.current.lungeUntil - now) / 220))
+                : 0;
+            const compElements = POKEMON_BY_SLUG[comp.speciesSlug]?.elements ?? ['NORMAL'];
 
             ctx.fillStyle = 'rgba(0,0,0,0.3)';
             ctx.beginPath();
@@ -2867,18 +3221,18 @@ export const WorldCanvas: React.FC<WorldCanvasProps> = ({
             ctx.fill();
 
             if (compFrame) {
-              const drawX = cx + lungeOffset;
-              const drawBaseY = cy - compStepBob;
+              const drawX = Math.round(cx + lungeOffset);
+              const drawBaseY = Math.round(cy);
               const faceRight = !companionPosRef.current.facingLeft;
 
-              // Stylized Silhouette Border Aura hugging the exact Pokémon contour
+              // Stylized Articulated Silhouette Border Aura hugging moving limbs/wings cleanly
               if (hasStylizedAura) {
                 if (!outlineCanvasRef.current) {
                   outlineCanvasRef.current = document.createElement('canvas');
                 }
                 const oCvs = outlineCanvasRef.current;
-                const ow = Math.max(4, Math.ceil(sw));
-                const oh = Math.max(4, Math.ceil(sh));
+                const ow = Math.max(96, Math.ceil(bounds.w * scale + 36));
+                const oh = Math.max(96, Math.ceil(bounds.h * scale + 36));
                 if (oCvs.width !== ow || oCvs.height !== oh) {
                   oCvs.width = ow;
                   oCvs.height = oh;
@@ -2886,8 +3240,24 @@ export const WorldCanvas: React.FC<WorldCanvasProps> = ({
                 const oCtx = oCvs.getContext('2d')!;
                 oCtx.clearRect(0, 0, ow, oh);
                 oCtx.imageSmoothingEnabled = false;
+                const localFootX = Math.round(ow * 0.5);
+                const localFootY = oh - 12;
+                renderArticulatedPokemonParts(oCtx, {
+                  slug: comp.speciesSlug,
+                  elements: compElements,
+                  frame: compFrame,
+                  bounds,
+                  x: localFootX,
+                  y: localFootY,
+                  scale,
+                  faceRight,
+                  nowMs: now,
+                  seedOffset: 0.4,
+                  isMoving: isCompMoving,
+                  moveSpeedRatio: compMoveSpeed / 295,
+                  attackProgress: compAttackProgress,
+                });
                 oCtx.save();
-                oCtx.drawImage(compFrame, 0, 0, ow, oh);
                 oCtx.globalCompositeOperation = 'source-in';
                 if (isRainbow) {
                   const sGrad = oCtx.createLinearGradient(0, 0, ow, oh);
@@ -2916,34 +3286,39 @@ export const WorldCanvas: React.FC<WorldCanvasProps> = ({
                   [1.3, 1.3],
                 ];
                 ctx.save();
+                ctx.imageSmoothingEnabled = false;
                 ctx.globalAlpha = 0.78;
                 ctx.shadowColor = isRainbow
                   ? `hsla(${hue}, 100%, 66%, 0.65)`
                   : 'rgba(192, 132, 252, 0.65)';
                 ctx.shadowBlur = 5;
-                ctx.translate(drawX, drawBaseY);
-                if (compStrideTilt !== 0) {
-                  ctx.rotate(compStrideTilt);
-                }
-                if (faceRight) {
-                  ctx.scale(-1, 1);
-                }
                 for (const [ox, oy] of borderDirs) {
-                  ctx.drawImage(oCvs, drawOffX + ox, drawOffY + oy, sw, sh);
+                  ctx.drawImage(
+                    oCvs,
+                    drawX - localFootX + ox,
+                    drawBaseY - localFootY + oy,
+                    ow,
+                    oh
+                  );
                 }
                 ctx.restore();
               }
 
-              ctx.save();
-              ctx.translate(drawX, drawBaseY);
-              if (compStrideTilt !== 0) {
-                ctx.rotate(compStrideTilt);
-              }
-              if (faceRight) {
-                ctx.scale(-1, 1);
-              }
-              ctx.drawImage(compFrame, drawOffX, drawOffY, sw, sh);
-              ctx.restore();
+              renderArticulatedPokemonParts(ctx, {
+                slug: comp.speciesSlug,
+                elements: compElements,
+                frame: compFrame,
+                bounds,
+                x: drawX,
+                y: drawBaseY,
+                scale,
+                faceRight,
+                nowMs: now,
+                seedOffset: 0.4,
+                isMoving: isCompMoving,
+                moveSpeedRatio: compMoveSpeed / 295,
+                attackProgress: compAttackProgress,
+              });
             }
 
             // Maximum 4 subtle orbiting sparkles
@@ -3024,21 +3399,28 @@ export const WorldCanvas: React.FC<WorldCanvasProps> = ({
           const activeOutfit = propsRef.current.heroOutfit ?? 'classic';
           const outfitBank = a.heroOutfitSprites?.[activeOutfit]?.[currentGender];
           const isSeatedOnBench = Boolean(seatedBenchRef.current && !isMoving);
+          const isDrivingCar =
+            !isSeatedOnBench && propsRef.current.equippedMount === 'holiday_convertible';
+          const carColor = propsRef.current.mountColor ?? 'red';
           const dirFrames = (outfitBank ?? a.heroSprites[currentGender])[
             isSeatedOnBench ? 'down' : heroFacingRef.current
           ];
           const seq = [0, 1, 2, 1];
-          const frameIdx = isMoving ? seq[Math.floor(walkCycleRef.current) % 4] : 1;
+          const frameIdx = isDrivingCar
+            ? 1
+            : isMoving
+              ? seq[Math.floor(walkCycleRef.current) % 4]
+              : 1;
           const heroFrame = dirFrames[frameIdx];
 
-          const sh = 70;
+          const sh = 78;
           const sw = (heroFrame.width / heroFrame.height) * sh;
           const stepLift = isMoving && frameIdx !== 1 ? 1.5 : 0;
 
-          if (!isSeatedOnBench) {
+          if (!isSeatedOnBench && !isDrivingCar) {
             ctx.fillStyle = 'rgba(0,0,0,0.32)';
             ctx.beginPath();
-            ctx.ellipse(hx, hy - 1, 17, 6.5, 0, 0, Math.PI * 2);
+            ctx.ellipse(hx, hy - 1, 18.5, 7, 0, 0, Math.PI * 2);
             ctx.fill();
           }
 
@@ -3055,6 +3437,18 @@ export const WorldCanvas: React.FC<WorldCanvasProps> = ({
               currentGender,
               now
             );
+          } else if (isDrivingCar) {
+            drawConvertibleCarMount(ctx, {
+              x: hx,
+              y: hy,
+              facing: heroFacingRef.current,
+              color: carColor,
+              heroFrame,
+              heroSh: sh,
+              isMoving,
+              walkCycle: walkCycleRef.current,
+              nowMs: now,
+            });
           } else {
             ctx.drawImage(heroFrame, hx - sw / 2, hy - sh - stepLift, sw, sh);
           }
@@ -3237,17 +3631,18 @@ export const WorldCanvas: React.FC<WorldCanvasProps> = ({
         const rMoving = rp.isMoving || Math.hypot(rp.x - rx, rp.y - ry) > 2.5;
 
         if (rp.companionSlug) {
-          let rcx = rx - 54;
-          let rcy = ry + 8;
+          const rCarMounted = rp.mountId === 'holiday_convertible';
+          let rcx = rx - (rCarMounted ? 80 : 54);
+          let rcy = ry + 10;
           if (rp.facing === 'left') {
-            rcx = rx + 54;
-            rcy = ry + 8;
+            rcx = rx + (rCarMounted ? 80 : 54);
+            rcy = ry + 10;
           } else if (rp.facing === 'up') {
-            rcx = rx + 12;
-            rcy = ry + 48;
+            rcx = rx + (rCarMounted ? 36 : 12);
+            rcy = ry + (rCarMounted ? 62 : 48);
           } else if (rp.facing === 'down') {
-            rcx = rx - 14;
-            rcy = ry - 44;
+            rcx = rx - (rCarMounted ? 36 : 14);
+            rcy = ry - (rCarMounted ? 58 : 44);
           }
           const compSlug = rp.companionSlug;
           const compShiny = rp.companionShiny;
@@ -3259,23 +3654,27 @@ export const WorldCanvas: React.FC<WorldCanvasProps> = ({
               if (!cRes) return;
               const { frame, bounds } = cRes;
               const rawW = frame.width || 48;
-              const rawH = frame.height || 48;
               const scaleF = 1.12;
               const sw = rawW * scaleF;
-              const sh = rawH * scaleF;
-              const drawOffX = -((bounds.minX + bounds.maxX) * 0.5) * scaleF;
-              const drawOffY = -sh + (rawH - bounds.maxY) * scaleF + 1;
-              const bob = rMoving ? Math.sin(rWalk * 2.2) * 3 : Math.sin(now * 0.005 + rx * 0.02) * 1.8;
               const shadowW = Math.max(15, Math.min(32, sw * 0.32));
               ctx.fillStyle = 'rgba(0,0,0,0.28)';
               ctx.beginPath();
               ctx.ellipse(rcx, rcy - 1, shadowW, Math.max(5, shadowW * 0.34), 0, 0, Math.PI * 2);
               ctx.fill();
-              ctx.save();
-              ctx.translate(rcx, rcy - 4 + bob);
-              if (compFaceRight) ctx.scale(-1, 1);
-              ctx.drawImage(frame, drawOffX, drawOffY, sw, sh);
-              ctx.restore();
+              renderArticulatedPokemonParts(ctx, {
+                slug: compSlug,
+                elements: POKEMON_BY_SLUG[compSlug]?.elements ?? ['NORMAL'],
+                frame,
+                bounds,
+                x: Math.round(rcx),
+                y: Math.round(rcy - 2),
+                scale: scaleF,
+                faceRight: compFaceRight,
+                nowMs: now,
+                seedOffset: rx * 0.02,
+                isMoving: rMoving,
+                moveSpeedRatio: 0.6,
+              });
             },
           });
         }
@@ -3292,21 +3691,27 @@ export const WorldCanvas: React.FC<WorldCanvasProps> = ({
                   Math.abs(rx - b.x) <= 28 &&
                   Math.abs(ry - b.y) <= 10
               );
+            const isRemoteCarMounted =
+              !isRemoteSeatedOnBench && rp.mountId === 'holiday_convertible';
             const outfitBank = a.heroOutfitSprites?.[rp.outfit]?.[rp.gender];
             const dirFrames = (outfitBank ?? a.heroSprites[rp.gender])[
               isRemoteSeatedOnBench ? 'down' : rp.facing
             ];
             const seq = [0, 1, 2, 1];
-            const frameIdx = rMoving ? seq[Math.floor(rWalk) % 4] : 1;
+            const frameIdx = isRemoteCarMounted
+              ? 1
+              : rMoving
+                ? seq[Math.floor(rWalk) % 4]
+                : 1;
             const frame = dirFrames[frameIdx];
-            const sh = 70;
+            const sh = 78;
             const sw = (frame.width / frame.height) * sh;
             const stepLift = rMoving && frameIdx !== 1 ? 1.5 : 0;
 
-            if (!isRemoteSeatedOnBench) {
+            if (!isRemoteSeatedOnBench && !isRemoteCarMounted) {
               ctx.fillStyle = 'rgba(0,0,0,0.32)';
               ctx.beginPath();
-              ctx.ellipse(rx, ry - 1, 17, 6.5, 0, 0, Math.PI * 2);
+              ctx.ellipse(rx, ry - 1, 18.5, 7, 0, 0, Math.PI * 2);
               ctx.fill();
             }
 
@@ -3322,6 +3727,18 @@ export const WorldCanvas: React.FC<WorldCanvasProps> = ({
                 rp.gender,
                 now
               );
+            } else if (isRemoteCarMounted) {
+              drawConvertibleCarMount(ctx, {
+                x: rx,
+                y: ry,
+                facing: rp.facing,
+                color: rp.mountColor ?? 'red',
+                heroFrame: frame,
+                heroSh: sh,
+                isMoving: rMoving,
+                walkCycle: rWalk,
+                nowMs: now,
+              });
             } else {
               ctx.drawImage(frame, rx - sw / 2, ry - sh - stepLift, sw, sh);
             }
@@ -3448,23 +3865,27 @@ export const WorldCanvas: React.FC<WorldCanvasProps> = ({
               if (!cRes) return;
               const { frame, bounds } = cRes;
               const rawW = frame.width || 48;
-              const rawH = frame.height || 48;
               const scaleF = 1.15;
               const sw = rawW * scaleF;
-              const sh = rawH * scaleF;
-              const drawOffX = -((bounds.minX + bounds.maxX) * 0.5) * scaleF;
-              const drawOffY = -sh + (rawH - bounds.maxY) * scaleF + 1;
-              const bob = Math.sin(now * 0.009 + rd.x * 0.03) * 2.5;
               const shadowW = Math.max(16, Math.min(34, sw * 0.34));
               ctx.fillStyle = 'rgba(0,0,0,0.32)';
               ctx.beginPath();
               ctx.ellipse(rcx, rcy - 1, shadowW, Math.max(5.5, shadowW * 0.35), 0, 0, Math.PI * 2);
               ctx.fill();
-              ctx.save();
-              ctx.translate(rcx, rcy - 4 + bob);
-              if (compFaceRight) ctx.scale(-1, 1);
-              ctx.drawImage(frame, drawOffX, drawOffY, sw, sh);
-              ctx.restore();
+              renderArticulatedPokemonParts(ctx, {
+                slug: rd.companionSlug,
+                elements: POKEMON_BY_SLUG[rd.companionSlug]?.elements ?? ['NORMAL'],
+                frame,
+                bounds,
+                x: Math.round(rcx),
+                y: Math.round(rcy - 2),
+                scale: scaleF,
+                faceRight: compFaceRight,
+                nowMs: now,
+                seedOffset: rd.x * 0.03,
+                isMoving: false,
+                attackProgress: 0,
+              });
             },
           });
 

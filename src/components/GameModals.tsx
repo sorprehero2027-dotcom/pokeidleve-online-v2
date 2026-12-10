@@ -5,7 +5,9 @@ import {
   Backpack,
   BookOpen,
   CalendarDays,
+  Car,
   Check,
+  CheckCircle2,
   ChevronLeft,
   ChevronRight,
   Clock,
@@ -48,6 +50,7 @@ import {
   BallKind,
   BoostItemId,
   BoostKind,
+  CarColorId,
   CharacterGender,
   ClanState,
   CreatureInstance,
@@ -62,9 +65,12 @@ import {
   LanguageCode,
   MailMessage,
   ModalId,
+  MountId,
   ProfessionMaterialId,
   RarityTier,
   ReviveKind,
+  SantaCandyKind,
+  SantaEventProgressState,
   SoundSettings,
   StatusHealKind,
   TrainerAuraId,
@@ -83,6 +89,7 @@ import {
   BERRY_ORDER,
   BOOST_CATALOG,
   BOOST_ORDER,
+  CAR_MOUNT_COLORS,
   ESSENCE_ELEMENTS,
   getPassExpRequired,
   GUILDS_CATALOG,
@@ -96,6 +103,8 @@ import {
   PROFESSION_MISSIONS,
   REVIVE_CATALOG,
   REVIVE_ORDER,
+  SANTA_CANDY_DEFS,
+  SANTA_EVENT_PHASES,
   STATUS_HEAL_CATALOG,
   STATUS_HEAL_ORDER,
   TM_BY_ID,
@@ -120,6 +129,7 @@ import {
   RARITY_CONFIG,
 } from '../data/worldData';
 import { drawTrainerPowerAura } from '../engine/combatVfx';
+import { drawConvertibleCarMount } from '../engine/mountRenderer';
 import { LoadedGameAssets, resolveSkillIconUrl } from '../engine/spriteLoader';
 import { CloudPublicTrainer } from '../lib/cloudSave';
 import { PinkGemIcon } from './PinkGemIcon';
@@ -6026,6 +6036,169 @@ export const VipModal: React.FC<{
   );
 };
 
+const SantaCandyIllustration: React.FC<{ kind: SantaCandyKind; className?: string }> = ({
+  kind,
+  className = 'w-12 h-12',
+}) => {
+  if (kind === 'candy_mint') {
+    return (
+      <svg viewBox="0 0 64 64" className={className} aria-hidden="true">
+        <defs>
+          <linearGradient id="mintStripe" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0%" stopColor="#ecfdf5" />
+            <stop offset="100%" stopColor="#6ee7b7" />
+          </linearGradient>
+        </defs>
+        <circle cx="32" cy="32" r="28" fill="#064e3b" opacity="0.45" />
+        <path
+          d="M23 50 V26 C23 15 39 13 42 23 C43 26 40 29 37 29"
+          fill="none"
+          stroke="#022c22"
+          strokeWidth="12"
+          strokeLinecap="round"
+        />
+        <path
+          d="M23 50 V26 C23 15 39 13 42 23 C43 26 40 29 37 29"
+          fill="none"
+          stroke="url(#mintStripe)"
+          strokeWidth="8.5"
+          strokeLinecap="round"
+        />
+        <path
+          d="M23 46 V39 M23 33 V27 M27 18 L32 16 M39 20 L42 25"
+          fill="none"
+          stroke="#10b981"
+          strokeWidth="8"
+          strokeLinecap="butt"
+        />
+        <circle cx="32" cy="31" r="6" fill="#ef4444" stroke="#7f1d1d" strokeWidth="1.5" />
+        <path d="M26 28 L32 31 L25 34 Z M38 28 L32 31 L39 34 Z" fill="#f87171" />
+        <circle cx="46" cy="14" r="2.2" fill="#fde047" />
+        <circle cx="15" cy="22" r="1.8" fill="#a7f3d0" />
+      </svg>
+    );
+  }
+  if (kind === 'candy_star') {
+    return (
+      <svg viewBox="0 0 64 64" className={className} aria-hidden="true">
+        <circle cx="32" cy="32" r="28" fill="#713f12" opacity="0.45" />
+        <path d="M12 24 L20 32 L12 40 L18 32 Z" fill="#f59e0b" stroke="#451a03" strokeWidth="1.6" />
+        <path d="M52 24 L44 32 L52 40 L46 32 Z" fill="#f59e0b" stroke="#451a03" strokeWidth="1.6" />
+        <polygon
+          points="32,12 37.5,24 50,25.5 40.8,34 43.2,46.5 32,40.4 20.8,46.5 23.2,34 14,25.5 26.5,24"
+          fill="#fde047"
+          stroke="#78350f"
+          strokeWidth="2.4"
+          strokeLinejoin="round"
+        />
+        <polygon
+          points="32,18 35.5,26 43.5,27 37.6,32.4 39.1,40.2 32,36.2 24.9,40.2 26.4,32.4 20.5,27 28.5,26"
+          fill="#fef08a"
+        />
+        <path d="M31 23 L27 32 H32 L30 39 L37 29 H32 Z" fill="#f97316" />
+      </svg>
+    );
+  }
+  return (
+    <svg viewBox="0 0 64 64" className={className} aria-hidden="true">
+      <circle cx="32" cy="32" r="28" fill="#0c4a6e" opacity="0.45" />
+      <path d="M10 22 L19 32 L10 42 L15 32 Z" fill="#38bdf8" stroke="#082f49" strokeWidth="1.6" />
+      <path d="M54 22 L45 32 L54 42 L49 32 Z" fill="#38bdf8" stroke="#082f49" strokeWidth="1.6" />
+      <circle cx="32" cy="32" r="15.5" fill="#e11d48" stroke="#082f49" strokeWidth="2.4" />
+      <path d="M21 23 C26 17, 38 17, 43 23 C36 25, 28 25, 21 23 Z" fill="#fda4af" />
+      <path
+        d="M19 31 Q32 39 45 31"
+        fill="none"
+        stroke="#e0f2fe"
+        strokeWidth="3.8"
+        strokeLinecap="round"
+      />
+      <circle cx="27" cy="24" r="2.6" fill="#fff1f2" />
+      <circle cx="46" cy="14" r="2.2" fill="#bae6fd" />
+    </svg>
+  );
+};
+
+const CarMountPreviewCanvas: React.FC<{
+  assets: LoadedGameAssets;
+  heroGender: CharacterGender;
+  heroOutfit: TrainerOutfitId;
+  color: CarColorId;
+  facing?: FacingDirection;
+  animate?: boolean;
+  width?: number;
+  height?: number;
+  scale?: number;
+  className?: string;
+}> = ({
+  assets,
+  heroGender,
+  heroOutfit,
+  color,
+  facing = 'right',
+  animate = true,
+  width = 164,
+  height = 92,
+  scale = 1.18,
+  className = '',
+}) => {
+  const canvasRef = useRef<HTMLCanvasElement | null>(null);
+
+  useEffect(() => {
+    let rafId = 0;
+    let disposed = false;
+    const startMs = performance.now();
+
+    const draw = () => {
+      if (disposed) return;
+      const cvs = canvasRef.current;
+      if (!cvs) return;
+      const ctx = cvs.getContext('2d');
+      if (!ctx) return;
+
+      ctx.clearRect(0, 0, cvs.width, cvs.height);
+      ctx.imageSmoothingEnabled = false;
+      const elapsed = performance.now() - startMs;
+      const bank =
+        assets.heroOutfitSprites?.[heroOutfit]?.[heroGender] ??
+        assets.heroSprites[heroGender];
+      const heroFrame = bank[facing][1];
+
+      drawConvertibleCarMount(ctx, {
+        x: Math.round(cvs.width / 2),
+        y: Math.round(cvs.height * 0.78),
+        facing,
+        color,
+        heroFrame,
+        heroSh: 76,
+        isMoving: animate,
+        walkCycle: elapsed * 0.008,
+        nowMs: elapsed,
+        scale,
+      });
+
+      if (animate) {
+        rafId = window.requestAnimationFrame(draw);
+      }
+    };
+
+    draw();
+    return () => {
+      disposed = true;
+      if (rafId) window.cancelAnimationFrame(rafId);
+    };
+  }, [assets, heroGender, heroOutfit, color, facing, animate, scale]);
+
+  return (
+    <canvas
+      ref={canvasRef}
+      width={width}
+      height={height}
+      className={className}
+    />
+  );
+};
+
 export const TrainerProfileModal: React.FC<{
   assets: LoadedGameAssets;
   playerName: string;
@@ -6035,6 +6208,9 @@ export const TrainerProfileModal: React.FC<{
   playerExpPct: number;
   heroGender: CharacterGender;
   heroOutfit: TrainerOutfitId;
+  unlockedMounts?: MountId[];
+  equippedMount?: MountId;
+  mountColor?: CarColorId;
   gold: number;
   gems: number;
   creatures: CreatureInstance[];
@@ -6050,6 +6226,9 @@ export const TrainerProfileModal: React.FC<{
   currentZoneName: string;
   onOpenWardrobe: () => void;
   onOpenVip?: () => void;
+  onOpenSantaEvent?: () => void;
+  onEquipMount?: (mountId: MountId) => void;
+  onSelectMountColor?: (color: CarColorId) => void;
   onRenamePlayer?: (newName: string) => { ok: boolean; error?: string } | void;
   onClose: () => void;
 }> = ({
@@ -6061,6 +6240,9 @@ export const TrainerProfileModal: React.FC<{
   playerExpPct,
   heroGender,
   heroOutfit,
+  unlockedMounts = [],
+  equippedMount = 'none',
+  mountColor = 'red',
   gold,
   gems,
   creatures,
@@ -6076,6 +6258,9 @@ export const TrainerProfileModal: React.FC<{
   currentZoneName,
   onOpenWardrobe,
   onOpenVip,
+  onOpenSantaEvent,
+  onEquipMount,
+  onSelectMountColor,
   onRenamePlayer,
   onClose,
 }) => {
@@ -6303,6 +6488,120 @@ export const TrainerProfileModal: React.FC<{
                 <Crown className="w-3.5 h-3.5 text-amber-300" />
                 <span>{activeVipTier ? 'Gestionar Membresía VIP' : 'Activar Membresía VIP'}</span>
               </button>
+            )}
+          </div>
+
+          {/* Mounts Selector Box ("Monturas") */}
+          <div className="w-full p-3 rounded-xl bg-slate-950/75 border border-rose-400/45 text-left space-y-2">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-1.5 text-[11px] font-extrabold text-amber-300 uppercase tracking-wide">
+                <Car className="w-3.5 h-3.5 text-rose-400" />
+                <span>Monturas</span>
+              </div>
+              {unlockedMounts.includes('holiday_convertible') ? (
+                <span className="text-[10px] font-bold text-emerald-300">Desbloqueado</span>
+              ) : (
+                <span className="text-[10px] font-bold text-slate-400">Evento Santa</span>
+              )}
+            </div>
+
+            {unlockedMounts.includes('holiday_convertible') ? (
+              <>
+                <div className="flex items-center gap-2.5 p-2 rounded-lg bg-[#081b35] border border-cyan-500/30">
+                  <CarMountPreviewCanvas
+                    assets={assets}
+                    heroGender={heroGender}
+                    heroOutfit={heroOutfit}
+                    color={mountColor}
+                    facing="right"
+                    animate={equippedMount === 'holiday_convertible'}
+                    width={108}
+                    height={58}
+                    scale={0.86}
+                    className="shrink-0 rounded bg-slate-950/70"
+                  />
+                  <div className="min-w-0 flex-1 space-y-1">
+                    <div className="text-[11px] font-extrabold text-white truncate">
+                      Descapotable Deportivo
+                    </div>
+                    <div className="text-[10px] text-cyan-200">+28% Vel. de Viaje y Caza</div>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        onEquipMount?.(
+                          equippedMount === 'holiday_convertible' ? 'none' : 'holiday_convertible'
+                        )
+                      }
+                      className={`w-full py-1 px-2 rounded-lg text-[10.5px] font-extrabold cursor-pointer transition-colors ${
+                        equippedMount === 'holiday_convertible'
+                          ? 'bg-emerald-500/25 border border-emerald-400 text-emerald-200 hover:bg-emerald-500/35'
+                          : 'bg-amber-400 hover:bg-amber-300 text-slate-950'
+                      }`}
+                    >
+                      {equippedMount === 'holiday_convertible' ? '✓ Equipado (Desmontar)' : 'Equipar Auto'}
+                    </button>
+                  </div>
+                </div>
+
+                <div className="flex items-center justify-between gap-1.5 pt-0.5">
+                  <span className="text-[10px] font-bold text-slate-300">Color:</span>
+                  <div className="flex items-center gap-1.5">
+                    {CAR_MOUNT_COLORS.map((c) => {
+                      const active = mountColor === c.id;
+                      return (
+                        <button
+                          key={c.id}
+                          type="button"
+                          title={c.name}
+                          onClick={() => onSelectMountColor?.(c.id)}
+                          className={`w-6 h-6 rounded-md border-2 ${c.swatchClass} cursor-pointer transition-transform ${
+                            active
+                              ? 'scale-110 ring-2 ring-amber-300'
+                              : 'opacity-80 hover:opacity-100'
+                          }`}
+                          aria-label={c.name}
+                        />
+                      );
+                    })}
+                  </div>
+                </div>
+              </>
+            ) : (
+              <div className="flex items-center gap-2.5 p-2 rounded-lg bg-[#081b35]/80 border border-slate-700/80">
+                <div className="opacity-65 shrink-0">
+                  <CarMountPreviewCanvas
+                    assets={assets}
+                    heroGender={heroGender}
+                    heroOutfit={heroOutfit}
+                    color="red"
+                    facing="right"
+                    animate={false}
+                    width={96}
+                    height={52}
+                    scale={0.76}
+                  />
+                </div>
+                <div className="min-w-0 flex-1 space-y-1">
+                  <div className="text-[10.5px] font-bold text-slate-200 leading-snug">
+                    Descapotable Navideño (Rojo, Azul, Blanco o Verde)
+                  </div>
+                  <div className="text-[9.5px] text-slate-400">
+                    Completa las 3 fases de caramelos en Villa Brisa.
+                  </div>
+                  {onOpenSantaEvent && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        onClose();
+                        onOpenSantaEvent();
+                      }}
+                      className="px-2.5 py-1 rounded-lg bg-rose-600/85 hover:bg-rose-500 text-white text-[10px] font-extrabold cursor-pointer"
+                    >
+                      Ir al Evento de Santa
+                    </button>
+                  )}
+                </div>
+              </div>
             )}
           </div>
         </div>
@@ -6535,12 +6834,41 @@ export const TrainerProfileModal: React.FC<{
 export const SantaEventModal: React.FC<{
   assets: LoadedGameAssets;
   playerName: string;
+  heroGender: CharacterGender;
+  heroOutfit: TrainerOutfitId;
+  santaEvent: SantaEventProgressState;
+  unlockedMounts: MountId[];
+  mountColor: CarColorId;
+  onClaimPhase: (phase: 1 | 2 | 3) => void;
+  onSelectMountColor: (color: CarColorId) => void;
+  onEquipMount: (mountId: MountId) => void;
   onClose: () => void;
-}> = ({ assets, playerName, onClose }) => {
+}> = ({
+  assets,
+  playerName,
+  heroGender,
+  heroOutfit,
+  santaEvent,
+  unlockedMounts,
+  mountColor,
+  onClaimPhase,
+  onSelectMountColor,
+  onEquipMount,
+  onClose,
+}) => {
+  const [previewFacing, setPreviewFacing] = useState<FacingDirection>('right');
+  const carUnlocked = unlockedMounts.includes('holiday_convertible');
+  const claimedSet = new Set(santaEvent.claimedPhases);
+  const completedPhasesCount = claimedSet.size;
+  const totalCandiesFound =
+    (santaEvent.candies.candy_mint ?? 0) +
+    (santaEvent.candies.candy_star ?? 0) +
+    (santaEvent.candies.candy_ruby ?? 0);
+
   return (
     <ModalShell
-      title="EVENTO DE NAVIDAD · VILLA BRISA"
-      subtitle="Plaza Invernal de Santa Claus · Especial de Diciembre"
+      title="EVENTO DE NAVIDAD · LOS CARAMELOS DE SANTA"
+      subtitle="Misión Especial de 3 Fases en Villa Brisa · Premio Mayor Exclusivo"
       icon={
         <img
           src={assets.propUrls.santa_claus}
@@ -6549,84 +6877,311 @@ export const SantaEventModal: React.FC<{
         />
       }
       onClose={onClose}
-      maxWidth="max-w-[700px]"
+      maxWidth="max-w-[940px]"
     >
       <div className="space-y-4">
-        <div className="relative overflow-hidden rounded-2xl border border-rose-400/50 bg-gradient-to-br from-[#2a0c16] via-[#0c1f3d] to-[#082421] p-5 shadow-[0_14px_38px_rgba(0,0,0,0.55)]">
-          <div className="absolute -right-8 -top-8 w-44 h-44 rounded-full bg-rose-500/15 blur-2xl pointer-events-none" />
-          <div className="absolute -left-8 -bottom-8 w-44 h-44 rounded-full bg-amber-400/12 blur-2xl pointer-events-none" />
-
-          <div className="relative flex flex-col sm:flex-row items-center gap-5">
-            <div className="flex items-end justify-center gap-2 shrink-0 px-3 py-2.5 rounded-xl bg-slate-950/65 border border-amber-300/35">
-              <img
-                src={assets.propUrls.christmas_sleigh}
-                alt="Trineo de Navidad"
-                className="w-28 h-20 object-contain pixelated drop-shadow-[0_6px_12px_rgba(0,0,0,0.65)]"
-              />
-              <img
-                src={assets.propUrls.santa_claus}
-                alt="Santa Claus"
-                className="w-16 h-20 object-contain pixelated drop-shadow-[0_6px_12px_rgba(0,0,0,0.65)]"
-              />
-            </div>
-
-            <div className="flex-1 text-center sm:text-left">
-              <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md bg-rose-500/20 border border-rose-400/55 text-[10px] font-extrabold uppercase tracking-wider text-rose-200 mb-2">
-                <Snowflake className="w-3 h-3 text-sky-300" />
-                <span>Próximamente en Diciembre</span>
+        {/* Festive Hero Story + Interactive Grand Prize Car Preview */}
+        <div className="relative overflow-hidden rounded-2xl border border-rose-400/55 bg-gradient-to-br from-[#2d0c18] via-[#0c203e] to-[#082422] p-4 sm:p-5 shadow-[0_14px_38px_rgba(0,0,0,0.55)]">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-center">
+            <div className="lg:col-span-7 flex flex-col sm:flex-row items-center sm:items-start gap-4">
+              <div className="flex items-end justify-center gap-1.5 shrink-0 px-3 py-2.5 rounded-xl bg-slate-950/70 border border-amber-300/35">
+                <img
+                  src={assets.propUrls.christmas_sleigh}
+                  alt="Trineo de Navidad"
+                  className="w-24 h-16 object-contain pixelated drop-shadow-[0_6px_12px_rgba(0,0,0,0.65)]"
+                />
+                <img
+                  src={assets.propUrls.santa_claus}
+                  alt="Santa Claus"
+                  className="w-14 h-18 object-contain pixelated drop-shadow-[0_6px_12px_rgba(0,0,0,0.65)]"
+                />
               </div>
-              <h3 className="font-display font-extrabold text-lg sm:text-xl text-amber-200 leading-tight">
-                ¡Ho, ho, ho, {playerName}!
-              </h3>
-              <p className="text-xs sm:text-[13px] text-slate-200 leading-relaxed mt-1.5">
-                Santa Claus ha estacionado su trineo en el corazón nevado de{' '}
-                <strong className="text-sky-200">Villa Brisa</strong>. Muy pronto podrás participar
-                en encargos especiales de Navidad, canjear regalos de temporada y desbloquear
-                sorpresas invernales exclusivas.
-              </p>
+
+              <div className="flex-1 text-center sm:text-left space-y-1.5">
+                <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2">
+                  <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md bg-rose-500/25 border border-rose-400/60 text-[10px] font-extrabold uppercase tracking-wider text-rose-100">
+                    <Snowflake className="w-3 h-3 text-sky-300" />
+                    <span>Evento Activo · Diciembre</span>
+                  </span>
+                  <span className="font-mono-num text-[11px] font-extrabold text-amber-300">
+                    Fases: {completedPhasesCount}/3 · Caramelos: {totalCandiesFound}/7
+                  </span>
+                </div>
+                <h3 className="font-display font-extrabold text-lg sm:text-xl text-amber-200 leading-tight">
+                  ¡Ayuda a Santa Claus, {playerName}!
+                </h3>
+                <p className="text-xs text-slate-200 leading-relaxed">
+                  Unos Pokémon traviesos de tipo <strong className="text-emerald-300">Planta</strong>,{' '}
+                  <strong className="text-yellow-300">Eléctrico</strong> y{' '}
+                  <strong className="text-cyan-300">Hielo</strong> asaltaron el trineo de Santa y se
+                  llevaron sus <strong className="text-rose-200">7 caramelos mágicos</strong>.
+                  Derrota Pokémon salvajes de esos tipos para recuperar los caramelos por drop y
+                  reclama cada fase en orden para llevarte su{' '}
+                  <strong className="text-amber-300">Descapotable Deportivo</strong>.
+                </p>
+              </div>
+            </div>
+
+            {/* Grand Prize Car Showcase */}
+            <div className="lg:col-span-5 p-3 rounded-xl bg-slate-950/75 border border-amber-400/50 space-y-2">
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-1.5 text-[11px] font-extrabold text-amber-300 uppercase tracking-wide">
+                  <Car className="w-4 h-4 text-rose-400" />
+                  <span>Gran Premio · Montura Única</span>
+                </div>
+                <span className="text-[10px] font-bold text-cyan-200">
+                  {carUnlocked ? '✓ Desbloqueado' : 'Fase 3/3'}
+                </span>
+              </div>
+
+              <div className="rounded-lg bg-gradient-to-b from-[#0f294a] to-[#061326] border border-cyan-500/30 flex flex-col items-center py-1.5 px-2">
+                <CarMountPreviewCanvas
+                  assets={assets}
+                  heroGender={heroGender}
+                  heroOutfit={heroOutfit}
+                  color={mountColor}
+                  facing={previewFacing}
+                  animate
+                  width={184}
+                  height={82}
+                  scale={1.1}
+                />
+                <div className="text-[11px] font-extrabold text-white mt-0.5">
+                  Descapotable Deportivo Navideño
+                </div>
+                <div className="text-[10px] text-slate-300">
+                  4 Colores · +28% Velocidad · Compatible con Caza y Compañero
+                </div>
+              </div>
+
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-1.5">
+                  {CAR_MOUNT_COLORS.map((c) => {
+                    const active = mountColor === c.id;
+                    return (
+                      <button
+                        key={c.id}
+                        type="button"
+                        title={c.name}
+                        onClick={() => onSelectMountColor(c.id)}
+                        className={`w-6 h-6 rounded-md border-2 ${c.swatchClass} cursor-pointer transition-transform ${
+                          active ? 'scale-110 ring-2 ring-amber-300' : 'opacity-80 hover:opacity-100'
+                        }`}
+                        aria-label={c.name}
+                      />
+                    );
+                  })}
+                </div>
+                <div className="flex items-center gap-1">
+                  {(['down', 'right', 'up', 'left'] as FacingDirection[]).map((dir) => (
+                    <button
+                      key={dir}
+                      type="button"
+                      onClick={() => setPreviewFacing(dir)}
+                      className={`px-1.5 py-0.5 rounded text-[9.5px] font-bold cursor-pointer border ${
+                        previewFacing === dir
+                          ? 'bg-cyan-500 text-slate-950 border-cyan-300'
+                          : 'bg-slate-900 text-slate-300 border-slate-700'
+                      }`}
+                    >
+                      {dir === 'down' ? 'Frente' : dir === 'up' ? 'Atrás' : dir === 'left' ? 'Izq' : 'Der'}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {carUnlocked && (
+                <button
+                  type="button"
+                  onClick={() => onEquipMount('holiday_convertible')}
+                  className="w-full py-1.5 rounded-lg bg-gradient-to-r from-emerald-500 to-cyan-500 hover:brightness-110 text-slate-950 font-extrabold text-[11px] cursor-pointer"
+                >
+                  Equipar Descapotable Ahora
+                </button>
+              )}
             </div>
           </div>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-          <div className="p-3.5 rounded-xl bg-[#0a2140] border border-rose-400/35">
-            <div className="flex items-center gap-2 text-xs font-extrabold text-rose-200 mb-1">
-              <Gift className="w-4 h-4 text-rose-400 shrink-0" />
-              <span>Regalos del Trineo</span>
-            </div>
-            <p className="text-[11px] text-slate-300 leading-snug">
-              Entregas festivas de objetos especiales, Poké Balls conmemorativas y recompensas de evento.
-            </p>
-          </div>
+        {/* 3 Playable Quest Phases */}
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+          {SANTA_EVENT_PHASES.map((phase) => {
+            const candyDef = SANTA_CANDY_DEFS[phase.candyId];
+            const collected = Math.min(phase.requiredCount, santaEvent.candies[phase.candyId] ?? 0);
+            const pct = Math.round((collected / phase.requiredCount) * 100);
+            const isClaimed = claimedSet.has(phase.phase);
+            const prevClaimed = phase.phase === 1 || claimedSet.has(phase.phase - 1);
+            const canClaim = !isClaimed && prevClaimed && collected >= phase.requiredCount;
+            const elemStyle = ELEMENT_COLORS[phase.targetElement];
+            const heldDef = HELD_ITEMS_CATALOG[phase.rewards.heldItemId];
+            const boostDef = BOOST_CATALOG[phase.rewards.boostId];
+            const ballEntries = Object.entries(phase.rewards.balls) as [BallKind, number][];
 
-          <div className="p-3.5 rounded-xl bg-[#0a2140] border border-amber-400/35">
-            <div className="flex items-center gap-2 text-xs font-extrabold text-amber-200 mb-1">
-              <Sparkles className="w-4 h-4 text-amber-300 shrink-0" />
-              <span>Misiones de Invierno</span>
-            </div>
-            <p className="text-[11px] text-slate-300 leading-snug">
-              Retos temporales junto a Santa Claus con premios únicos de temporada navideña.
-            </p>
-          </div>
+            return (
+              <div
+                key={phase.phase}
+                className={`p-3.5 rounded-2xl border-2 flex flex-col justify-between gap-3 transition-all ${
+                  isClaimed
+                    ? 'bg-[#08242a]/85 border-emerald-400/65'
+                    : canClaim
+                      ? 'bg-[#102648] border-amber-400 shadow-[0_0_20px_rgba(251,191,36,0.22)]'
+                      : 'bg-[#0a2140] border-cyan-500/35'
+                }`}
+              >
+                <div className="space-y-2.5">
+                  <div className="flex items-start gap-2.5">
+                    <div className="w-14 h-14 rounded-xl bg-slate-950/80 border border-white/15 flex items-center justify-center shrink-0 p-1">
+                      <SantaCandyIllustration kind={phase.candyId} className="w-12 h-12" />
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center justify-between gap-1">
+                        <span className="text-[10px] font-extrabold uppercase tracking-wider text-amber-300">
+                          {phase.difficultyLabel}
+                        </span>
+                        {isClaimed && (
+                          <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
+                        )}
+                      </div>
+                      <h4 className="font-display font-extrabold text-[13px] text-white leading-snug mt-0.5">
+                        {phase.title}
+                      </h4>
+                      <div className="flex flex-wrap items-center gap-1.5 mt-1">
+                        <span
+                          className={`px-1.5 py-0.5 rounded border text-[9.5px] font-extrabold ${elemStyle.bg} ${elemStyle.border} text-white`}
+                        >
+                          Tipo {phase.targetElement}
+                        </span>
+                        <span className="text-[10px] font-semibold text-cyan-200">
+                          {candyDef.dropRateLabel}
+                        </span>
+                      </div>
+                    </div>
+                  </div>
 
-          <div className="p-3.5 rounded-xl bg-[#0a2140] border border-sky-400/35">
-            <div className="flex items-center gap-2 text-xs font-extrabold text-sky-200 mb-1">
-              <Flame className="w-4 h-4 text-orange-400 shrink-0" />
-              <span>Fogatas de Villa Brisa</span>
-            </div>
-            <p className="text-[11px] text-slate-300 leading-snug">
-              Siéntate en las bancas junto al fuego con tu compañero Pokémon mientras comienza el evento.
-            </p>
-          </div>
+                  <div className="p-2.5 rounded-xl bg-slate-950/65 border border-white/10 space-y-1.5">
+                    <div className="flex items-center justify-between text-[11px]">
+                      <span className="font-bold text-slate-200 truncate">{candyDef.name}</span>
+                      <span className="font-mono-num font-extrabold text-amber-300 shrink-0">
+                        {collected} / {phase.requiredCount}
+                      </span>
+                    </div>
+                    <div className="h-2 rounded-full bg-slate-900 border border-slate-700 overflow-hidden">
+                      <div
+                        className="h-full transition-all duration-300"
+                        style={{
+                          width: `${pct}%`,
+                          backgroundColor: isClaimed ? '#34d399' : candyDef.accentHex,
+                        }}
+                      />
+                    </div>
+                    <div className="text-[10px] text-slate-300 leading-snug">
+                      <strong className="text-sky-200">Dónde cazar:</strong> {candyDef.zoneHint}
+                    </div>
+                  </div>
+
+                  {/* Phase Rewards */}
+                  <div className="space-y-1.5">
+                    <div className="text-[10px] font-extrabold uppercase tracking-wider text-slate-400">
+                      Recompensas de Fase {phase.phase}
+                    </div>
+                    <div className="grid grid-cols-2 gap-1.5 text-[10.5px]">
+                      <div className="px-2 py-1 rounded-lg bg-slate-950/75 border border-amber-400/35 flex items-center gap-1.5">
+                        <img src={assets.goldCoinUrl} alt="Oro" className="w-4 h-4 object-contain shrink-0" />
+                        <span className="font-mono-num font-extrabold text-amber-300 truncate">
+                          +{phase.rewards.gold.toLocaleString('es-ES')}
+                        </span>
+                      </div>
+                      <div className="px-2 py-1 rounded-lg bg-slate-950/75 border border-pink-400/35 flex items-center gap-1.5">
+                        <PinkGemIcon className="w-3.5 h-3.5 shrink-0" />
+                        <span className="font-mono-num font-extrabold text-pink-200">
+                          +{phase.rewards.gems} Gemas
+                        </span>
+                      </div>
+                      {ballEntries.map(([bKey, bQty]) => (
+                        <div
+                          key={bKey}
+                          className="px-2 py-1 rounded-lg bg-slate-950/75 border border-cyan-400/30 flex items-center gap-1.5"
+                        >
+                          <img
+                            src={assets.itemUrls[bKey]}
+                            alt={BALL_CONFIG[bKey].label}
+                            className="w-4 h-4 object-contain shrink-0"
+                          />
+                          <span className="font-mono-num font-bold text-slate-100 truncate">
+                            {bQty}× {BALL_CONFIG[bKey].label.replace(' Ball', '')}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                    <div className="space-y-1 text-[10.5px]">
+                      <div className="px-2 py-1 rounded-lg bg-slate-950/75 border border-violet-400/35 flex items-center gap-1.5">
+                        <Shield className="w-3.5 h-3.5 text-violet-300 shrink-0" />
+                        <span className="font-bold text-violet-200 truncate">
+                          Equipo: {heldDef.name} ({heldDef.shortEffect})
+                        </span>
+                      </div>
+                      <div className="px-2 py-1 rounded-lg bg-slate-950/75 border border-sky-400/35 flex items-center gap-1.5">
+                        <img
+                          src={assets.boostUrls[boostDef.kind]}
+                          alt={boostDef.name}
+                          className="w-4 h-4 object-contain shrink-0"
+                        />
+                        <span className="font-bold text-sky-200 truncate">
+                          Boost: {boostDef.name}
+                        </span>
+                      </div>
+                      {phase.rewards.unlocksCarMount && (
+                        <div className="px-2 py-1 rounded-lg bg-gradient-to-r from-rose-950/90 to-amber-950/80 border border-amber-400/70 flex items-center gap-1.5">
+                          <Car className="w-3.5 h-3.5 text-amber-300 shrink-0" />
+                          <span className="font-extrabold text-amber-200">
+                            + Montura Descapotable (4 Colores)
+                          </span>
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                </div>
+
+                <button
+                  type="button"
+                  disabled={!canClaim}
+                  onClick={() => onClaimPhase(phase.phase)}
+                  className={`w-full py-2 rounded-xl font-display font-extrabold text-xs transition-all ${
+                    isClaimed
+                      ? 'bg-emerald-950/80 border border-emerald-400/60 text-emerald-300 cursor-default'
+                      : canClaim
+                        ? 'bg-gradient-to-r from-rose-500 via-red-500 to-amber-400 hover:brightness-110 text-white border border-amber-200 shadow-lg cursor-pointer'
+                        : 'bg-slate-900/90 border border-slate-700 text-slate-400 cursor-not-allowed'
+                  }`}
+                >
+                  {isClaimed
+                    ? '✓ Recompensa Reclamada'
+                    : !prevClaimed
+                      ? `Completa primero la Fase ${phase.phase - 1}`
+                      : collected < phase.requiredCount
+                        ? `Faltan ${phase.requiredCount - collected} caramelos`
+                        : `Reclamar Fase ${phase.phase}`}
+                </button>
+              </div>
+            );
+          })}
         </div>
 
-        <div className="flex justify-end pt-1">
+        {/* Bottom Info Strip */}
+        <div className="flex flex-col sm:flex-row items-center justify-between gap-3 px-4 py-2.5 rounded-xl bg-slate-950/75 border border-rose-400/35">
+          <div className="text-[11px] text-slate-300 flex items-center gap-2">
+            <Gift className="w-4 h-4 text-rose-400 shrink-0" />
+            <span>
+              Tip: También puedes encontrar el <strong className="text-rose-200">Traje Navideño de Santa / Noel</strong> exclusivo en la{' '}
+              <strong className="text-amber-300">Tienda VIP</strong> por <strong className="text-pink-300">35 Gemas Rosadas</strong>.
+            </span>
+          </div>
           <button
             type="button"
             onClick={onClose}
-            className="px-5 py-2.5 rounded-xl bg-gradient-to-r from-rose-600 via-red-500 to-amber-500 hover:brightness-110 text-white font-display font-extrabold text-xs sm:text-sm border border-amber-200/70 shadow-lg cursor-pointer transition-all"
+            className="px-5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-white font-display font-extrabold text-xs border border-slate-500/70 cursor-pointer shrink-0"
           >
-            Volver a Villa Brisa
+            Volver al Mapa
           </button>
         </div>
       </div>

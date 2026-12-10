@@ -1063,6 +1063,195 @@ function createProfessionsMasterNpc(heroCharsImg: HTMLImageElement): HTMLCanvasE
   return out;
 }
 
+function paintNurseJoySantaOutfit(base: HTMLCanvasElement): HTMLCanvasElement {
+  const bw = base.width;
+  const bh = base.height;
+  const rawCtx = base.getContext('2d')!;
+  const rawData = rawCtx.getImageData(0, 0, bw, bh).data;
+
+  let minX = bw;
+  let maxX = 0;
+  let minY = bh;
+  let maxY = 0;
+  for (let y = 0; y < bh; y++) {
+    for (let x = 0; x < bw; x++) {
+      if (rawData[(y * bw + x) * 4 + 3] > 30) {
+        if (x < minX) minX = x;
+        if (x > maxX) maxX = x;
+        if (y < minY) minY = y;
+        if (y > maxY) maxY = y;
+      }
+    }
+  }
+  if (maxY <= minY) return base;
+
+  const spriteH = maxY - minY + 1;
+  const spriteW = maxX - minX + 1;
+  const padTop = Math.max(8, Math.round(spriteH * 0.14));
+  const out = document.createElement('canvas');
+  out.width = bw;
+  out.height = bh + padTop;
+  const ctx = out.getContext('2d')!;
+  ctx.imageSmoothingEnabled = false;
+  ctx.drawImage(base, 0, padTop);
+
+  const imgData = ctx.getImageData(0, 0, out.width, out.height);
+  const d = imgData.data;
+  const topY = minY + padTop;
+  const botY = maxY + padTop;
+  const centerX = Math.round((minX + maxX) * 0.5);
+
+  // 1) Transform Nurse Joy's dress/uniform & cap into festive crimson Santa attire while keeping hair, face & outlines intact
+  for (let y = 0; y < out.height; y++) {
+    const relY = (y - topY) / Math.max(1, spriteH);
+    for (let x = 0; x < out.width; x++) {
+      const idx = (y * out.width + x) * 4;
+      if (d[idx + 3] < 25) continue;
+      const r = d[idx];
+      const g = d[idx + 1];
+      const b = d[idx + 2];
+      const lum = 0.299 * r + 0.587 * g + 0.114 * b;
+
+      // Preserve dark linework & shadows
+      if (lum < 62) continue;
+
+      const isFaceRegion =
+        relY >= 0.17 &&
+        relY <= 0.43 &&
+        Math.abs(x - centerX) <= spriteW * 0.26;
+      const isSkin =
+        r > g + 8 && g >= b - 4 && r >= 165 && b >= 95 && Math.abs(x - centerX) <= spriteW * 0.34;
+      const isPinkHair =
+        relY < 0.44 &&
+        r >= 160 &&
+        b >= 120 &&
+        r > g + 16 &&
+        b > g + 4;
+
+      if (isFaceRegion || isSkin || isPinkHair) continue;
+
+      // Nurse cap -> rich red Santa hat base
+      if (relY >= -0.02 && relY <= 0.22 && Math.abs(x - centerX) <= spriteW * 0.28) {
+        const shade = Math.max(0.55, Math.min(1.15, lum / 205));
+        d[idx] = clampByte(218 * shade);
+        d[idx + 1] = clampByte(32 * shade);
+        d[idx + 2] = clampByte(38 * shade);
+        continue;
+      }
+
+      // Dress/apron & shoes -> crimson Santa coat & boots
+      if (relY >= 0.41 && relY <= 0.87) {
+        const shade = Math.max(0.45, Math.min(1.18, lum / 205));
+        d[idx] = clampByte(224 * shade);
+        d[idx + 1] = clampByte(28 * shade);
+        d[idx + 2] = clampByte(36 * shade);
+      } else if (relY > 0.87) {
+        // Dark winter boots with warm trim
+        const shade = Math.max(0.4, Math.min(1.0, lum / 190));
+        d[idx] = clampByte(48 * shade);
+        d[idx + 1] = clampByte(26 * shade);
+        d[idx + 2] = clampByte(28 * shade);
+      }
+    }
+  }
+  ctx.putImageData(imgData, 0, 0);
+
+  // 2) Fluffy white fur collar, center coat trim, skirt hem, and black/gold Santa belt
+  const collarY = Math.round(topY + spriteH * 0.43);
+  const beltY = Math.round(topY + spriteH * 0.61);
+  const hemY = Math.round(topY + spriteH * 0.79);
+  const furW = Math.max(10, Math.round(spriteW * 0.36));
+  const hemW = Math.max(14, Math.round(spriteW * 0.56));
+
+  ctx.save();
+  // Collar fur
+  ctx.fillStyle = '#f8fafc';
+  ctx.strokeStyle = '#64748b';
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.roundRect(centerX - furW * 0.5, collarY, furW, Math.max(3, Math.round(spriteH * 0.055)), 2);
+  ctx.fill();
+  ctx.stroke();
+
+  // Vertical fur strip down front coat
+  const stripW = Math.max(3, Math.round(spriteW * 0.11));
+  ctx.fillStyle = '#f8fafc';
+  ctx.fillRect(centerX - Math.floor(stripW / 2), collarY + 2, stripW, hemY - collarY);
+
+  // Black leather belt & bright gold buckle
+  const beltW = Math.max(12, Math.round(spriteW * 0.42));
+  const beltH = Math.max(3, Math.round(spriteH * 0.05));
+  ctx.fillStyle = '#18181b';
+  ctx.fillRect(centerX - Math.floor(beltW / 2), beltY, beltW, beltH);
+  const buckleW = Math.max(5, Math.round(spriteW * 0.16));
+  ctx.fillStyle = '#fbbf24';
+  ctx.fillRect(centerX - Math.floor(buckleW / 2), beltY - 1, buckleW, beltH + 2);
+  ctx.fillStyle = '#92400e';
+  ctx.fillRect(centerX - Math.max(1, Math.floor(buckleW * 0.25)), beltY, Math.max(2, Math.floor(buckleW * 0.5)), beltH);
+
+  // Fluffy white skirt hem
+  ctx.fillStyle = '#f8fafc';
+  ctx.strokeStyle = '#64748b';
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.roundRect(centerX - Math.floor(hemW / 2), hemY, hemW, Math.max(4, Math.round(spriteH * 0.065)), 2.5);
+  ctx.fill();
+  ctx.stroke();
+
+  // 3) Crisp red-and-white Santa Hat seated cleanly atop Nurse Joy's head
+  const hatBaseY = Math.round(topY + spriteH * 0.17);
+  const hatHalfW = Math.max(11, Math.round(spriteW * 0.34));
+  const hatPeakY = Math.max(2, Math.round(topY - padTop * 0.65));
+  const tipX = Math.min(out.width - 5, Math.round(centerX + hatHalfW * 0.92));
+  const tipY = Math.round(hatPeakY + spriteH * 0.08);
+
+  // Hat dark outline + bright crimson cone + shadow fold
+  ctx.fillStyle = '#dc2626';
+  ctx.strokeStyle = '#450a0a';
+  ctx.lineWidth = 1.4;
+  ctx.beginPath();
+  ctx.moveTo(centerX - hatHalfW * 0.9, hatBaseY);
+  ctx.quadraticCurveTo(centerX - hatHalfW * 0.35, hatPeakY, centerX + hatHalfW * 0.15, hatPeakY);
+  ctx.quadraticCurveTo(tipX - 2, hatPeakY + 1, tipX, tipY);
+  ctx.quadraticCurveTo(centerX + hatHalfW * 0.72, hatBaseY - 2, centerX + hatHalfW * 0.9, hatBaseY);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+
+  // Subtle darker crimson crease under droop
+  ctx.fillStyle = '#991b1b';
+  ctx.beginPath();
+  ctx.moveTo(centerX + hatHalfW * 0.15, hatPeakY + 3);
+  ctx.quadraticCurveTo(tipX - 3, tipY - 1, tipX - 2, tipY + 2);
+  ctx.quadraticCurveTo(centerX + hatHalfW * 0.62, hatBaseY - 2, centerX + hatHalfW * 0.4, hatBaseY - 2);
+  ctx.closePath();
+  ctx.fill();
+
+  // Fluffy white Santa hat fur brim across crown
+  const brimH = Math.max(5, Math.round(spriteH * 0.075));
+  ctx.fillStyle = '#ffffff';
+  ctx.strokeStyle = '#475569';
+  ctx.lineWidth = 1.2;
+  ctx.beginPath();
+  ctx.roundRect(centerX - hatHalfW, hatBaseY - Math.round(brimH * 0.45), hatHalfW * 2, brimH, 3.5);
+  ctx.fill();
+  ctx.stroke();
+
+  // White fluffy pom-pom
+  const pomR = Math.max(3, Math.round(spriteW * 0.085));
+  ctx.fillStyle = '#ffffff';
+  ctx.strokeStyle = '#475569';
+  ctx.lineWidth = 1.1;
+  ctx.beginPath();
+  ctx.arc(tipX, tipY + 1, pomR, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+
+  ctx.restore();
+  void botY;
+  return out;
+}
+
 interface FrameAnatomy {
   minX: number;
   maxX: number;
@@ -1505,32 +1694,272 @@ function paintTailoredOutfitFrame(
   return out;
 }
 
+function paintSantaNoelFrame(
+  src: HTMLCanvasElement,
+  gender: CharacterGender,
+  facing: 'down' | 'left' | 'right' | 'up'
+): HTMLCanvasElement {
+  const w = src.width;
+  const h = src.height;
+  const out = document.createElement('canvas');
+  out.width = w;
+  out.height = h;
+  const ctx = out.getContext('2d')!;
+  ctx.imageSmoothingEnabled = false;
+  ctx.drawImage(src, 0, 0);
+
+  const anat = measureFrameAnatomy(src);
+  const spriteH = Math.max(20, anat.maxY - anat.minY + 1);
+  const imgData = ctx.getImageData(0, 0, w, h);
+  const d = imgData.data;
+
+  // Track painted torso/hem coordinates so fur trim hugs exact sprite silhouette
+  const coatPixels = new Uint8Array(w * h);
+
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      const cellIdx = y * w + x;
+      const idx = cellIdx * 4;
+      if (d[idx + 3] < 25) continue;
+
+      const r = d[idx];
+      const g = d[idx + 1];
+      const b = d[idx + 2];
+      const lum = 0.299 * r + 0.587 * g + 0.114 * b;
+      const maxCh = Math.max(r, g, b);
+      const minCh = Math.min(r, g, b);
+      const sat = maxCh - minCh;
+
+      const isSkin =
+        r > g + 14 &&
+        g >= b &&
+        b >= 58 &&
+        r >= 150 &&
+        !(r > 205 && g > 195 && b > 190);
+      if (isSkin) continue;
+
+      const isEyeOrFaceWhite =
+        y < anat.minY + spriteH * 0.36 && r > 185 && g > 185 && b > 185 && sat < 24;
+      if (isEyeOrFaceWhite) continue;
+
+      const inEyeBox =
+        facing !== 'up' &&
+        y < anat.minY + spriteH * 0.225 &&
+        Math.abs(x - anat.headCenterX) <= 8;
+      if (inEyeBox) continue;
+
+      const relY = (y - anat.minY) / spriteH;
+      const isBlueCloak =
+        relY >= 0.2 &&
+        ((b > r + 10 && b > g + 4) ||
+          (b >= r + 5 && b >= g + 2 && lum < 135 && r < 120));
+      const isBrownTunic =
+        relY >= 0.33 &&
+        r > b + 12 &&
+        r > 60 &&
+        g < r * 0.9 &&
+        b < 115;
+      const isFootZone = relY >= 0.77;
+      const isDarkTrousers = lum < 85 && sat < 24 && relY >= 0.56;
+
+      if (isFootZone && (isBrownTunic || isDarkTrousers || lum < 140)) {
+        // Dark winter boots with crisp contrast
+        d[idx] = clampByte(lum * 0.42 + 12);
+        d[idx + 1] = clampByte(lum * 0.38 + 11);
+        d[idx + 2] = clampByte(lum * 0.44 + 14);
+      } else if (isBlueCloak || isBrownTunic || (relY >= 0.4 && relY < 0.76 && isDarkTrousers)) {
+        // Rich crimson Christmas velvet coat
+        coatPixels[cellIdx] = 1;
+        const shade = Math.max(0.42, Math.min(1.22, lum / 172));
+        d[idx] = clampByte(226 * shade + 18);
+        d[idx + 1] = clampByte(28 * shade + 4);
+        d[idx + 2] = clampByte(38 * shade + 6);
+      }
+    }
+  }
+
+  // Catch shaded collar pixels touching crimson coat around shoulders
+  const colTop = Math.max(0, Math.floor(anat.minY + spriteH * 0.2));
+  const colBot = Math.min(h - 1, Math.ceil(anat.minY + spriteH * 0.48));
+  for (let y = colTop; y <= colBot; y++) {
+    for (let x = 1; x < w - 1; x++) {
+      const cellIdx = y * w + x;
+      if (coatPixels[cellIdx]) continue;
+      const idx = cellIdx * 4;
+      if (d[idx + 3] < 25) continue;
+      const r = d[idx];
+      const g = d[idx + 1];
+      const b = d[idx + 2];
+      const lum = 0.299 * r + 0.587 * g + 0.114 * b;
+      const isSkin =
+        r > g + 14 &&
+        g >= b &&
+        b >= 58 &&
+        r >= 150 &&
+        !(r > 205 && g > 195 && b > 190);
+      if (isSkin) continue;
+      if (b > r + 2 && b >= g && lum < 145) {
+        let nearCoat = false;
+        for (let dy = -2; dy <= 2 && !nearCoat; dy++) {
+          const ny = y + dy;
+          if (ny < 0 || ny >= h) continue;
+          for (let dx = -2; dx <= 2; dx++) {
+            const nx = x + dx;
+            if (nx >= 0 && nx < w && coatPixels[ny * w + nx]) {
+              nearCoat = true;
+              break;
+            }
+          }
+        }
+        if (nearCoat) {
+          coatPixels[cellIdx] = 1;
+          d[idx] = clampByte(lum * 1.35 + 48);
+          d[idx + 1] = clampByte(lum * 0.2 + 6);
+          d[idx + 2] = clampByte(lum * 0.26 + 8);
+        }
+      }
+    }
+  }
+
+  ctx.putImageData(imgData, 0, 0);
+
+  const px = (rx: number, ry: number, rw: number, rh: number, color: string) => {
+    ctx.fillStyle = color;
+    ctx.fillRect(Math.round(rx), Math.round(ry), Math.round(rw), Math.round(rh));
+  };
+
+  // Helper: paint white fur strip strictly onto existing coat pixels in a Y band
+  const paintFurBand = (yStart: number, yEnd: number) => {
+    const fd = ctx.getImageData(0, 0, w, h);
+    const arr = fd.data;
+    const ys = Math.max(0, Math.round(yStart));
+    const ye = Math.min(h - 1, Math.round(yEnd));
+    for (let y = ys; y <= ye; y++) {
+      const isBottomRim = y === ye;
+      for (let x = 0; x < w; x++) {
+        const cellIdx = y * w + x;
+        if (!coatPixels[cellIdx]) continue;
+        const idx = cellIdx * 4;
+        arr[idx] = isBottomRim ? 226 : 252;
+        arr[idx + 1] = isBottomRim ? 232 : 253;
+        arr[idx + 2] = isBottomRim ? 240 : 255;
+      }
+    }
+    ctx.putImageData(fd, 0, 0);
+  };
+
+  // Plush white fur collar & lower coat hem trim (skirt trim slightly higher for female)
+  const collarTop = anat.minY + spriteH * 0.36;
+  const collarBot = anat.minY + spriteH * 0.43;
+  paintFurBand(collarTop, collarBot);
+
+  const hemTop = anat.minY + spriteH * (gender === 'female' ? 0.67 : 0.71);
+  const hemBot = anat.minY + spriteH * (gender === 'female' ? 0.73 : 0.76);
+  paintFurBand(hemTop, hemBot);
+
+  // Classic black & golden buckle Santa belt at waist
+  const beltY = Math.round(anat.minY + spriteH * 0.56);
+  const beltData = ctx.getImageData(0, 0, w, h);
+  const bd = beltData.data;
+  for (let y = beltY - 1; y <= beltY + 1; y++) {
+    if (y < 0 || y >= h) continue;
+    for (let x = 0; x < w; x++) {
+      const cellIdx = y * w + x;
+      if (!coatPixels[cellIdx]) continue;
+      const idx = cellIdx * 4;
+      bd[idx] = 18;
+      bd[idx + 1] = 24;
+      bd[idx + 2] = 38;
+    }
+  }
+  ctx.putImageData(beltData, 0, 0);
+
+  // Vertical white center trim + gold belt buckle (front & side hints)
+  const cx = anat.torsoCenterX;
+  if (facing === 'down') {
+    for (let y = Math.round(collarBot + 1); y < Math.round(hemTop); y++) {
+      if (y < 0 || y >= h) continue;
+      for (let ox = -1; ox <= 0; ox++) {
+        const tx = cx + ox;
+        if (tx >= 0 && tx < w && coatPixels[y * w + tx]) {
+          px(tx, y, 1, 1, y % 2 === 0 ? '#ffffff' : '#e2e8f0');
+        }
+      }
+    }
+    px(cx - 2, beltY - 1, 4, 3, '#f59e0b');
+    px(cx - 1, beltY - 1, 2, 2, '#fef08a');
+    px(cx - 1, beltY, 1, 1, '#1e293b');
+  } else if (facing === 'left' || facing === 'right') {
+    const bx = facing === 'left' ? cx - 4 : cx + 2;
+    px(bx, beltY - 1, 3, 3, '#fbbf24');
+  }
+
+  // Festive crimson & fluffy white Santa Hat on top of head
+  const isSide = facing === 'left' || facing === 'right';
+  const dirShift = facing === 'left' ? -1 : facing === 'right' ? 1 : 0;
+  const hcx = anat.headCenterX + dirShift;
+  const hatBaseY = Math.max(9, anat.headTopY + 3);
+  const brimHalf = isSide ? 7 : 9;
+  const hatLeft = hcx - brimHalf;
+  const brimW = brimHalf * 2;
+
+  // Outline behind hat body
+  px(hatLeft - 1, hatBaseY - 4, brimW + 2, 5, '#2b0a0a');
+  px(hatLeft + 1, hatBaseY - 9, brimW - 2, 6, '#2b0a0a');
+  px(hcx - 5, hatBaseY - 13, 10, 5, '#2b0a0a');
+
+  // Red velvet cone body
+  px(hatLeft + 2, hatBaseY - 8, brimW - 4, 5, '#dc2626');
+  px(hcx - 4, hatBaseY - 12, 8, 4, '#ef4444');
+  px(hcx - 2, hatBaseY - 11, 4, 2, '#fca5a5');
+
+  // Curved droop tail + snowy pompom
+  const tailDir = facing === 'left' ? 1 : -1;
+  const tipX = hcx + tailDir * (isSide ? 6 : 8);
+  px(hcx + (tailDir > 0 ? 3 : -7), hatBaseY - 10, 5, 4, '#b91c1c');
+  px(tipX - 2, hatBaseY - 8, 5, 5, '#2b0a0a');
+  px(tipX - 1, hatBaseY - 7, 3, 3, '#ffffff');
+  px(tipX, hatBaseY - 5, 2, 1, '#cbd5e1');
+
+  // Fluffy white fur hat brim
+  px(hatLeft, hatBaseY - 3, brimW, 3, '#ffffff');
+  px(hatLeft + 1, hatBaseY - 1, brimW - 2, 1, '#cbd5e1');
+
+  return out;
+}
+
 function buildOutfitHeroSet(
   baseSet: DirectionalSpriteSet,
   outfit: TrainerOutfitId,
   gender: CharacterGender
 ): DirectionalSpriteSet {
   if (outfit === 'classic') return baseSet;
+  const paintFn =
+    outfit === 'santa_noel'
+      ? (frame: HTMLCanvasElement, f: 'down' | 'left' | 'right' | 'up') =>
+          paintSantaNoelFrame(frame, gender, f)
+      : (frame: HTMLCanvasElement, f: 'down' | 'left' | 'right' | 'up') =>
+          paintTailoredOutfitFrame(frame, outfit, gender, f);
   return {
     down: [
-      paintTailoredOutfitFrame(baseSet.down[0], outfit, gender, 'down'),
-      paintTailoredOutfitFrame(baseSet.down[1], outfit, gender, 'down'),
-      paintTailoredOutfitFrame(baseSet.down[2], outfit, gender, 'down'),
+      paintFn(baseSet.down[0], 'down'),
+      paintFn(baseSet.down[1], 'down'),
+      paintFn(baseSet.down[2], 'down'),
     ],
     left: [
-      paintTailoredOutfitFrame(baseSet.left[0], outfit, gender, 'left'),
-      paintTailoredOutfitFrame(baseSet.left[1], outfit, gender, 'left'),
-      paintTailoredOutfitFrame(baseSet.left[2], outfit, gender, 'left'),
+      paintFn(baseSet.left[0], 'left'),
+      paintFn(baseSet.left[1], 'left'),
+      paintFn(baseSet.left[2], 'left'),
     ],
     right: [
-      paintTailoredOutfitFrame(baseSet.right[0], outfit, gender, 'right'),
-      paintTailoredOutfitFrame(baseSet.right[1], outfit, gender, 'right'),
-      paintTailoredOutfitFrame(baseSet.right[2], outfit, gender, 'right'),
+      paintFn(baseSet.right[0], 'right'),
+      paintFn(baseSet.right[1], 'right'),
+      paintFn(baseSet.right[2], 'right'),
     ],
     up: [
-      paintTailoredOutfitFrame(baseSet.up[0], outfit, gender, 'up'),
-      paintTailoredOutfitFrame(baseSet.up[1], outfit, gender, 'up'),
-      paintTailoredOutfitFrame(baseSet.up[2], outfit, gender, 'up'),
+      paintFn(baseSet.up[0], 'up'),
+      paintFn(baseSet.up[1], 'up'),
+      paintFn(baseSet.up[2], 'up'),
     ],
   };
 }
@@ -2183,6 +2612,109 @@ interface DecodedGif {
 
 const gifCache = new Map<string, DecodedGif | 'loading' | 'failed'>();
 const staticImgCache = new Map<string, HTMLImageElement>();
+const staticSharpCanvasCache = new Map<string, { canvas: HTMLCanvasElement; bounds: SpriteOpaqueBounds }>();
+
+/**
+ * Eliminates blurry semi-transparent halos, reinforces Gen-5 pixel-art ink outlines
+ * (deepening faint contours and adding subtle dark-colored edge definition on pale rims),
+ * and adds crisp interior vibrance so sprites look razor-sharp over any biome terrain.
+ */
+function refinePokemonFrameCrisp(canvas: HTMLCanvasElement): void {
+  const ctx = canvas.getContext('2d', { willReadFrequently: true });
+  if (!ctx) return;
+  const { width: w, height: h } = canvas;
+  if (w < 2 || h < 2) return;
+
+  let imgData: ImageData;
+  try {
+    imgData = ctx.getImageData(0, 0, w, h);
+  } catch {
+    return;
+  }
+  const d = imgData.data;
+  const totalPx = w * h;
+  const alphaMask = new Uint8Array(totalPx);
+
+  // Pass 1: Hard crisp alpha cutoff to eliminate muddy anti-aliased fringe pixels
+  for (let p = 0; p < totalPx; p++) {
+    const off = p * 4;
+    const a = d[off + 3];
+    if (a < 108) {
+      d[off] = 0;
+      d[off + 1] = 0;
+      d[off + 2] = 0;
+      d[off + 3] = 0;
+      alphaMask[p] = 0;
+    } else {
+      d[off + 3] = 255;
+      alphaMask[p] = 1;
+    }
+  }
+
+  // Pass 2: Pronounce outer silhouette ink outlines + crisp interior micro-contrast
+  for (let y = 0; y < h; y++) {
+    const row = y * w;
+    for (let x = 0; x < w; x++) {
+      const p = row + x;
+      if (alphaMask[p] === 0) continue;
+
+      const off = p * 4;
+      const r = d[off];
+      const g = d[off + 1];
+      const b = d[off + 2];
+
+      const touchesEmpty =
+        x === 0 ||
+        x === w - 1 ||
+        y === 0 ||
+        y === h - 1 ||
+        alphaMask[p - 1] === 0 ||
+        alphaMask[p + 1] === 0 ||
+        alphaMask[p - w] === 0 ||
+        alphaMask[p + w] === 0;
+
+      const lum = 0.299 * r + 0.587 * g + 0.114 * b;
+
+      if (touchesEmpty) {
+        // Pronounce contour ink lines cleanly without crushing into flat harsh black
+        if (lum < 95) {
+          d[off] = Math.max(6, Math.round(r * 0.64));
+          d[off + 1] = Math.max(6, Math.round(g * 0.64));
+          d[off + 2] = Math.max(10, Math.round(b * 0.68));
+        } else if (lum > 175) {
+          // Pale/icy/white wingtips or ears: give natural dark-tinted ink edge so they never wash into snow
+          d[off] = Math.max(14, Math.round(r * 0.54));
+          d[off + 1] = Math.max(14, Math.round(g * 0.54));
+          d[off + 2] = Math.max(18, Math.round(b * 0.58));
+        } else {
+          d[off] = Math.max(10, Math.round(r * 0.68));
+          d[off + 1] = Math.max(10, Math.round(g * 0.68));
+          d[off + 2] = Math.max(14, Math.round(b * 0.72));
+        }
+      } else {
+        // Interior pixel: deepen internal ink linework slightly & boost clarity
+        if (lum < 68) {
+          d[off] = Math.max(5, Math.round(r * 0.8));
+          d[off + 1] = Math.max(5, Math.round(g * 0.8));
+          d[off + 2] = Math.max(8, Math.round(b * 0.82));
+        } else {
+          // Gentle clarity & saturation polish
+          const avg = (r + g + b) / 3;
+          const satGain = 1.07;
+          const conGain = 1.05;
+          const sr = avg + (r - avg) * satGain;
+          const sg = avg + (g - avg) * satGain;
+          const sb = avg + (b - avg) * satGain;
+          d[off] = Math.min(255, Math.max(0, Math.round(128 + (sr - 128) * conGain)));
+          d[off + 1] = Math.min(255, Math.max(0, Math.round(128 + (sg - 128) * conGain)));
+          d[off + 2] = Math.min(255, Math.max(0, Math.round(128 + (sb - 128) * conGain)));
+        }
+      }
+    }
+  }
+
+  ctx.putImageData(imgData, 0, 0);
+}
 
 function measureCanvasOpaqueBounds(frames: HTMLCanvasElement[]): SpriteOpaqueBounds {
   const first = frames[0];
@@ -2284,9 +2816,10 @@ async function decodeGifFrames(url: string): Promise<DecodedGif> {
     const c = document.createElement('canvas');
     c.width = img.displayWidth;
     c.height = img.displayHeight;
-    const ctx = c.getContext('2d')!;
+    const ctx = c.getContext('2d', { willReadFrequently: true })!;
     ctx.imageSmoothingEnabled = false;
     ctx.drawImage(img, 0, 0);
+    refinePokemonFrameCrisp(c);
     const durMs = Math.max(40, Math.round((img.duration ?? 80000) / 1000));
     runningMs += durMs;
     frames.push(c);
@@ -2300,8 +2833,8 @@ async function decodeGifFrames(url: string): Promise<DecodedGif> {
 }
 
 /**
- * Returns the active animated Gen-5 Black/White frame (or static PNG fallback
- * while decoding) along with tight opaque content bounds for accurate shadow/ring alignment.
+ * Returns the active animated Gen-5 Black/White frame (sharpened and outline-pronounced)
+ * along with tight opaque content bounds for accurate shadow/ring/articulation alignment.
  */
 export function getPokemonSpriteFrameWithBounds(
   slug: string,
@@ -2334,10 +2867,30 @@ export function getPokemonSpriteFrameWithBounds(
       });
   }
 
-  // Immediate native GIF fallback while decoder parses frames
+  // Fallback path: sharpen static image onto an offscreen crisp canvas once loaded
   const staticKey = `${slug}_${isShiny ? 's' : 'n'}`;
+  const existingSharp = staticSharpCanvasCache.get(staticKey);
+  if (existingSharp) {
+    return { frame: existingSharp.canvas, bounds: existingSharp.bounds };
+  }
   const existingStatic = staticImgCache.get(staticKey);
   if (existingStatic && existingStatic.complete && existingStatic.naturalWidth > 0) {
+    try {
+      const c = document.createElement('canvas');
+      c.width = existingStatic.naturalWidth;
+      c.height = existingStatic.naturalHeight;
+      const cCtx = c.getContext('2d', { willReadFrequently: true });
+      if (cCtx) {
+        cCtx.imageSmoothingEnabled = false;
+        cCtx.drawImage(existingStatic, 0, 0);
+        refinePokemonFrameCrisp(c);
+        const bounds = measureCanvasOpaqueBounds([c]);
+        staticSharpCanvasCache.set(staticKey, { canvas: c, bounds });
+        return { frame: c, bounds };
+      }
+    } catch {
+      // ignore fallback canvas error
+    }
     return {
       frame: existingStatic,
       bounds: {
@@ -3461,9 +4014,10 @@ export function loadAllGameAssets(
       }),
       { enhanceLighting: true, clearOuterPockets: true }
     );
+    const healerSanta = paintNurseJoySantaOutfit(healerClean);
     const characters = {
       hero: extractCellWithTransparentBg(heroCharsImg, 0, 0, cw, ch, 232),
-      healer: healerClean,
+      healer: healerSanta,
       shopkeeper: retouchHeroWalkFrame(
         extractCellWithTransparentBg(heroCharsImg, cw * 2, 0, cw, ch, 228, {
           defringePasses: 3,
@@ -3720,6 +4274,16 @@ export function loadAllGameAssets(
           { fixDownUp: true }
         ),
       },
+      santa_noel: {
+        male: buildOutfitHeroSet(stripHeldStaffFromSet(heroSprites.male), 'santa_noel', 'male'),
+        female: buildOutfitHeroSet(
+          relaxFemaleUnarmedHandsSet(stripHeldStaffFromSet(heroSprites.female), {
+            fixDownUp: true,
+          }),
+          'santa_noel',
+          'female'
+        ),
+      },
     };
 
     const heroOutfitPortraits: Record<TrainerOutfitId, Record<CharacterGender, string>> = {
@@ -3779,6 +4343,10 @@ export function loadAllGameAssets(
       brawler: {
         male: heroOutfitSprites.brawler.male.down[1].toDataURL('image/png'),
         female: heroOutfitSprites.brawler.female.down[1].toDataURL('image/png'),
+      },
+      santa_noel: {
+        male: heroOutfitSprites.santa_noel.male.down[1].toDataURL('image/png'),
+        female: heroOutfitSprites.santa_noel.female.down[1].toDataURL('image/png'),
       },
     };
 

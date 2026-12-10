@@ -12,6 +12,8 @@ import {
   InventoryState,
   PokemonSpeciesDef,
   RarityTier,
+  SantaCandyKind,
+  SantaEventProgressState,
   WildMonsterEntity,
 } from '../data/gameTypes';
 import {
@@ -22,6 +24,8 @@ import {
   BERRIES_CATALOG,
   BERRY_ORDER,
   rollProfessionMaterialDrop,
+  rollSantaCandyDrop,
+  SANTA_CANDY_DEFS,
   selectHuntTmDrop,
   TM_BY_ID,
 } from '../data/itemsCatalog';
@@ -98,6 +102,7 @@ export interface BackgroundHuntSimInput {
   captureBonusPct: number;
   creaturesCount: number;
   maxStorageCapacity: number;
+  santaEvent?: SantaEventProgressState;
   nowMs?: number;
   rng?: () => number;
 }
@@ -125,6 +130,7 @@ export interface BackgroundHuntSimResult {
     tms: Record<string, number>;
     materials: InventoryState['materials'];
   };
+  gainedSantaCandies: Partial<Record<SantaCandyKind, number>>;
   dropItemsForSession: HuntSessionDropEntry[];
   capturedCreatures: CreatureInstance[];
   discoveredSlugs: string[];
@@ -461,6 +467,7 @@ export function simulateBackgroundHuntElapsed(
         tms: {},
         materials: [],
       },
+      gainedSantaCandies: {},
       dropItemsForSession: [],
       capturedCreatures: [],
       discoveredSlugs: [],
@@ -634,6 +641,7 @@ export function simulateBackgroundHuntElapsed(
         tms: {},
         materials: [],
       },
+      gainedSantaCandies: {},
       dropItemsForSession: [],
       capturedCreatures: [],
       discoveredSlugs: [],
@@ -685,6 +693,14 @@ export function simulateBackgroundHuntElapsed(
   const gainedBerries: Partial<Record<BerryId, number>> = {};
   const gainedTms: Record<string, number> = {};
   const gainedMaterialsMap: Record<string, InventoryState['materials'][number]> = {};
+  const gainedSantaCandies: Partial<Record<SantaCandyKind, number>> = {};
+  const workingSantaEvent: SantaEventProgressState | null = input.santaEvent
+    ? {
+        candies: { ...input.santaEvent.candies },
+        claimedPhases: [...input.santaEvent.claimedPhases],
+        completedAt: input.santaEvent.completedAt,
+      }
+    : null;
   let gainedPotions = 0;
 
   const dropMap: Record<string, HuntSessionDropEntry> = {};
@@ -856,6 +872,21 @@ export function simulateBackgroundHuntElapsed(
         count: 1,
         kind: 'material',
       });
+    }
+
+    if (workingSantaEvent) {
+      const santaDrop = rollSantaCandyDrop(wildSp.elements, workingSantaEvent, isShiny, rng);
+      if (santaDrop) {
+        workingSantaEvent.candies[santaDrop] = (workingSantaEvent.candies[santaDrop] ?? 0) + 1;
+        gainedSantaCandies[santaDrop] = (gainedSantaCandies[santaDrop] ?? 0) + 1;
+        addDropEntry({
+          id: santaDrop,
+          label: SANTA_CANDY_DEFS[santaDrop].name,
+          count: 1,
+          kind: 'santa_candy',
+          element: SANTA_CANDY_DEFS[santaDrop].stolenByType,
+        });
+      }
     }
 
     // VIP Auto-capture simulation (only when user enabled it & storage has room)
@@ -1045,6 +1076,7 @@ export function simulateBackgroundHuntElapsed(
       tms: gainedTms,
       materials: Object.values(gainedMaterialsMap),
     },
+    gainedSantaCandies,
     dropItemsForSession: dropList,
     capturedCreatures,
     discoveredSlugs: Array.from(discoveredSet),

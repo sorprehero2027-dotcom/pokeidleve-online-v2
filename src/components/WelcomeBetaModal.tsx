@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Gift, HelpCircle } from 'lucide-react';
+import { Gift } from 'lucide-react';
 import welcomeBetaBgFallbackUrl from '../assets/images/welcome_beta_v2_bg_1796791579524.jpg';
 import { HeldItemId } from '../data/gameTypes';
 import { HELD_ITEMS_CATALOG } from '../data/itemsCatalog';
@@ -88,13 +88,13 @@ export const WelcomeBetaModal: React.FC<WelcomeBetaModalProps> = ({
         </div>
 
         {/* Lower reward showcase dock — detailed crisp item icons + enlarged Rainbow claim CTA */}
-        <div className="relative z-10 -mt-3 border-t border-cyan-400/20 bg-gradient-to-b from-[#071830]/98 via-[#051226] to-[#030b18] px-4 pb-4 pt-3.5 sm:px-6 sm:pb-5">
+        <div className="relative z-10 -mt-3 border-t border-amber-400/30 bg-gradient-to-b from-[#0f172a]/98 via-[#0b1322] to-[#070b14] px-4 pb-4 pt-3.5 sm:px-6 sm:pb-5">
           <div className="mb-2.5 flex items-center justify-between gap-2 text-[11px]">
-            <div className="flex items-center gap-1.5 font-semibold text-cyan-200">
-              <Gift className="h-3.5 w-3.5 text-amber-300" />
+            <div className="flex items-center gap-2 font-semibold text-amber-200">
+              <Gift className="h-4 w-4 text-amber-300" />
               <span>Obsequio de Bienvenida por tu Primer Comienzo</span>
             </div>
-            <span className="text-[10px] font-medium text-slate-400">
+            <span className="text-[10px] font-medium text-emerald-300/85">
               {claimedHeldItemId ? 'Recompensa entregada' : 'Exclusivo nuevo entrenador'}
             </span>
           </div>
@@ -102,8 +102,8 @@ export const WelcomeBetaModal: React.FC<WelcomeBetaModalProps> = ({
           {/* 4 Detailed Reward Cards */}
           <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
             {/* 100 Pink Diamonds */}
-            <div className="flex items-center gap-2.5 rounded-xl border border-pink-400/30 bg-slate-900/75 px-3 py-2.5 shadow-inner">
-              <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg border border-pink-300/30 bg-pink-500/12">
+            <div className="flex items-center gap-2.5 rounded-xl border border-pink-400/35 bg-slate-900/80 px-3 py-2.5 shadow-inner">
+              <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg border border-pink-300/35 bg-pink-500/14">
                 <PinkGemIcon className="h-8 w-8 drop-shadow-[0_2px_8px_rgba(244,114,182,0.55)]" />
               </div>
               <div className="min-w-0">
@@ -117,8 +117,8 @@ export const WelcomeBetaModal: React.FC<WelcomeBetaModalProps> = ({
             </div>
 
             {/* 10 Master Balls */}
-            <div className="flex items-center gap-2.5 rounded-xl border border-purple-400/35 bg-slate-900/75 px-3 py-2.5 shadow-inner">
-              <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg border border-purple-300/30 bg-purple-500/12">
+            <div className="flex items-center gap-2.5 rounded-xl border border-purple-400/35 bg-slate-900/80 px-3 py-2.5 shadow-inner">
+              <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg border border-purple-300/35 bg-purple-500/14">
                 <img
                   src={assets.itemUrls.master}
                   alt="Master Ball"
@@ -136,8 +136,8 @@ export const WelcomeBetaModal: React.FC<WelcomeBetaModalProps> = ({
             </div>
 
             {/* 10 Premier Balls */}
-            <div className="flex items-center gap-2.5 rounded-xl border border-rose-300/30 bg-slate-900/75 px-3 py-2.5 shadow-inner">
-              <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg border border-rose-200/25 bg-rose-500/10">
+            <div className="flex items-center gap-2.5 rounded-xl border border-rose-300/35 bg-slate-900/80 px-3 py-2.5 shadow-inner">
+              <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg border border-rose-200/30 bg-rose-500/12">
                 <img
                   src={assets.itemUrls.premier}
                   alt="Premier Ball"
@@ -154,12 +154,12 @@ export const WelcomeBetaModal: React.FC<WelcomeBetaModalProps> = ({
               </div>
             </div>
 
-            {/* 1 Random Pokemon Equipment (static crisp emblem until claimed, zero cycling lag) */}
+            {/* 1 Random Pokemon Equipment (static crisp 2D pixel chest emblem until claimed, zero cycling lag) */}
             <div
               className={`flex items-center gap-2.5 rounded-xl border px-3 py-2.5 shadow-inner transition-colors ${
                 claimedHeldItemId
-                  ? 'border-amber-300/60 bg-amber-950/35'
-                  : 'border-amber-400/35 bg-slate-900/75'
+                  ? 'border-amber-300/65 bg-amber-950/35'
+                  : 'border-amber-400/35 bg-slate-900/80'
               }`}
             >
               <div className="relative flex h-11 w-11 shrink-0 items-center justify-center rounded-lg border border-amber-300/40 bg-gradient-to-br from-amber-500/20 via-orange-500/10 to-slate-950">
@@ -170,7 +170,16 @@ export const WelcomeBetaModal: React.FC<WelcomeBetaModalProps> = ({
                     className="h-8 w-8 object-contain drop-shadow-[0_2px_10px_rgba(251,191,36,0.65)]"
                   />
                 ) : (
-                  <HelpCircle className="h-7 w-7 text-amber-300 drop-shadow-[0_2px_8px_rgba(251,191,36,0.45)]" />
+                  <svg viewBox="0 0 16 16" className="h-8 w-8 drop-shadow-[0_2px_6px_rgba(251,191,36,0.45)]" shapeRendering="crispEdges">
+                    <rect x="2" y="4" width="12" height="9" fill="#92400e" />
+                    <rect x="2" y="3" width="12" height="3" fill="#b45309" />
+                    <rect x="1" y="6" width="14" height="2" fill="#facc15" />
+                    <rect x="4" y="3" width="2" height="10" fill="#fbbf24" />
+                    <rect x="10" y="3" width="2" height="10" fill="#fbbf24" />
+                    <rect x="7" y="6" width="2" height="3" fill="#fef08a" />
+                    <rect x="11" y="1" width="1" height="2" fill="#fde047" />
+                    <rect x="10" y="2" width="3" height="1" fill="#fde047" />
+                  </svg>
                 )}
               </div>
               <div className="min-w-0">
