@@ -4,6 +4,7 @@ import { HUNT_ZONES } from '../src/data/worldData';
 import {
   GROUND_POOL_STAMPS,
   STAMP_SPRITE_BASE_SIZE,
+  getRiverCenterAt,
   getStampBlockBox,
   isBlockedForPokemon,
 } from '../src/data/worldCollision';
@@ -104,7 +105,8 @@ test('Villa Brisa Christmas hub has enlarged bounds, Santa, sleigh, benches, bon
   }
 });
 
-test('all hunt zones are enlarged (3200x2240) with 3 bridges and unobstructed spawns, clusters, and patrols', () => {
+test('all hunt zones are enlarged (3200x2240), have trails, biome-matched rivers/bridges, and unobstructed spawns, clusters, and patrols', () => {
+  const dryBiomes = new Set(['meadow', 'autumn', 'electric', 'ghost', 'psychic']);
   for (const zone of HUNT_ZONES) {
     if (zone.isSafeHub) continue;
     assert.ok(
@@ -112,9 +114,29 @@ test('all hunt zones are enlarged (3200x2240) with 3 bridges and unobstructed sp
       `${zone.id} expected at least 3200x2240, got ${zone.worldWidth}x${zone.worldHeight}`
     );
     assert.ok(
-      zone.bridges.length >= 3,
-      `${zone.id} should have at least 3 bridges crossing its river`
+      zone.roads.some((rd) => rd.kind === 'trail' && (rd.points?.length ?? 0) >= 3),
+      `${zone.id} should use interconnected winding trail paths`
     );
+    if (dryBiomes.has(zone.biome)) {
+      assert.equal(
+        zone.rivers.length,
+        0,
+        `${zone.id} (${zone.biome}) should not force a bisecting river`
+      );
+    } else if (zone.rivers.some((rv) => rv.shape !== 'pond')) {
+      const rv = zone.rivers[0];
+      assert.ok(
+        zone.bridges.length >= 3,
+        `${zone.id} should have at least 3 bridges crossing its river`
+      );
+      for (const br of zone.bridges) {
+        const expectedCenter = getRiverCenterAt(rv, br.y);
+        assert.ok(
+          Math.abs(br.x - expectedCenter) <= 24,
+          `${zone.id} bridge (${br.x}, ${br.y}) misaligned from river center ${expectedCenter}`
+        );
+      }
+    }
     assert.equal(
       isBlockedForPokemon(zone, zone.spawnX, zone.spawnY),
       false,
@@ -136,8 +158,17 @@ test('all hunt zones are enlarged (3200x2240) with 3 bridges and unobstructed sp
     }
   }
 
+  const villa = HUNT_ZONES.find((z) => z.id === 'villa_brisa')!;
+  const villaRiver = villa.rivers[0];
+  const villaBridge = villa.bridges[0];
+  assert.ok(
+    Math.abs(villaBridge.y - getRiverCenterAt(villaRiver, villaBridge.x)) <= 12,
+    'Villa Brisa central stone bridge must align cleanly with the meandering winter river'
+  );
+
   const bossArena = HUNT_ZONES.find((z) => z.id === 'world_boss_arena');
   assert.ok(bossArena, 'world_boss_arena must exist');
+  assert.equal(isBlockedForPokemon(bossArena, 560, 540), false, 'world_boss_arena boss spawn must be unobstructed');
   assert.equal(isBlockedForPokemon(bossArena, 790, 540), false, 'world_boss_arena trainer target must be unobstructed');
   assert.equal(isBlockedForPokemon(bossArena, 900, 540), false, 'world_boss_arena raider center must be unobstructed');
 });

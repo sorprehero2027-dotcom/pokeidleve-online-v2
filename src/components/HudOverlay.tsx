@@ -43,6 +43,7 @@ import {
   ProfessionCraftJob,
   ProfessionId,
   ProfessionMaterialId,
+  SantaCandyKind,
   StatusHealKind,
   TrainerOutfitId,
   VipTierId,
@@ -59,6 +60,10 @@ import {
   POKEMON_BY_SLUG,
   RARITY_CONFIG,
 } from '../data/worldData';
+import {
+  buildOrganicBlobPoints,
+  buildRiverPolygonPoints,
+} from '../data/worldCollision';
 import {
   BERRIES_CATALOG,
   getDailyWorldWeather,
@@ -93,7 +98,11 @@ function resolveHuntDropIcon(entry: HuntSessionDropEntry, assets: LoadedGameAsse
     return (entry.element && assets.candyUrls?.[entry.element]) || assets.dockIconUrls.bag;
   }
   if (entry.kind === 'santa_candy') {
-    return assets.propUrls.santa_claus ?? assets.dockIconUrls.bag;
+    return (
+      assets.santaCandyUrls?.[entry.id as SantaCandyKind] ??
+      assets.propUrls.santa_claus ??
+      assets.dockIconUrls.bag
+    );
   }
   if (entry.kind === 'berry') {
     return assets.berryUrls?.[entry.id as BerryId] || assets.dockIconUrls.bag;
@@ -362,27 +371,52 @@ export const HudOverlay: React.FC<HudOverlayProps> = ({
           ctx.fill();
         }
 
-        // Walkable shallow zones
+        // Organic walkable shallow zones
         for (const sh of zone.walkableShallows ?? []) {
           ctx.fillStyle =
             sh.kind === 'ice'
-              ? 'rgba(186, 230, 253, 0.32)'
+              ? 'rgba(186, 230, 253, 0.34)'
               : sh.kind === 'thicket'
-                ? 'rgba(21, 128, 61, 0.28)'
-                : 'rgba(56, 189, 248, 0.28)';
-          ctx.fillRect(sh.x * sx, sh.y * sy, Math.max(3, sh.w * sx), Math.max(3, sh.h * sy));
+                ? 'rgba(21, 128, 61, 0.30)'
+                : 'rgba(56, 189, 248, 0.30)';
+          if (sh.shape === 'rect') {
+            ctx.fillRect(sh.x * sx, sh.y * sy, Math.max(3, sh.w * sx), Math.max(3, sh.h * sy));
+          } else {
+            const seed = (sh.x * 0.013 + sh.y * 0.019) % (Math.PI * 2);
+            const pts = buildOrganicBlobPoints(
+              sh.x + sh.w * 0.5,
+              sh.y + sh.h * 0.5,
+              sh.w * 0.5,
+              sh.h * 0.5,
+              seed,
+              20
+            );
+            ctx.beginPath();
+            pts.forEach((p, idx) => {
+              if (idx === 0) ctx.moveTo(p.x * sx, p.y * sy);
+              else ctx.lineTo(p.x * sx, p.y * sy);
+            });
+            ctx.closePath();
+            ctx.fill();
+          }
         }
 
-        // Rivers & Lava channels with subtle bank border
+        // Curved rivers & magma channels with organic shore outline
         for (const rv of zone.rivers) {
-          const rx = rv.x * sx;
-          const ry = rv.y * sy;
-          const rw = Math.max(3, rv.w * sx);
-          const rh = Math.max(3, rv.h * sy);
-          ctx.fillStyle = 'rgba(8, 15, 30, 0.35)';
-          ctx.fillRect(rx - 0.8, ry - 0.8, rw + 1.6, rh + 1.6);
-          ctx.fillStyle = rv.kind === 'lava' ? '#ea580c' : rv.kind === 'ice' ? '#7dd3fc' : zone.waterColor;
-          ctx.fillRect(rx, ry, rw, rh);
+          const poly = buildRiverPolygonPoints(rv, 0, 28);
+          if (poly.length >= 3) {
+            ctx.beginPath();
+            poly.forEach((p, idx) => {
+              if (idx === 0) ctx.moveTo(p.x * sx, p.y * sy);
+              else ctx.lineTo(p.x * sx, p.y * sy);
+            });
+            ctx.closePath();
+            ctx.strokeStyle = 'rgba(8, 15, 30, 0.40)';
+            ctx.lineWidth = 1.6;
+            ctx.stroke();
+            ctx.fillStyle = rv.kind === 'lava' ? '#ea580c' : rv.kind === 'ice' ? '#7dd3fc' : zone.waterColor;
+            ctx.fill();
+          }
         }
 
         // Subtle soft depth vignette around map borders (no repetitive grid lines)
@@ -399,24 +433,47 @@ export const HudOverlay: React.FC<HudOverlayProps> = ({
         ctx.fillStyle = miniVignette;
         ctx.fillRect(0, 0, size, size);
 
-        // Roads & Plazas with subtle border & center path
+        // Interconnected winding trails & soft clearings (zero boxy rectangle loops)
         for (const rd of zone.roads) {
-          ctx.fillStyle = 'rgba(68, 64, 60, 0.55)';
-          if (rd.kind === 'hstrip') {
+          if (rd.kind === 'trail' && rd.points && rd.points.length >= 2) {
+            const pts = rd.points;
+            ctx.save();
+            ctx.lineCap = 'round';
+            ctx.lineJoin = 'round';
+            ctx.beginPath();
+            ctx.moveTo(pts[0].x * sx, pts[0].y * sy);
+            for (let i = 1; i < pts.length; i++) {
+              ctx.lineTo(pts[i].x * sx, pts[i].y * sy);
+            }
+            ctx.strokeStyle = 'rgba(68, 64, 60, 0.58)';
+            ctx.lineWidth = 4.4;
+            ctx.stroke();
+            ctx.strokeStyle = '#d6d3d1';
+            ctx.lineWidth = 2.4;
+            ctx.stroke();
+            ctx.restore();
+          } else if (rd.kind === 'hstrip') {
+            ctx.fillStyle = 'rgba(68, 64, 60, 0.55)';
             const len = (rd.x2 ?? rd.x + 300) - rd.x;
             ctx.fillRect(rd.x * sx, rd.y * sy - 2.4, Math.max(5, len * sx), 4.8);
             ctx.fillStyle = '#d6d3d1';
             ctx.fillRect(rd.x * sx, rd.y * sy - 1.3, Math.max(5, len * sx), 2.6);
           } else if (rd.kind === 'vstrip') {
+            ctx.fillStyle = 'rgba(68, 64, 60, 0.55)';
             const len = (rd.y2 ?? rd.y + 300) - rd.y;
             ctx.fillRect(rd.x * sx - 2.4, rd.y * sy, 4.8, Math.max(5, len * sy));
             ctx.fillStyle = '#d6d3d1';
             ctx.fillRect(rd.x * sx - 1.3, rd.y * sy, 2.6, Math.max(5, len * sy));
           } else {
-            const box = rd.kind === 'square' || rd.kind === 'plaza' ? 9 : 6.5;
-            ctx.fillRect(rd.x * sx - box / 2, rd.y * sy - box / 2, box, box);
+            const rad = rd.kind === 'square' || rd.kind === 'plaza' ? 4.4 : 3.2;
+            ctx.fillStyle = 'rgba(68, 64, 60, 0.55)';
+            ctx.beginPath();
+            ctx.arc(rd.x * sx, rd.y * sy, rad, 0, Math.PI * 2);
+            ctx.fill();
             ctx.fillStyle = '#d6d3d1';
-            ctx.fillRect(rd.x * sx - (box - 2) / 2, rd.y * sy - (box - 2) / 2, box - 2, box - 2);
+            ctx.beginPath();
+            ctx.arc(rd.x * sx, rd.y * sy, Math.max(1.8, rad - 1.1), 0, Math.PI * 2);
+            ctx.fill();
           }
         }
 
@@ -686,6 +743,19 @@ export const HudOverlay: React.FC<HudOverlayProps> = ({
                       <span
                         className="animate-meteor-streak absolute top-4 left-1/2 w-10 h-[2px] rounded-full bg-gradient-to-r from-rose-200 via-rose-400 to-transparent shadow-[0_0_8px_rgba(251,113,133,0.85)]"
                         style={{ animationDelay: '1.75s', animationDuration: '2.6s' }}
+                      />
+                    </div>
+                  )}
+                  {heroBanner === 'christmas_eve' && (
+                    <div className="pointer-events-none absolute inset-0 overflow-hidden">
+                      <span className="animate-pulse absolute top-1.5 left-1/4 w-1.5 h-1.5 rounded-full bg-amber-200 shadow-[0_0_8px_#fde047]" />
+                      <span
+                        className="animate-pulse absolute top-4 left-2/3 w-1.5 h-1.5 rounded-full bg-emerald-200 shadow-[0_0_8px_#34d399]"
+                        style={{ animationDelay: '0.6s' }}
+                      />
+                      <span
+                        className="animate-pulse absolute bottom-2 left-1/2 w-1 h-1 rounded-full bg-white shadow-[0_0_6px_#ffffff]"
+                        style={{ animationDelay: '1.15s' }}
                       />
                     </div>
                   )}
@@ -1676,25 +1746,40 @@ export const HudOverlay: React.FC<HudOverlayProps> = ({
                       </div>
                       {dropList.length > 0 && (
                         <div className="pt-1 mt-1 border-t border-cyan-500/20 max-h-[88px] overflow-y-auto team-scroll-clean flex flex-wrap gap-1">
-                          {dropList.map((entry) => (
-                            <div
-                              key={entry.id}
-                              title={`${entry.label} x${entry.count}`}
-                              className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-slate-950/75 border border-white/10 text-[9.5px]"
-                            >
-                              <img
-                                src={resolveHuntDropIcon(entry, assets)}
-                                alt={entry.label}
-                                className="w-3.5 h-3.5 object-contain shrink-0"
-                              />
-                              <span className="text-slate-100 truncate max-w-[92px]">
-                                {entry.label}
-                              </span>
-                              <span className="font-mono-num text-amber-300 font-extrabold">
-                                ×{entry.count}
-                              </span>
-                            </div>
-                          ))}
+                          {dropList.map((entry) => {
+                            const isSantaCandy = entry.kind === 'santa_candy';
+                            return (
+                              <div
+                                key={entry.id}
+                                title={
+                                  isSantaCandy
+                                    ? `${entry.label} (Objeto Navideño de Santa) ×${entry.count}`
+                                    : `${entry.label} x${entry.count}`
+                                }
+                                className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[9.5px] ${
+                                  isSantaCandy
+                                    ? 'bg-gradient-to-r from-[#3a0b17]/95 via-[#0d2d24]/95 to-[#3a0b17]/95 border border-red-400/80 shadow-[0_0_8px_rgba(248,113,113,0.28)]'
+                                    : 'bg-slate-950/75 border border-white/10'
+                                }`}
+                              >
+                                <img
+                                  src={resolveHuntDropIcon(entry, assets)}
+                                  alt={entry.label}
+                                  className={`${isSantaCandy ? 'w-4 h-4' : 'w-3.5 h-3.5'} object-contain shrink-0`}
+                                />
+                                <span
+                                  className={`truncate max-w-[92px] ${
+                                    isSantaCandy ? 'text-rose-100 font-bold' : 'text-slate-100'
+                                  }`}
+                                >
+                                  {entry.label}
+                                </span>
+                                <span className="font-mono-num text-amber-300 font-extrabold">
+                                  ×{entry.count}
+                                </span>
+                              </div>
+                            );
+                          })}
                         </div>
                       )}
                     </div>

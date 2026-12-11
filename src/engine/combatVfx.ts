@@ -1,4 +1,11 @@
-import { BallThrowEffect, CombatEffect, ElementType, TrainerAuraId } from '../data/gameTypes';
+import {
+  BallThrowEffect,
+  CombatEffect,
+  ElementType,
+  FacingDirection,
+  MountId,
+  TrainerAuraId,
+} from '../data/gameTypes';
 import { ELEMENT_COLORS } from '../data/worldData';
 import type { LoadedGameAssets } from './spriteLoader';
 
@@ -109,22 +116,23 @@ export function drawTrainerPowerAura(
     const ry = (8.5 + pulse * 1.3) * scale;
 
     if (layer === 'back') {
-      // Sleek undulating ground vortex ring with razor shadow core + crisp rim on any biome
+      // Sleek undulating ground vortex ring with razor shadow core + softly translucent lines
+      ctx.globalAlpha = 0.4;
       ctx.fillStyle = shadowTheme.groundFill;
       ctx.beginPath();
       ctx.ellipse(x, y - 1, rx * 0.96, ry * 0.9, 0, 0, Math.PI * 2);
       ctx.fill();
 
       ctx.strokeStyle = shadowTheme.groundOuter;
-      ctx.globalAlpha = 0.6;
-      ctx.lineWidth = Math.max(1.2, 1.5 * scale);
+      ctx.globalAlpha = 0.42;
+      ctx.lineWidth = Math.max(1.1, 1.35 * scale);
       ctx.beginPath();
       ctx.ellipse(x, y - 1, rx, ry, 0, 0, Math.PI * 2);
       ctx.stroke();
 
       ctx.strokeStyle = shadowTheme.groundInner;
-      ctx.globalAlpha = 0.96;
-      ctx.lineWidth = Math.max(2.6, 3.2 * scale);
+      ctx.globalAlpha = 0.7;
+      ctx.lineWidth = Math.max(2.2, 2.7 * scale);
       ctx.beginPath();
       ctx.ellipse(x, y - 1, rx * 0.84, ry * 0.82, 0, 0, Math.PI * 2);
       ctx.stroke();
@@ -161,10 +169,10 @@ export function drawTrainerPowerAura(
           rightPts.push({ px: cx + halfW, py });
         }
 
-        // Outer crisp rim hairline so shadow silhouette always separates cleanly
-        ctx.globalAlpha = 0.58;
+        // Outer crisp rim hairline (slightly softer transparency)
+        ctx.globalAlpha = 0.38;
         ctx.strokeStyle = idx % 2 === 0 ? shadowTheme.spineEven : shadowTheme.spineOdd;
-        ctx.lineWidth = 1.3 * scale;
+        ctx.lineWidth = 1.2 * scale;
         ctx.beginPath();
         spinePts.forEach((pt, i) => {
           if (i === 0) ctx.moveTo(pt.px, pt.py);
@@ -173,10 +181,10 @@ export function drawTrainerPowerAura(
         ctx.stroke();
 
         // Main stylized undulating flame-ribbon polygon
-        ctx.globalAlpha = 0.94;
+        ctx.globalAlpha = 0.64;
         ctx.fillStyle = shadowTheme.bodyFill;
         ctx.strokeStyle = shadowTheme.bodyStroke;
-        ctx.lineWidth = 1.15 * scale;
+        ctx.lineWidth = 1.1 * scale;
         ctx.beginPath();
         leftPts.forEach((pt, i) => {
           if (i === 0) ctx.moveTo(pt.px, pt.py);
@@ -190,9 +198,9 @@ export function drawTrainerPowerAura(
         ctx.stroke();
 
         // Razor-thin luminous core filament running along the inner spine
-        ctx.globalAlpha = 0.48;
+        ctx.globalAlpha = 0.32;
         ctx.strokeStyle = shadowTheme.coreFilament;
-        ctx.lineWidth = Math.max(0.8, 0.95 * scale);
+        ctx.lineWidth = Math.max(0.75, 0.9 * scale);
         ctx.beginPath();
         for (let i = 1; i < spinePts.length - 2; i++) {
           const pt = spinePts[i];
@@ -211,10 +219,10 @@ export function drawTrainerPowerAura(
         const fade = cycle < 0.2 ? cycle / 0.2 : 1 - (cycle - 0.2) / 0.8;
         const r = (2.6 + (i % 2) * 0.9) * scale * Math.max(0.35, 1 - cycle * 0.5);
 
-        ctx.globalAlpha = Math.max(0, fade * 0.94);
+        ctx.globalAlpha = Math.max(0, fade * 0.68);
         ctx.fillStyle = shadowTheme.sparkFill;
         ctx.strokeStyle = i % 2 === 0 ? shadowTheme.sparkStrokeEven : shadowTheme.sparkStrokeOdd;
-        ctx.lineWidth = 1.1 * scale;
+        ctx.lineWidth = 1.05 * scale;
         ctx.beginPath();
         ctx.moveTo(wx, wy - r * 1.45);
         ctx.lineTo(wx + r * 0.72, wy);
@@ -230,17 +238,17 @@ export function drawTrainerPowerAura(
         const ang = nowMs * 0.0036 + a * Math.PI;
         const startA = ang;
         const endA = ang + 0.85;
-        ctx.globalAlpha = 0.84;
+        ctx.globalAlpha = 0.56;
         ctx.strokeStyle = shadowTheme.tendrilDark;
-        ctx.lineWidth = 3 * scale;
+        ctx.lineWidth = 2.6 * scale;
         ctx.lineCap = 'round';
         ctx.beginPath();
         ctx.ellipse(x, y - 1, rx * 0.95, ry * 0.95, 0, startA, endA);
         ctx.stroke();
 
-        ctx.globalAlpha = 0.68;
+        ctx.globalAlpha = 0.44;
         ctx.strokeStyle = shadowTheme.tendrilRim;
-        ctx.lineWidth = 1.1 * scale;
+        ctx.lineWidth = 1.0 * scale;
         ctx.beginPath();
         ctx.ellipse(x, y - 1, rx * 0.95, ry * 0.95, 0, startA + 0.1, endA - 0.1);
         ctx.stroke();
@@ -354,6 +362,172 @@ export function drawTrainerPowerAura(
     }
   }
 
+  ctx.restore();
+}
+
+function getTrailVector(facing: FacingDirection): { dx: number; dy: number } {
+  switch (facing) {
+    case 'left':
+      return { dx: 1, dy: 0.08 };
+    case 'right':
+      return { dx: -1, dy: 0.08 };
+    case 'up':
+      return { dx: 0, dy: 1 };
+    case 'down':
+    default:
+      return { dx: 0, dy: -1 };
+  }
+}
+
+/**
+ * Subtle built-in Christmas rainbow prism aura & drifting snow-star trail
+ * for trainers wearing the Santa / Noel festive outfit.
+ */
+export function drawSantaRainbowTrailAura(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  spriteH: number,
+  facing: FacingDirection,
+  isMoving: boolean,
+  nowMs: number,
+  layer: 'back' | 'front'
+): void {
+  const scale = Math.max(0.72, spriteH / 76);
+  const hue = (nowMs * 0.09) % 360;
+  const vec = getTrailVector(facing);
+
+  ctx.save();
+  if (layer === 'back') {
+    // Soft translucent prism halo under boots
+    const rx = (21 + Math.sin(nowMs * 0.005) * 2) * scale;
+    const ry = 7.5 * scale;
+    const haloGrad = ctx.createRadialGradient(x, y - 2 * scale, 2, x, y - 2 * scale, rx * 1.15);
+    haloGrad.addColorStop(0, `hsla(${hue}, 92%, 74%, 0.24)`);
+    haloGrad.addColorStop(0.55, `hsla(${(hue + 115) % 360}, 88%, 70%, 0.15)`);
+    haloGrad.addColorStop(1, 'hsla(0, 0%, 100%, 0)');
+    ctx.fillStyle = haloGrad;
+    ctx.beginPath();
+    ctx.ellipse(x, y - 1, rx * 1.2, ry * 1.25, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.globalAlpha = 0.42;
+    ctx.strokeStyle = `hsl(${hue}, 92%, 72%)`;
+    ctx.lineWidth = Math.max(1.1, 1.35 * scale);
+    ctx.beginPath();
+    ctx.ellipse(x, y - 1, rx, ry, 0, 0, Math.PI * 2);
+    ctx.stroke();
+
+    // Subtle trailing pastel rainbow ribbon & stardust motes
+    const trailSpan = (isMoving ? 34 : 18) * scale;
+    for (let i = 0; i < 5; i++) {
+      const cycle = (nowMs * (isMoving ? 0.0022 : 0.0012) + i * 0.2) % 1;
+      const dist = cycle * trailSpan;
+      const sway = Math.sin(cycle * Math.PI * 2.5 + i * 1.3) * 7 * scale;
+      const px = x + vec.dx * dist + (facing === 'up' || facing === 'down' ? sway : 0);
+      const py =
+        y -
+        (8 + ((i * 7) % 24)) * scale +
+        vec.dy * dist * 0.45 -
+        cycle * 14 * scale +
+        (facing === 'left' || facing === 'right' ? sway * 0.35 : 0);
+      const fade = cycle < 0.2 ? cycle / 0.2 : 1 - (cycle - 0.2) / 0.8;
+      const r = (2.1 + (i % 2) * 0.7) * scale * (1 - cycle * 0.35);
+
+      ctx.globalAlpha = Math.max(0, fade * 0.48);
+      ctx.fillStyle = `hsl(${(hue + i * 54) % 360}, 95%, 76%)`;
+      ctx.beginPath();
+      ctx.arc(px, py, r * 1.35, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.globalAlpha = Math.max(0, fade * 0.72);
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(px - r * 0.45, py - r * 0.45, r * 0.9, r * 0.9);
+    }
+  } else {
+    // Tiny front festive snowflakes / prism glints
+    for (let i = 0; i < 3; i++) {
+      const cycle = (nowMs * 0.0014 + i * 0.33) % 1;
+      const ang = nowMs * 0.0028 + i * 2.1;
+      const px = x + Math.cos(ang) * 16 * scale;
+      const py = y - 10 * scale - cycle * 44 * scale;
+      const fade = Math.sin(cycle * Math.PI);
+      ctx.globalAlpha = Math.max(0, fade * 0.52);
+      ctx.fillStyle = i === 1 ? '#fef08a' : `hsl(${(hue + i * 120) % 360}, 92%, 78%)`;
+      ctx.beginPath();
+      ctx.arc(px, py, 1.6 * scale, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+  ctx.restore();
+}
+
+/**
+ * Subtle trailing Christmas aurora & snow/gold sparkles emitted behind
+ * the Supercar and Christmas Horse mounts.
+ */
+export function drawMountFestiveTrailAura(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  facing: FacingDirection,
+  mountId: Exclude<MountId, 'none'>,
+  isMoving: boolean,
+  nowMs: number,
+  scale = 1
+): void {
+  const vec = getTrailVector(facing);
+  const hue = (nowMs * 0.08) % 360;
+  const originOffset = mountId === 'holiday_convertible' ? 26 * scale : 20 * scale;
+  const trailLen = (isMoving ? 48 : 22) * scale;
+
+  ctx.save();
+  // Soft festive ribbon aura on ground
+  if (isMoving) {
+    const startX = x + vec.dx * originOffset;
+    const startY = y - 5 * scale + vec.dy * originOffset * 0.35;
+    const endX = x + vec.dx * (originOffset + trailLen);
+    const endY = y - 5 * scale + vec.dy * (originOffset + trailLen) * 0.35;
+    const grad = ctx.createLinearGradient(startX, startY, endX, endY);
+    grad.addColorStop(0, `hsla(${hue}, 90%, 70%, 0.28)`);
+    grad.addColorStop(0.5, 'rgba(253, 224, 71, 0.18)');
+    grad.addColorStop(1, 'rgba(248, 113, 113, 0)');
+    ctx.strokeStyle = grad;
+    ctx.lineCap = 'round';
+    ctx.lineWidth = (mountId === 'holiday_convertible' ? 12 : 10) * scale;
+    ctx.beginPath();
+    ctx.moveTo(startX, startY);
+    ctx.lineTo(endX, endY);
+    ctx.stroke();
+  }
+
+  // Sparkling holiday trail motes
+  const count = isMoving ? 7 : 4;
+  for (let i = 0; i < count; i++) {
+    const cycle = (nowMs * (isMoving ? 0.0026 : 0.0012) + i / count) % 1;
+    const dist = originOffset * 0.65 + cycle * trailLen;
+    const spread = Math.sin(cycle * Math.PI * 2 + i * 1.7) * 9 * scale;
+    const px = x + vec.dx * dist + (facing === 'up' || facing === 'down' ? spread : 0);
+    const py =
+      y -
+      (6 + (i % 3) * 5) * scale +
+      vec.dy * dist * 0.38 -
+      cycle * 10 * scale +
+      (facing === 'left' || facing === 'right' ? spread * 0.4 : 0);
+    const fade = cycle < 0.2 ? cycle / 0.2 : 1 - (cycle - 0.2) / 0.8;
+    const r = (2.2 + (i % 2) * 0.8) * scale * (1 - cycle * 0.35);
+
+    ctx.globalAlpha = Math.max(0, fade * (isMoving ? 0.62 : 0.36));
+    ctx.fillStyle =
+      i % 3 === 0
+        ? '#fde047'
+        : i % 3 === 1
+          ? `hsl(${(hue + i * 45) % 360}, 92%, 76%)`
+          : '#e0f2fe';
+    ctx.beginPath();
+    ctx.arc(px, py, r, 0, Math.PI * 2);
+    ctx.fill();
+  }
   ctx.restore();
 }
 

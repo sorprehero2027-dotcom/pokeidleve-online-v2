@@ -43,8 +43,9 @@ export type TrainerOutfitId =
   | 'brawler'
   | 'santa_noel';
 
-export type MountId = 'none' | 'holiday_convertible';
+export type MountId = 'none' | 'holiday_convertible' | 'christmas_horse';
 export type CarColorId = 'red' | 'blue' | 'white' | 'green';
+export type BoxBagId = 'box_bag_50' | 'box_bag_100';
 export type SantaCandyKind = 'candy_mint' | 'candy_star' | 'candy_ruby';
 
 export interface SantaEventProgressState {
@@ -59,7 +60,8 @@ export type HeroBannerId =
   | 'lava'
   | 'meadow'
   | 'dark_storm'
-  | 'meteor_shower';
+  | 'meteor_shower'
+  | 'christmas_eve';
 
 export type TrainerAuraId =
   | 'none'
@@ -293,14 +295,21 @@ export type BiomeId =
   | 'psychic'
   | 'ghost';
 
+export interface RoadPoint {
+  x: number;
+  y: number;
+}
+
 export interface RoadSegment {
   style: 'road1' | 'road2' | 'road3' | 'road4' | 'road5';
   variant: 'grass' | 'ground';
-  kind: 'hstrip' | 'vstrip' | 'plaza' | 'square' | 'cross';
+  kind: 'hstrip' | 'vstrip' | 'plaza' | 'square' | 'cross' | 'trail';
   x: number;
   y: number;
   x2?: number;
   y2?: number;
+  points?: RoadPoint[];
+  width?: number;
 }
 
 export interface RiverChannel {
@@ -310,6 +319,10 @@ export interface RiverChannel {
   w: number;
   h: number;
   kind?: 'water' | 'lava' | 'ice';
+  curveAmp?: number;
+  curveFreq?: number;
+  curvePhase?: number;
+  shape?: 'channel' | 'pond';
 }
 
 export interface WalkableShallowZone {
@@ -318,6 +331,7 @@ export interface WalkableShallowZone {
   w: number;
   h: number;
   kind: 'water' | 'ice' | 'thicket';
+  shape?: 'organic' | 'rect';
 }
 
 export interface BridgePlacement {

@@ -39,6 +39,10 @@ import {
   getCreatureCombatSkills,
   POKEMON_BY_SLUG,
 } from '../data/worldData';
+import {
+  getRiverCenterAt,
+  isPointInRiverChannel,
+} from '../data/worldCollision';
 
 export const MAX_AFK_HUNT_SECONDS = 4 * 3600; // 4 horas máximas acumulables
 export const MIN_BACKGROUND_CATCHUP_SECONDS = 4; // Mínimo para compensar pestaña frenada
@@ -170,7 +174,7 @@ function isBlockedWaterCoord(zone: HuntZoneDef, x: number, y: number): boolean {
       return Math.abs(x - b.x) <= span && Math.abs(y - b.y) <= span;
     });
     if (onBridge) continue;
-    if (x >= rv.x && x <= rv.x + rv.w && y >= rv.y && y <= rv.y + rv.h) {
+    if (isPointInRiverChannel(rv, x, y, 0)) {
       return true;
     }
   }
@@ -185,11 +189,13 @@ function steerViaZoneBridge(
   destY: number
 ): { x: number; y: number } {
   for (const rv of zone.rivers) {
+    if (rv.shape === 'pond') continue;
     if (rv.h > rv.w) {
-      const riverMidX = rv.x + rv.w / 2;
+      const riverHeroX = getRiverCenterAt(rv, hy);
+      const riverDestX = getRiverCenterAt(rv, destY);
       const crossesX =
-        (hx < riverMidX - 24 && destX > riverMidX + 24) ||
-        (hx > riverMidX + 24 && destX < riverMidX - 24);
+        (hx < riverHeroX - 24 && destX > riverDestX + 24) ||
+        (hx > riverHeroX + 24 && destX < riverDestX - 24);
       if (crossesX && zone.bridges.length > 0) {
         let bestBr = zone.bridges[0];
         let bestScore = Infinity;
@@ -206,10 +212,11 @@ function steerViaZoneBridge(
         }
       }
     } else {
-      const riverMidY = rv.y + rv.h / 2;
+      const riverHeroY = getRiverCenterAt(rv, hx);
+      const riverDestY = getRiverCenterAt(rv, destX);
       const crossesY =
-        (hy < riverMidY - 24 && destY > riverMidY + 24) ||
-        (hy > riverMidY + 24 && destY < riverMidY - 24);
+        (hy < riverHeroY - 24 && destY > riverDestY + 24) ||
+        (hy > riverHeroY + 24 && destY < riverDestY - 24);
       if (crossesY && zone.bridges.length > 0) {
         let bestBr = zone.bridges[0];
         let bestScore = Infinity;

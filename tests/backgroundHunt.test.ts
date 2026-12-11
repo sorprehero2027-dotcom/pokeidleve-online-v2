@@ -23,8 +23,12 @@ import {
 import { HelperConfig, InventoryState, WildMonsterEntity } from '../src/data/gameTypes';
 import {
   AURA_CATALOG,
+  BOX_BACKPACK_CATALOG,
+  BOX_BASE_CAPACITY,
   CAR_MOUNT_COLORS,
+  CHRISTMAS_HORSE_GEM_COST,
   createDefaultSantaEventState,
+  getMaxBoxCapacity,
   HELD_ITEM_ORDER,
   HELD_ITEMS_CATALOG,
   HUD_BANNER_CATALOG,
@@ -36,7 +40,9 @@ import {
   rollProfessionMaterialDrop,
   rollRandomWelcomeHeldItem,
   rollSantaCandyDrop,
+  SANTA_CANDY_DEFS,
   SANTA_EVENT_PHASES,
+  VIP_MOUNT_CATALOG,
 } from '../src/data/itemsCatalog';
 
 function makeTestInventory(overrides: Partial<InventoryState> = {}): InventoryState {
@@ -572,11 +578,16 @@ test('updated Pink Gem catalog prices match balanced store and wardrobe tiers', 
   }
 });
 
-test('Santa Event 3-phase candy heist, convertible car colors, and 35-gem Santa suit are properly configured', () => {
+test('Santa Event 3-phase candy heist, Phase 2 christmas_eve banner reward, convertible car colors, and 35-gem Santa suit are properly configured', () => {
   const santaSuit = OUTFIT_CATALOG.find((o) => o.id === 'santa_noel');
   assert.ok(santaSuit, 'santa_noel outfit should be present in OUTFIT_CATALOG');
   assert.equal(santaSuit.gemCost, 35, 'santa_noel should cost 35 Pink Gems');
   assert.ok(santaSuit.layersMale.length >= 3 && santaSuit.layersFemale.length >= 3);
+
+  assert.ok(
+    HUD_BANNER_CATALOG.some((b) => b.id === 'christmas_eve'),
+    'christmas_eve Christmas banner must exist in HUD_BANNER_CATALOG'
+  );
 
   assert.deepEqual(
     CAR_MOUNT_COLORS.map((c) => c.id),
@@ -590,12 +601,13 @@ test('Santa Event 3-phase candy heist, convertible car colors, and 35-gem Santa 
       target: p.targetElement,
       count: p.requiredCount,
       candy: p.candyId,
+      banner: p.rewards.unlocksBannerId ?? null,
       car: Boolean(p.rewards.unlocksCarMount),
     })),
     [
-      { phase: 1, target: 'PLANTA', count: 2, candy: 'candy_mint', car: false },
-      { phase: 2, target: 'ELÉCTRICO', count: 2, candy: 'candy_star', car: false },
-      { phase: 3, target: 'HIELO', count: 3, candy: 'candy_ruby', car: true },
+      { phase: 1, target: 'PLANTA', count: 3, candy: 'candy_mint', banner: null, car: false },
+      { phase: 2, target: 'ELÉCTRICO', count: 4, candy: 'candy_star', banner: 'christmas_eve', car: false },
+      { phase: 3, target: 'HIELO', count: 5, candy: 'candy_ruby', banner: null, car: true },
     ]
   );
 
@@ -603,18 +615,45 @@ test('Santa Event 3-phase candy heist, convertible car colors, and 35-gem Santa 
   assert.equal(rollSantaCandyDrop(['PLANTA'], initial, false, () => 0.01), 'candy_mint');
   assert.equal(rollSantaCandyDrop(['PLANTA'], initial, false, () => 0.5), null);
   assert.equal(rollSantaCandyDrop(['FUEGO'], initial, false, () => 0.001), null);
-  assert.equal(rollSantaCandyDrop(['HIELO'], initial, true, () => 0.08), 'candy_ruby');
-  assert.equal(rollSantaCandyDrop(['HIELO'], initial, false, () => 0.08), null);
+  assert.equal(rollSantaCandyDrop(['HIELO'], initial, true, () => 0.045), 'candy_ruby');
+  assert.equal(rollSantaCandyDrop(['HIELO'], initial, false, () => 0.045), null);
 
   const capped = normalizeSantaEventState({
-    candies: { candy_mint: 2, candy_star: 99, candy_ruby: -4 },
+    candies: { candy_mint: 3, candy_star: 99, candy_ruby: -4 },
     claimedPhases: [3, 1, 1, 99],
   });
-  assert.deepEqual(capped.candies, { candy_mint: 2, candy_star: 2, candy_ruby: 0 });
+  assert.deepEqual(capped.candies, { candy_mint: 3, candy_star: 4, candy_ruby: 0 });
   assert.deepEqual(capped.claimedPhases, [1, 3]);
   assert.equal(rollSantaCandyDrop(['PLANTA'], capped, false, () => 0.001), null);
   assert.equal(rollSantaCandyDrop(['ELÉCTRICO'], capped, false, () => 0.001), null);
   assert.equal(rollSantaCandyDrop(['HIELO'], capped, false, () => 0.001), null);
+
+  for (const def of Object.values(SANTA_CANDY_DEFS)) {
+    assert.ok(
+      def.name.includes('Navideño'),
+      `Santa candy ${def.id} (${def.name}) should clearly include Navideño to avoid confusion with regular stat candies`
+    );
+  }
+});
+
+test('PC Box base capacity is 100, VIP backpacks add 50/100 slots for 10/20 gems, and Christmas Horse mount is 25 gems', () => {
+  assert.equal(BOX_BASE_CAPACITY, 100);
+  assert.equal(getMaxBoxCapacity([]), 100);
+  assert.equal(getMaxBoxCapacity(['box_bag_50']), 150);
+  assert.equal(getMaxBoxCapacity(['box_bag_100']), 200);
+  assert.equal(getMaxBoxCapacity(['box_bag_50', 'box_bag_100']), 250);
+
+  const bag50 = BOX_BACKPACK_CATALOG.find((b) => b.id === 'box_bag_50');
+  const bag100 = BOX_BACKPACK_CATALOG.find((b) => b.id === 'box_bag_100');
+  assert.ok(bag50 && bag100);
+  assert.equal(bag50.extraSlots, 50);
+  assert.equal(bag50.gemCost, 10);
+  assert.equal(bag100.extraSlots, 100);
+  assert.equal(bag100.gemCost, 20);
+
+  assert.equal(CHRISTMAS_HORSE_GEM_COST, 25);
+  assert.equal(VIP_MOUNT_CATALOG[0].id, 'christmas_horse');
+  assert.equal(VIP_MOUNT_CATALOG[0].gemCost, 25);
 });
 
 

@@ -13,6 +13,7 @@ import {
   ProfessionId,
   ProfessionMaterialId,
   ReviveKind,
+  SantaCandyKind,
   SeasonId,
   StatusHealKind,
   TmRarity,
@@ -63,6 +64,9 @@ import brawlerMaleSheetSrc from '../assets/images/brawler_male_sheet_17967902347
 import brawlerFemaleSheetSrc from '../assets/images/brawler_female_sheet_1796790234701.jpg';
 import santaClausNpcSrc from '../assets/images/santa_claus_npc_1796794374941.jpg';
 import christmasSleighPropSrc from '../assets/images/christmas_sleigh_prop_1796794375462.jpg';
+import santaMaleSheetSrc from '../assets/images/santa_male_sheet_1796966261202.jpg';
+import santaFemaleSheetSrc from '../assets/images/santa_female_sheet_1796966260740.jpg';
+import hudBannerChristmasSrc from '../assets/images/hud_banner_christmas_1796966260591.jpg';
 import welcomeBetaBgSrc from '../assets/images/welcome_beta_v2_bg_1796791579524.jpg';
 
 export interface Rect {
@@ -1694,252 +1698,14 @@ function paintTailoredOutfitFrame(
   return out;
 }
 
-function paintSantaNoelFrame(
-  src: HTMLCanvasElement,
-  gender: CharacterGender,
-  facing: 'down' | 'left' | 'right' | 'up'
-): HTMLCanvasElement {
-  const w = src.width;
-  const h = src.height;
-  const out = document.createElement('canvas');
-  out.width = w;
-  out.height = h;
-  const ctx = out.getContext('2d')!;
-  ctx.imageSmoothingEnabled = false;
-  ctx.drawImage(src, 0, 0);
-
-  const anat = measureFrameAnatomy(src);
-  const spriteH = Math.max(20, anat.maxY - anat.minY + 1);
-  const imgData = ctx.getImageData(0, 0, w, h);
-  const d = imgData.data;
-
-  // Track painted torso/hem coordinates so fur trim hugs exact sprite silhouette
-  const coatPixels = new Uint8Array(w * h);
-
-  for (let y = 0; y < h; y++) {
-    for (let x = 0; x < w; x++) {
-      const cellIdx = y * w + x;
-      const idx = cellIdx * 4;
-      if (d[idx + 3] < 25) continue;
-
-      const r = d[idx];
-      const g = d[idx + 1];
-      const b = d[idx + 2];
-      const lum = 0.299 * r + 0.587 * g + 0.114 * b;
-      const maxCh = Math.max(r, g, b);
-      const minCh = Math.min(r, g, b);
-      const sat = maxCh - minCh;
-
-      const isSkin =
-        r > g + 14 &&
-        g >= b &&
-        b >= 58 &&
-        r >= 150 &&
-        !(r > 205 && g > 195 && b > 190);
-      if (isSkin) continue;
-
-      const isEyeOrFaceWhite =
-        y < anat.minY + spriteH * 0.36 && r > 185 && g > 185 && b > 185 && sat < 24;
-      if (isEyeOrFaceWhite) continue;
-
-      const inEyeBox =
-        facing !== 'up' &&
-        y < anat.minY + spriteH * 0.225 &&
-        Math.abs(x - anat.headCenterX) <= 8;
-      if (inEyeBox) continue;
-
-      const relY = (y - anat.minY) / spriteH;
-      const isBlueCloak =
-        relY >= 0.2 &&
-        ((b > r + 10 && b > g + 4) ||
-          (b >= r + 5 && b >= g + 2 && lum < 135 && r < 120));
-      const isBrownTunic =
-        relY >= 0.33 &&
-        r > b + 12 &&
-        r > 60 &&
-        g < r * 0.9 &&
-        b < 115;
-      const isFootZone = relY >= 0.77;
-      const isDarkTrousers = lum < 85 && sat < 24 && relY >= 0.56;
-
-      if (isFootZone && (isBrownTunic || isDarkTrousers || lum < 140)) {
-        // Dark winter boots with crisp contrast
-        d[idx] = clampByte(lum * 0.42 + 12);
-        d[idx + 1] = clampByte(lum * 0.38 + 11);
-        d[idx + 2] = clampByte(lum * 0.44 + 14);
-      } else if (isBlueCloak || isBrownTunic || (relY >= 0.4 && relY < 0.76 && isDarkTrousers)) {
-        // Rich crimson Christmas velvet coat
-        coatPixels[cellIdx] = 1;
-        const shade = Math.max(0.42, Math.min(1.22, lum / 172));
-        d[idx] = clampByte(226 * shade + 18);
-        d[idx + 1] = clampByte(28 * shade + 4);
-        d[idx + 2] = clampByte(38 * shade + 6);
-      }
-    }
-  }
-
-  // Catch shaded collar pixels touching crimson coat around shoulders
-  const colTop = Math.max(0, Math.floor(anat.minY + spriteH * 0.2));
-  const colBot = Math.min(h - 1, Math.ceil(anat.minY + spriteH * 0.48));
-  for (let y = colTop; y <= colBot; y++) {
-    for (let x = 1; x < w - 1; x++) {
-      const cellIdx = y * w + x;
-      if (coatPixels[cellIdx]) continue;
-      const idx = cellIdx * 4;
-      if (d[idx + 3] < 25) continue;
-      const r = d[idx];
-      const g = d[idx + 1];
-      const b = d[idx + 2];
-      const lum = 0.299 * r + 0.587 * g + 0.114 * b;
-      const isSkin =
-        r > g + 14 &&
-        g >= b &&
-        b >= 58 &&
-        r >= 150 &&
-        !(r > 205 && g > 195 && b > 190);
-      if (isSkin) continue;
-      if (b > r + 2 && b >= g && lum < 145) {
-        let nearCoat = false;
-        for (let dy = -2; dy <= 2 && !nearCoat; dy++) {
-          const ny = y + dy;
-          if (ny < 0 || ny >= h) continue;
-          for (let dx = -2; dx <= 2; dx++) {
-            const nx = x + dx;
-            if (nx >= 0 && nx < w && coatPixels[ny * w + nx]) {
-              nearCoat = true;
-              break;
-            }
-          }
-        }
-        if (nearCoat) {
-          coatPixels[cellIdx] = 1;
-          d[idx] = clampByte(lum * 1.35 + 48);
-          d[idx + 1] = clampByte(lum * 0.2 + 6);
-          d[idx + 2] = clampByte(lum * 0.26 + 8);
-        }
-      }
-    }
-  }
-
-  ctx.putImageData(imgData, 0, 0);
-
-  const px = (rx: number, ry: number, rw: number, rh: number, color: string) => {
-    ctx.fillStyle = color;
-    ctx.fillRect(Math.round(rx), Math.round(ry), Math.round(rw), Math.round(rh));
-  };
-
-  // Helper: paint white fur strip strictly onto existing coat pixels in a Y band
-  const paintFurBand = (yStart: number, yEnd: number) => {
-    const fd = ctx.getImageData(0, 0, w, h);
-    const arr = fd.data;
-    const ys = Math.max(0, Math.round(yStart));
-    const ye = Math.min(h - 1, Math.round(yEnd));
-    for (let y = ys; y <= ye; y++) {
-      const isBottomRim = y === ye;
-      for (let x = 0; x < w; x++) {
-        const cellIdx = y * w + x;
-        if (!coatPixels[cellIdx]) continue;
-        const idx = cellIdx * 4;
-        arr[idx] = isBottomRim ? 226 : 252;
-        arr[idx + 1] = isBottomRim ? 232 : 253;
-        arr[idx + 2] = isBottomRim ? 240 : 255;
-      }
-    }
-    ctx.putImageData(fd, 0, 0);
-  };
-
-  // Plush white fur collar & lower coat hem trim (skirt trim slightly higher for female)
-  const collarTop = anat.minY + spriteH * 0.36;
-  const collarBot = anat.minY + spriteH * 0.43;
-  paintFurBand(collarTop, collarBot);
-
-  const hemTop = anat.minY + spriteH * (gender === 'female' ? 0.67 : 0.71);
-  const hemBot = anat.minY + spriteH * (gender === 'female' ? 0.73 : 0.76);
-  paintFurBand(hemTop, hemBot);
-
-  // Classic black & golden buckle Santa belt at waist
-  const beltY = Math.round(anat.minY + spriteH * 0.56);
-  const beltData = ctx.getImageData(0, 0, w, h);
-  const bd = beltData.data;
-  for (let y = beltY - 1; y <= beltY + 1; y++) {
-    if (y < 0 || y >= h) continue;
-    for (let x = 0; x < w; x++) {
-      const cellIdx = y * w + x;
-      if (!coatPixels[cellIdx]) continue;
-      const idx = cellIdx * 4;
-      bd[idx] = 18;
-      bd[idx + 1] = 24;
-      bd[idx + 2] = 38;
-    }
-  }
-  ctx.putImageData(beltData, 0, 0);
-
-  // Vertical white center trim + gold belt buckle (front & side hints)
-  const cx = anat.torsoCenterX;
-  if (facing === 'down') {
-    for (let y = Math.round(collarBot + 1); y < Math.round(hemTop); y++) {
-      if (y < 0 || y >= h) continue;
-      for (let ox = -1; ox <= 0; ox++) {
-        const tx = cx + ox;
-        if (tx >= 0 && tx < w && coatPixels[y * w + tx]) {
-          px(tx, y, 1, 1, y % 2 === 0 ? '#ffffff' : '#e2e8f0');
-        }
-      }
-    }
-    px(cx - 2, beltY - 1, 4, 3, '#f59e0b');
-    px(cx - 1, beltY - 1, 2, 2, '#fef08a');
-    px(cx - 1, beltY, 1, 1, '#1e293b');
-  } else if (facing === 'left' || facing === 'right') {
-    const bx = facing === 'left' ? cx - 4 : cx + 2;
-    px(bx, beltY - 1, 3, 3, '#fbbf24');
-  }
-
-  // Festive crimson & fluffy white Santa Hat on top of head
-  const isSide = facing === 'left' || facing === 'right';
-  const dirShift = facing === 'left' ? -1 : facing === 'right' ? 1 : 0;
-  const hcx = anat.headCenterX + dirShift;
-  const hatBaseY = Math.max(9, anat.headTopY + 3);
-  const brimHalf = isSide ? 7 : 9;
-  const hatLeft = hcx - brimHalf;
-  const brimW = brimHalf * 2;
-
-  // Outline behind hat body
-  px(hatLeft - 1, hatBaseY - 4, brimW + 2, 5, '#2b0a0a');
-  px(hatLeft + 1, hatBaseY - 9, brimW - 2, 6, '#2b0a0a');
-  px(hcx - 5, hatBaseY - 13, 10, 5, '#2b0a0a');
-
-  // Red velvet cone body
-  px(hatLeft + 2, hatBaseY - 8, brimW - 4, 5, '#dc2626');
-  px(hcx - 4, hatBaseY - 12, 8, 4, '#ef4444');
-  px(hcx - 2, hatBaseY - 11, 4, 2, '#fca5a5');
-
-  // Curved droop tail + snowy pompom
-  const tailDir = facing === 'left' ? 1 : -1;
-  const tipX = hcx + tailDir * (isSide ? 6 : 8);
-  px(hcx + (tailDir > 0 ? 3 : -7), hatBaseY - 10, 5, 4, '#b91c1c');
-  px(tipX - 2, hatBaseY - 8, 5, 5, '#2b0a0a');
-  px(tipX - 1, hatBaseY - 7, 3, 3, '#ffffff');
-  px(tipX, hatBaseY - 5, 2, 1, '#cbd5e1');
-
-  // Fluffy white fur hat brim
-  px(hatLeft, hatBaseY - 3, brimW, 3, '#ffffff');
-  px(hatLeft + 1, hatBaseY - 1, brimW - 2, 1, '#cbd5e1');
-
-  return out;
-}
-
 function buildOutfitHeroSet(
   baseSet: DirectionalSpriteSet,
   outfit: TrainerOutfitId,
   gender: CharacterGender
 ): DirectionalSpriteSet {
   if (outfit === 'classic') return baseSet;
-  const paintFn =
-    outfit === 'santa_noel'
-      ? (frame: HTMLCanvasElement, f: 'down' | 'left' | 'right' | 'up') =>
-          paintSantaNoelFrame(frame, gender, f)
-      : (frame: HTMLCanvasElement, f: 'down' | 'left' | 'right' | 'up') =>
-          paintTailoredOutfitFrame(frame, outfit, gender, f);
+  const paintFn = (frame: HTMLCanvasElement, f: 'down' | 'left' | 'right' | 'up') =>
+    paintTailoredOutfitFrame(frame, outfit, gender, f);
   return {
     down: [
       paintFn(baseSet.down[0], 'down'),
@@ -2963,6 +2729,7 @@ export interface LoadedGameAssets {
   tmIconUrls: Record<string, string>;
   moveIconUrls: Record<string, string>;
   candyUrls: Record<ElementType, string>;
+  santaCandyUrls: Record<SantaCandyKind, string>;
   tmRarityUrls: Record<TmRarity, string>;
   boostUrls: Record<BoostKind, string>;
   reviveUrls: Record<ReviveKind, string>;
@@ -3424,6 +3191,290 @@ function createWeatherIconUrl(weather: WeatherId): string {
   return c.toDataURL('image/png');
 }
 
+function createSantaCandyIconUrl(kind: SantaCandyKind): string {
+  const c = document.createElement('canvas');
+  c.width = 96;
+  c.height = 96;
+  const ctx = c.getContext('2d')!;
+
+  const drawRoundRect = (x: number, y: number, w: number, h: number, r: number) => {
+    ctx.beginPath();
+    ctx.moveTo(x + r, y);
+    ctx.lineTo(x + w - r, y);
+    ctx.quadraticCurveTo(x + w, y, x + w, y + r);
+    ctx.lineTo(x + w, y + h - r);
+    ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+    ctx.lineTo(x + r, y + h);
+    ctx.quadraticCurveTo(x, y + h, x, y + h - r);
+    ctx.lineTo(x, y + r);
+    ctx.quadraticCurveTo(x, y, x + r, y);
+    ctx.closePath();
+  };
+
+  // 1. Marco Navideño (outer dark outline + festive candy-stripe rim + pine-crimson interior)
+  drawRoundRect(3, 3, 90, 90, 18);
+  ctx.fillStyle = '#090d16';
+  ctx.fill();
+
+  drawRoundRect(6, 6, 84, 84, 15);
+  const frameGrad = ctx.createLinearGradient(6, 6, 90, 90);
+  frameGrad.addColorStop(0, '#dc2626');
+  frameGrad.addColorStop(0.5, '#15803d');
+  frameGrad.addColorStop(1, '#b91c1c');
+  ctx.fillStyle = frameGrad;
+  ctx.fill();
+
+  // Candy-cane diagonal stripes along the Christmas frame
+  ctx.save();
+  drawRoundRect(6, 6, 84, 84, 15);
+  ctx.clip();
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.36)';
+  ctx.lineWidth = 6;
+  for (let s = -96; s < 192; s += 18) {
+    ctx.beginPath();
+    ctx.moveTo(s, 0);
+    ctx.lineTo(s + 96, 96);
+    ctx.stroke();
+  }
+  ctx.restore();
+
+  // Inner gold trim & dark winter backdrop
+  drawRoundRect(12, 12, 72, 72, 11);
+  ctx.fillStyle = '#facc15';
+  ctx.fill();
+
+  drawRoundRect(14.5, 14.5, 67, 67, 9);
+  const bgGrad = ctx.createRadialGradient(48, 48, 6, 48, 48, 46);
+  if (kind === 'candy_mint') {
+    bgGrad.addColorStop(0, '#134e4a');
+    bgGrad.addColorStop(1, '#052e2b');
+  } else if (kind === 'candy_star') {
+    bgGrad.addColorStop(0, '#422006');
+    bgGrad.addColorStop(1, '#1e102f');
+  } else {
+    bgGrad.addColorStop(0, '#3b0764');
+    bgGrad.addColorStop(1, '#082f49');
+  }
+  ctx.fillStyle = bgGrad;
+  ctx.fill();
+
+  // Subtle snowy dots inside frame
+  ctx.fillStyle = 'rgba(255,255,255,0.7)';
+  [
+    [23, 25, 1.5],
+    [72, 27, 1.8],
+    [24, 68, 1.6],
+    [71, 66, 1.4],
+  ].forEach(([sx, sy, sr]) => {
+    ctx.beginPath();
+    ctx.arc(sx, sy, sr, 0, Math.PI * 2);
+    ctx.fill();
+  });
+
+  // 2. Christmas Candy Centerpiece
+  if (kind === 'candy_mint') {
+    // Festive Red-White-Emerald Candy Cane + Red Ribbon Bow
+    ctx.save();
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(39, 71);
+    ctx.lineTo(39, 36);
+    ctx.bezierCurveTo(39, 21, 61, 20, 62, 34);
+    ctx.strokeStyle = '#090d16';
+    ctx.lineWidth = 17;
+    ctx.stroke();
+
+    ctx.strokeStyle = '#f8fafc';
+    ctx.lineWidth = 12;
+    ctx.stroke();
+
+    ctx.strokeStyle = '#ef4444';
+    ctx.setLineDash([7, 7]);
+    ctx.lineWidth = 11.5;
+    ctx.stroke();
+
+    ctx.strokeStyle = '#10b981';
+    ctx.lineDashOffset = 3.5;
+    ctx.setLineDash([3.5, 10.5]);
+    ctx.lineWidth = 11.5;
+    ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.restore();
+
+    // Red bow on candy cane shaft
+    ctx.fillStyle = '#dc2626';
+    ctx.strokeStyle = '#090d16';
+    ctx.lineWidth = 1.8;
+    ctx.beginPath();
+    ctx.moveTo(39, 49);
+    ctx.lineTo(27, 43);
+    ctx.lineTo(27, 55);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.beginPath();
+    ctx.moveTo(39, 49);
+    ctx.lineTo(51, 43);
+    ctx.lineTo(51, 55);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = '#facc15';
+    ctx.beginPath();
+    ctx.arc(39, 49, 4, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+  } else if (kind === 'candy_star') {
+    // Golden Christmas Tree-Topper Star Candy with white icing & red ribbon
+    ctx.save();
+    const traceStar = (cx: number, cy: number, outer: number, inner: number) => {
+      ctx.beginPath();
+      for (let i = 0; i < 10; i++) {
+        const rad = i % 2 === 0 ? outer : inner;
+        const a = (i * Math.PI) / 5 - Math.PI / 2;
+        const px = cx + Math.cos(a) * rad;
+        const py = cy + Math.sin(a) * rad;
+        if (i === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      ctx.closePath();
+    };
+    traceStar(48, 49, 25, 11.5);
+    ctx.fillStyle = '#090d16';
+    ctx.fill();
+
+    traceStar(48, 49, 22.5, 10);
+    const starGrad = ctx.createLinearGradient(28, 28, 68, 70);
+    starGrad.addColorStop(0, '#fef08a');
+    starGrad.addColorStop(0.55, '#facc15');
+    starGrad.addColorStop(1, '#ea580c');
+    ctx.fillStyle = starGrad;
+    ctx.fill();
+
+    traceStar(48, 49, 16, 7);
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
+    // Red-white festive ribbon wrap at bottom of star
+    ctx.fillStyle = '#ef4444';
+    ctx.strokeStyle = '#090d16';
+    ctx.lineWidth = 1.6;
+    drawRoundRect(41, 61, 14, 7, 3);
+    ctx.fill();
+    ctx.stroke();
+    ctx.restore();
+  } else {
+    // Christmas Ornament Peppermint Bonbon with Gold Cap & Holly Wrapper Wings
+    ctx.save();
+    // Wrapper wings left & right
+    ctx.fillStyle = '#38bdf8';
+    ctx.strokeStyle = '#090d16';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(29, 50);
+    ctx.lineTo(17, 40);
+    ctx.lineTo(20, 50);
+    ctx.lineTo(17, 60);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.beginPath();
+    ctx.moveTo(67, 50);
+    ctx.lineTo(79, 40);
+    ctx.lineTo(76, 50);
+    ctx.lineTo(79, 60);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // Gold Christmas ornament crown cap
+    ctx.fillStyle = '#fbbf24';
+    drawRoundRect(41, 24, 14, 8, 2.5);
+    ctx.fill();
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(48, 22, 3.5, 0, Math.PI * 2);
+    ctx.strokeStyle = '#fde047';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
+    // Main ruby ornament candy sphere
+    ctx.beginPath();
+    ctx.arc(48, 50, 19.5, 0, Math.PI * 2);
+    ctx.fillStyle = '#090d16';
+    ctx.fill();
+
+    ctx.beginPath();
+    ctx.arc(48, 50, 17, 0, Math.PI * 2);
+    const orbGrad = ctx.createRadialGradient(42, 43, 3, 48, 50, 18);
+    orbGrad.addColorStop(0, '#fda4af');
+    orbGrad.addColorStop(0.45, '#e11d48');
+    orbGrad.addColorStop(1, '#881337');
+    ctx.fillStyle = orbGrad;
+    ctx.fill();
+
+    // Snowy festive band across center
+    ctx.strokeStyle = '#e0f2fe';
+    ctx.lineWidth = 4.2;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(33, 50);
+    ctx.quadraticCurveTo(48, 58, 63, 50);
+    ctx.stroke();
+
+    // Gloss dot
+    ctx.fillStyle = 'rgba(255,255,255,0.75)';
+    ctx.beginPath();
+    ctx.arc(41, 41, 3.2, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  // 3. Holly Leaves & Red Berries on Marco Navideño corners
+  const drawHollyCorner = (cx: number, cy: number, flipX: number, flipY: number) => {
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.scale(flipX, flipY);
+    // Two emerald holly leaves
+    ctx.fillStyle = '#16a34a';
+    ctx.strokeStyle = '#052e16';
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.ellipse(9, 4, 8.5, 4.2, 0.28, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.beginPath();
+    ctx.ellipse(4, 10, 8.5, 4.2, 1.25, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    // Three red Christmas berries
+    ctx.fillStyle = '#ef4444';
+    ctx.strokeStyle = '#450a0a';
+    ctx.lineWidth = 1.2;
+    [
+      [4, 4],
+      [9, 6],
+      [5, 9],
+    ].forEach(([bx, by]) => {
+      ctx.beginPath();
+      ctx.arc(bx, by, 3, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+    });
+    ctx.restore();
+  };
+  drawHollyCorner(11, 11, 1, 1);
+  drawHollyCorner(85, 85, -1, -1);
+
+  return c.toDataURL('image/png');
+}
+
 let cachedAssetsPromise: Promise<LoadedGameAssets> | null = null;
 
 export function loadAllGameAssets(
@@ -3562,6 +3613,8 @@ export function loadAllGameAssets(
       brawlerFemaleSheetSrc,
       santaClausNpcSrc,
       christmasSleighPropSrc,
+      santaMaleSheetSrc,
+      santaFemaleSheetSrc,
       welcomeBetaBgSrc,
       ...Object.values(ASSET_URLS.trees),
     ];
@@ -3683,6 +3736,8 @@ export function loadAllGameAssets(
       brawlerFemaleWalkImg,
       santaClausNpcImg,
       christmasSleighPropImg,
+      santaMaleWalkImg,
+      santaFemaleWalkImg,
       welcomeBetaBgImg,
       ...treeImgs
     ] = await Promise.all(assetUrls.map((url) => trackImg(url, progressState)));
@@ -4275,13 +4330,24 @@ export function loadAllGameAssets(
         ),
       },
       santa_noel: {
-        male: buildOutfitHeroSet(stripHeldStaffFromSet(heroSprites.male), 'santa_noel', 'male'),
-        female: buildOutfitHeroSet(
-          relaxFemaleUnarmedHandsSet(stripHeldStaffFromSet(heroSprites.female), {
-            fixDownUp: true,
+        male: buildDirectionalHeroSet(santaMaleWalkImg, 'male', {
+          cleanInteriorPockets: false,
+          protectColorAdjacent: true,
+          enhanceLighting: true,
+          clearOuterPockets: true,
+          bgThreshold: 218,
+          defringePasses: 4,
+        }),
+        female: relaxFemaleUnarmedHandsSet(
+          buildDirectionalHeroSet(santaFemaleWalkImg, 'female', {
+            cleanInteriorPockets: false,
+            protectColorAdjacent: true,
+            enhanceLighting: true,
+            clearOuterPockets: true,
+            bgThreshold: 218,
+            defringePasses: 4,
           }),
-          'santa_noel',
-          'female'
+          { fixDownUp: false }
         ),
       },
     };
@@ -5258,6 +5324,7 @@ export function loadAllGameAssets(
       meadow: hudBannerMeadowSrc,
       dark_storm: hudBannerDarkStormSrc,
       meteor_shower: hudBannerMeteorSrc,
+      christmas_eve: hudBannerChristmasSrc,
     };
 
     const sliceGridIcon = (
@@ -5334,6 +5401,12 @@ export function loadAllGameAssets(
       LUCHA: createEssenceCrystalUrl('LUCHA'),
       HADA: createEssenceCrystalUrl('HADA'),
       NORMAL: createEssenceCrystalUrl('NORMAL'),
+    };
+
+    const santaCandyUrls: Record<SantaCandyKind, string> = {
+      candy_mint: createSantaCandyIconUrl('candy_mint'),
+      candy_star: createSantaCandyIconUrl('candy_star'),
+      candy_ruby: createSantaCandyIconUrl('candy_ruby'),
     };
 
     const sliceOutlinedGridIcon = (
@@ -5413,6 +5486,7 @@ export function loadAllGameAssets(
       tmIconUrls,
       moveIconUrls,
       candyUrls,
+      santaCandyUrls,
       tmRarityUrls,
       boostUrls,
       reviveUrls,
@@ -5470,6 +5544,13 @@ export function resolveHuntDropIconUrl(
   }
   if (entry.kind === 'candy') {
     return (entry.element && assets.candyUrls?.[entry.element]) || assets.dockIconUrls.bag;
+  }
+  if (entry.kind === 'santa_candy') {
+    return (
+      assets.santaCandyUrls?.[entry.id as SantaCandyKind] ??
+      assets.propUrls.santa_claus ??
+      assets.dockIconUrls.bag
+    );
   }
   if (entry.kind === 'berry') {
     return assets.berryUrls?.[entry.id as BerryId] || assets.dockIconUrls.bag;

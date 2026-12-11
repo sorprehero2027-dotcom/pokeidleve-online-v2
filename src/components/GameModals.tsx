@@ -50,6 +50,7 @@ import {
   BallKind,
   BoostItemId,
   BoostKind,
+  BoxBagId,
   CarColorId,
   CharacterGender,
   ClanState,
@@ -89,8 +90,12 @@ import {
   BERRY_ORDER,
   BOOST_CATALOG,
   BOOST_ORDER,
+  BOX_BACKPACK_CATALOG,
+  BOX_BASE_CAPACITY,
   CAR_MOUNT_COLORS,
+  CHRISTMAS_HORSE_GEM_COST,
   ESSENCE_ELEMENTS,
+  getMaxBoxCapacity,
   getPassExpRequired,
   GUILDS_CATALOG,
   HELD_ITEM_ORDER,
@@ -110,6 +115,7 @@ import {
   TM_BY_ID,
   TM_CATALOG,
   TM_RARITY_META,
+  VIP_MOUNT_CATALOG,
   VIP_TIERS_CATALOG,
 } from '../data/itemsCatalog';
 import { computeCollectionBonuses } from '../data/missionsCatalog';
@@ -128,8 +134,15 @@ import {
   POKEMON_LIST,
   RARITY_CONFIG,
 } from '../data/worldData';
-import { drawTrainerPowerAura } from '../engine/combatVfx';
-import { drawConvertibleCarMount } from '../engine/mountRenderer';
+import {
+  drawMountFestiveTrailAura,
+  drawSantaRainbowTrailAura,
+  drawTrainerPowerAura,
+} from '../engine/combatVfx';
+import {
+  drawChristmasHorseMount,
+  drawConvertibleCarMount,
+} from '../engine/mountRenderer';
 import { LoadedGameAssets, resolveSkillIconUrl } from '../engine/spriteLoader';
 import { CloudPublicTrainer } from '../lib/cloudSave';
 import { PinkGemIcon } from './PinkGemIcon';
@@ -172,6 +185,7 @@ interface ModalShellProps {
   icon: React.ReactNode;
   onClose: () => void;
   maxWidth?: string;
+  variant?: 'default' | 'vip';
   children: React.ReactNode;
 }
 
@@ -181,41 +195,204 @@ const ModalShell: React.FC<ModalShellProps> = ({
   icon,
   onClose,
   maxWidth = 'max-w-[920px]',
+  variant = 'default',
   children,
-}) => (
-  <div className="fixed inset-0 z-40 bg-slate-950/75 backdrop-blur-sm flex items-center justify-center p-4">
-    <div
-      className={`modal-frame w-full ${maxWidth} max-h-[88vh] rounded-2xl overflow-hidden flex flex-col`}
-    >
-      <div className="relative h-16 px-5 flex items-center justify-between border-b border-cyan-500/40 overflow-hidden shrink-0">
-        <img
-          src={ASSET_URLS.atlasBannerMeadow}
-          alt={title}
-          className="absolute inset-0 w-full h-full object-cover opacity-45"
-        />
-        <div className="absolute inset-0 bg-gradient-to-r from-[#061830] via-[#061830]/90 to-transparent" />
-        <div className="relative z-10 flex items-center gap-3">
-          <div className="w-11 h-11 rounded-full bg-cyan-950/90 border-2 border-cyan-400 flex items-center justify-center text-cyan-300 p-1 overflow-hidden shrink-0">
-            {icon}
-          </div>
-          <div>
-            <h2 className="font-display font-extrabold text-base text-white leading-tight">
-              {title}
-            </h2>
-            <p className="text-[11px] text-slate-300">{subtitle}</p>
-          </div>
-        </div>
-        <button
-          onClick={onClose}
-          className="relative z-10 w-8 h-8 rounded-lg bg-rose-600 hover:bg-rose-500 border border-rose-300/60 flex items-center justify-center text-white cursor-pointer"
+}) => {
+  const isVip = variant === 'vip';
+  return (
+    <div className="fixed inset-0 z-40 bg-slate-950/78 backdrop-blur-sm flex items-center justify-center p-4">
+      <div
+        className={`w-full ${maxWidth} max-h-[89vh] rounded-2xl overflow-hidden flex flex-col ${
+          isVip
+            ? 'border-2 border-amber-300/75 bg-[#071126] shadow-[0_0_52px_rgba(236,72,153,0.34),0_26px_76px_rgba(0,0,0,0.88)] ring-1 ring-pink-400/35'
+            : 'modal-frame'
+        }`}
+      >
+        <div
+          className={`relative ${
+            isVip ? 'h-20 border-b-2 border-amber-300/50' : 'h-16 border-b border-cyan-500/40'
+          } px-5 flex items-center justify-between overflow-hidden shrink-0`}
         >
-          <X className="w-4 h-4" />
-        </button>
+          <img
+            src={ASSET_URLS.atlasBannerMeadow}
+            alt={title}
+            className={`absolute inset-0 w-full h-full object-cover ${
+              isVip ? 'opacity-25 saturate-150' : 'opacity-45'
+            }`}
+          />
+          <div
+            className={
+              isVip
+                ? 'absolute inset-0 bg-gradient-to-r from-[#240a34] via-[#13183d]/95 to-[#310f2c]/90'
+                : 'absolute inset-0 bg-gradient-to-r from-[#061830] via-[#061830]/90 to-transparent'
+            }
+          />
+          {isVip && (
+            <div
+              className="pointer-events-none absolute inset-0 opacity-60"
+              style={{
+                background:
+                  'radial-gradient(circle at 18% 45%, rgba(251,191,36,0.22), transparent 48%), radial-gradient(circle at 82% 35%, rgba(244,114,182,0.26), transparent 52%)',
+              }}
+            />
+          )}
+          <div className="relative z-10 flex items-center gap-3.5">
+            <div
+              className={`rounded-2xl flex items-center justify-center p-1 overflow-hidden shrink-0 ${
+                isVip
+                  ? 'w-13 h-13 bg-gradient-to-b from-amber-300/25 via-pink-950/90 to-slate-950 border-2 border-amber-300 shadow-[0_0_18px_rgba(251,191,36,0.4)]'
+                  : 'w-11 h-11 rounded-full bg-cyan-950/90 border-2 border-cyan-400 text-cyan-300'
+              }`}
+            >
+              {icon}
+            </div>
+            <div>
+              <div className="flex items-center gap-2">
+                <h2
+                  className={`font-display font-extrabold leading-tight ${
+                    isVip
+                      ? 'text-lg tracking-wide bg-gradient-to-r from-amber-200 via-pink-200 to-amber-300 bg-clip-text text-transparent drop-shadow'
+                      : 'text-base text-white'
+                  }`}
+                >
+                  {title}
+                </h2>
+                {isVip && (
+                  <span className="px-2 py-0.5 rounded border border-amber-300/75 bg-gradient-to-r from-amber-500/25 to-pink-500/25 text-[9.5px] font-extrabold tracking-widest text-amber-200 uppercase">
+                    CLUB EXCLUSIVO
+                  </span>
+                )}
+              </div>
+              <p className={`text-[11px] mt-0.5 ${isVip ? 'text-pink-100/90 font-medium' : 'text-slate-300'}`}>
+                {subtitle}
+              </p>
+            </div>
+          </div>
+          <button
+            onClick={onClose}
+            className="relative z-10 w-8 h-8 rounded-lg bg-rose-600 hover:bg-rose-500 border border-rose-300/60 flex items-center justify-center text-white cursor-pointer shadow-md"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+        <div
+          className={`flex-1 overflow-y-auto p-5 ${
+            isVip
+              ? 'bg-gradient-to-b from-[#0b1734] via-[#071329] to-[#050d1e]'
+              : 'bg-[#061529]'
+          }`}
+        >
+          {children}
+        </div>
       </div>
-      <div className="flex-1 overflow-y-auto p-5 bg-[#061529]">{children}</div>
     </div>
-  </div>
+  );
+};
+
+const VipCrestEmblem: React.FC<{ className?: string }> = ({ className = 'w-9 h-9' }) => (
+  <svg viewBox="0 0 48 48" className={className} aria-hidden="true">
+    <defs>
+      <linearGradient id="vipCrownGold" x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0%" stopColor="#fef08a" />
+        <stop offset="50%" stopColor="#fbbf24" />
+        <stop offset="100%" stopColor="#d97706" />
+      </linearGradient>
+      <linearGradient id="vipGemPink" x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0%" stopColor="#fbcfe8" />
+        <stop offset="45%" stopColor="#f472b6" />
+        <stop offset="100%" stopColor="#be185d" />
+      </linearGradient>
+    </defs>
+    <circle cx="24" cy="24" r="21" fill="#1e1035" stroke="url(#vipCrownGold)" strokeWidth="2.2" />
+    <path
+      d="M11 30 L9 17 L17.5 22.5 L24 12 L30.5 22.5 L39 17 L37 30 Z"
+      fill="url(#vipCrownGold)"
+      stroke="#78350f"
+      strokeWidth="1.4"
+      strokeLinejoin="round"
+    />
+    <rect x="11" y="31.5" width="26" height="4.2" rx="1.8" fill="url(#vipCrownGold)" stroke="#78350f" strokeWidth="1.2" />
+    <polygon points="24,18 28.2,23 24,28.5 19.8,23" fill="url(#vipGemPink)" stroke="#ffffff" strokeWidth="1" />
+    <circle cx="9" cy="15.8" r="2" fill="#fef08a" />
+    <circle cx="24" cy="10.8" r="2.3" fill="#fbcfe8" />
+    <circle cx="39" cy="15.8" r="2" fill="#fef08a" />
+  </svg>
 );
+
+const BackpackVipIcon: React.FC<{ variant: BoxBagId; className?: string }> = ({
+  variant,
+  className = 'w-16 h-16',
+}) => {
+  const isRoyal = variant === 'box_bag_100';
+  const mainLight = isRoyal ? '#f43f5e' : '#22d3ee';
+  const mainMid = isRoyal ? '#be123c' : '#0284c7';
+  const mainDark = isRoyal ? '#881337' : '#0c4a6e';
+  const trim = isRoyal ? '#fbbf24' : '#fde047';
+  const pocket = isRoyal ? '#4c0519' : '#082f49';
+  return (
+    <svg viewBox="0 0 64 64" className={className} aria-hidden="true">
+      <defs>
+        <linearGradient id={`bagBody-${variant}`} x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stopColor={mainLight} />
+          <stop offset="55%" stopColor={mainMid} />
+          <stop offset="100%" stopColor={mainDark} />
+        </linearGradient>
+      </defs>
+      {/* Top carry handle */}
+      <path
+        d="M23 15 C23 8.5 41 8.5 41 15"
+        fill="none"
+        stroke={trim}
+        strokeWidth="3.5"
+        strokeLinecap="round"
+      />
+      {/* Side utility pouches */}
+      <rect x="7.5" y="29" width="7.5" height="19" rx="3.2" fill={pocket} stroke={trim} strokeWidth="1.4" />
+      <rect x="49" y="29" width="7.5" height="19" rx="3.2" fill={pocket} stroke={trim} strokeWidth="1.4" />
+      {/* Main backpack shell */}
+      <rect
+        x="13"
+        y="15"
+        width="38"
+        height="40"
+        rx="10"
+        fill={`url(#bagBody-${variant})`}
+        stroke="#020617"
+        strokeWidth="2.2"
+      />
+      {/* Upper curved flap */}
+      <path
+        d="M13.5 24 C13.5 15 50.5 15 50.5 24 L48.5 32.5 C40 35 24 35 15.5 32.5 Z"
+        fill={mainLight}
+        stroke="#020617"
+        strokeWidth="1.8"
+      />
+      {/* Leather/gold buckle straps */}
+      <rect x="20" y="22" width="4.4" height="14" rx="1.5" fill="#451a03" stroke={trim} strokeWidth="1.1" />
+      <rect x="39.6" y="22" width="4.4" height="14" rx="1.5" fill="#451a03" stroke={trim} strokeWidth="1.1" />
+      <rect x="19.5" y="29" width="5.4" height="4.2" rx="1" fill={trim} />
+      <rect x="39.1" y="29" width="5.4" height="4.2" rx="1" fill={trim} />
+      {/* Front zippered storage compartment */}
+      <rect x="19.5" y="38" width="25" height="13.5" rx="4" fill={pocket} stroke={trim} strokeWidth="1.5" />
+      {/* Center emblem */}
+      <circle cx="32" cy="27" r="4.6" fill="#0f172a" stroke={trim} strokeWidth="1.5" />
+      <circle cx="32" cy="27" r="2.1" fill={isRoyal ? '#f472b6' : '#fef08a'} />
+      {/* Capacity badge tag */}
+      <rect x="22" y="40.8" width="20" height="8" rx="2.5" fill="#0f172a" />
+      <text
+        x="32"
+        y="46.7"
+        textAnchor="middle"
+        fill={trim}
+        fontSize="6.4"
+        fontWeight="900"
+        fontFamily="Plus Jakarta Sans, sans-serif"
+      >
+        {isRoyal ? '+100' : '+50'}
+      </text>
+    </svg>
+  );
+};
 
 export const HelperModal: React.FC<{
   assets: LoadedGameAssets;
@@ -821,6 +998,7 @@ export const TeamModal: React.FC<{
   creatures: CreatureInstance[];
   activeUid: string | null;
   inventory?: InventoryState;
+  maxBoxCapacity?: number;
   lang?: LanguageCode;
   onSetActive: (uid: string) => void;
   onToggleTeam: (uid: string) => void;
@@ -828,12 +1006,14 @@ export const TeamModal: React.FC<{
   onReviveCreature?: (uid: string, kind: ReviveKind) => void;
   onUseStatusHeal?: (kind: StatusHealKind, targetUid?: string) => void;
   onRelease: (uid: string) => void;
+  onOpenVipShop?: () => void;
   onClose: () => void;
 }> = ({
   assets,
   creatures,
   activeUid,
   inventory,
+  maxBoxCapacity = BOX_BASE_CAPACITY,
   lang = 'es',
   onSetActive,
   onToggleTeam,
@@ -841,6 +1021,7 @@ export const TeamModal: React.FC<{
   onReviveCreature,
   onUseStatusHeal,
   onRelease,
+  onOpenVipShop,
   onClose,
 }) => {
   const team = creatures
@@ -991,11 +1172,11 @@ export const TeamModal: React.FC<{
                 </button>
               );
             })()}
-            {!c.locked && !isAct && (
+            {creatures.length > 1 && (!c.locked || c.uid.startsWith('starter-')) && (
               <button
                 onClick={() => onRelease(c.uid)}
                 className="p-1 rounded bg-rose-950/70 border border-rose-500/50 text-rose-300 hover:text-white cursor-pointer ml-auto"
-                title="Liberar"
+                title={c.uid.startsWith('starter-') ? 'Liberar Pokémon Inicial' : 'Liberar'}
               >
                 <Trash2 className="w-3.5 h-3.5" />
               </button>
@@ -1006,10 +1187,13 @@ export const TeamModal: React.FC<{
     );
   };
 
+  const boxRatioPct = Math.min(100, Math.round((box.length / Math.max(1, maxBoxCapacity)) * 100));
+  const isBoxFull = box.length >= maxBoxCapacity;
+
   return (
     <ModalShell
       title={tr(lang, 'EQUIPO Y CAJA PC POKÉMON')}
-      subtitle={`${tr(lang, 'Equipo activo')} (${team.length}/6) · ${tr(lang, 'Caja de Reserva')} (${box.length})`}
+      subtitle={`${tr(lang, 'Equipo activo')} (${team.length}/6) · ${tr(lang, 'Caja de Reserva')} (${box.length}/${maxBoxCapacity})`}
       icon={<img src={assets.dockIconUrls.sub_team} alt="Equipo y Caja" className="w-full h-full object-contain drop-shadow" />}
       onClose={onClose}
     >
@@ -1022,9 +1206,41 @@ export const TeamModal: React.FC<{
         </div>
 
         <div>
-          <h3 className="font-display font-bold text-xs tracking-wider text-slate-300 mb-2.5">
-            CAJA DE RESERVA ({box.length})
-          </h3>
+          <div className="flex flex-wrap items-center justify-between gap-2 mb-2.5">
+            <div className="flex items-center gap-2.5">
+              <h3 className="font-display font-bold text-xs tracking-wider text-slate-200">
+                CAJA DE RESERVA ({box.length}/{maxBoxCapacity})
+              </h3>
+              <div className="w-28 h-2 rounded-full bg-slate-950 border border-slate-700 overflow-hidden">
+                <div
+                  className={`h-full transition-all ${
+                    isBoxFull ? 'bg-rose-500' : boxRatioPct >= 85 ? 'bg-amber-400' : 'bg-cyan-400'
+                  }`}
+                  style={{ width: `${boxRatioPct}%` }}
+                />
+              </div>
+            </div>
+            {onOpenVipShop && (
+              <button
+                type="button"
+                onClick={() => {
+                  onClose();
+                  onOpenVipShop();
+                }}
+                className="px-2.5 py-1 rounded-lg bg-pink-950/75 hover:bg-pink-900/80 border border-pink-400/60 text-[10.5px] font-extrabold text-pink-200 flex items-center gap-1.5 cursor-pointer"
+              >
+                <Backpack className="w-3.5 h-3.5 text-amber-300" />
+                <span>Ampliar Caja en Tienda VIP</span>
+              </button>
+            )}
+          </div>
+          {isBoxFull && (
+            <div className="mb-3 p-2.5 rounded-xl bg-rose-950/55 border border-rose-400/60 text-[11px] text-rose-200 flex items-center justify-between gap-2 flex-wrap">
+              <span>
+                ¡Tu Caja de Reserva alcanzó su límite de {maxBoxCapacity} espacios! Libera Pokémon o adquiere Mochilas (+50 / +100 slots) en Tienda VIP.
+              </span>
+            </div>
+          )}
           {box.length === 0 ? (
             <div className="p-6 rounded-xl bg-slate-950/50 border border-slate-800 text-center text-xs text-slate-400">
               Aún no hay Pokémon en la caja. ¡Explora las zonas desde el Atlas para capturar!
@@ -4807,6 +5023,11 @@ export const WardrobeModal: React.FC<{
   unlockedOutfits: TrainerOutfitId[];
   unlockedAuras?: TrainerAuraId[];
   unlockedBanners?: HeroBannerId[];
+  unlockedBoxBags?: BoxBagId[];
+  unlockedMounts?: MountId[];
+  equippedMount?: MountId;
+  boxUsedCount?: number;
+  maxBoxCapacity?: number;
   inventory: InventoryState;
   activeBoosts: ActiveBoostState;
   onChangeHeroGender: (gender: CharacterGender) => void;
@@ -4816,6 +5037,9 @@ export const WardrobeModal: React.FC<{
   onSelectAura: (aura: TrainerAuraId) => void;
   onUnlockHeroBanner?: (banner: HeroBannerId) => void;
   onSelectHeroBanner?: (banner: HeroBannerId) => void;
+  onBuyVipBoxBag?: (bagId: BoxBagId) => void;
+  onBuyVipMount?: (mountId: MountId) => void;
+  onEquipMount?: (mountId: MountId) => void;
   onBuyHeldItemVip: (id: HeldItemId, qty?: number) => void;
   onBuyBoostVip: (id: BoostItemId, qty?: number) => void;
   onOpenVip: () => void;
@@ -4831,6 +5055,11 @@ export const WardrobeModal: React.FC<{
   unlockedOutfits,
   unlockedAuras = ['none'],
   unlockedBanners = ['default'],
+  unlockedBoxBags = [],
+  unlockedMounts = [],
+  equippedMount = 'none',
+  boxUsedCount = 0,
+  maxBoxCapacity = BOX_BASE_CAPACITY,
   inventory,
   activeBoosts,
   onChangeHeroGender,
@@ -4840,16 +5069,25 @@ export const WardrobeModal: React.FC<{
   onSelectAura,
   onUnlockHeroBanner,
   onSelectHeroBanner,
+  onBuyVipBoxBag,
+  onBuyVipMount,
+  onEquipMount,
   onBuyHeldItemVip,
   onBuyBoostVip,
   onOpenVip,
   onClose,
 }) => {
-  const [vipShopTab, setVipShopTab] = useState<'outfits' | 'held' | 'boosts'>('outfits');
+  const [vipShopTab, setVipShopTab] = useState<'outfits' | 'bags_mounts' | 'held' | 'boosts'>('outfits');
   const [previewOutfit, setPreviewOutfit] = useState<TrainerOutfitId>(heroOutfit);
+  const [previewBanner, setPreviewBanner] = useState<HeroBannerId>(heroBanner);
   const [facing, setFacing] = useState<FacingDirection>('down');
+  const [horseFacing, setHorseFacing] = useState<FacingDirection>('right');
   const [pendingPurchase, setPendingPurchase] = useState<PurchaseConfirmRequest | null>(null);
   const previewCanvasRef = useRef<HTMLCanvasElement | null>(null);
+
+  useEffect(() => {
+    setPreviewBanner(heroBanner);
+  }, [heroBanner]);
 
   useEffect(() => {
     if (!vipActive || vipShopTab !== 'outfits') return;
@@ -4881,7 +5119,13 @@ export const WardrobeModal: React.FC<{
       ctx.fill();
 
       drawTrainerPowerAura(ctx, footX, footY, sh, heroAura, nowMs, 'back');
+      if (previewOutfit === 'santa_noel') {
+        drawSantaRainbowTrailAura(ctx, footX, footY, sh, facing, true, nowMs, 'back');
+      }
       ctx.drawImage(frame, dx, dy, sw, sh);
+      if (previewOutfit === 'santa_noel') {
+        drawSantaRainbowTrailAura(ctx, footX, footY, sh, facing, true, nowMs, 'front');
+      }
       drawTrainerPowerAura(ctx, footX, footY, sh, heroAura, nowMs, 'front');
     };
 
@@ -4894,6 +5138,18 @@ export const WardrobeModal: React.FC<{
   }, [assets, previewOutfit, heroGender, facing, heroAura, vipShopTab, vipActive]);
 
   const selectedDef = OUTFIT_CATALOG.find((o) => o.id === previewOutfit) ?? OUTFIT_CATALOG[0];
+  const previewBannerDef =
+    HUD_BANNER_CATALOG.find((b) => b.id === previewBanner) ?? HUD_BANNER_CATALOG[0];
+  const previewBannerUrl =
+    previewBanner !== 'default' ? assets.hudBannerUrls?.[previewBanner] : undefined;
+  const previewBannerAnim =
+    previewBanner === 'blizzard' || previewBanner === 'dark_storm'
+      ? 'animate-hud-banner-flash'
+      : previewBanner === 'meteor_shower'
+        ? 'animate-hud-banner-meteor'
+        : previewBanner !== 'default'
+          ? 'animate-hud-banner-drift'
+          : '';
   const dirButtons: { id: FacingDirection; label: string }[] = [
     { id: 'down', label: 'Frente' },
     { id: 'left', label: 'Izquierda' },
@@ -4911,53 +5167,54 @@ export const WardrobeModal: React.FC<{
       <ModalShell
         title="TIENDA VIP"
         subtitle="Exclusiva para entrenadores con Membresía VIP activa"
+        variant="vip"
         icon={
           <div className="w-full h-full flex items-center justify-center bg-pink-950/70 rounded-lg">
-            <Lock className="w-5 h-5 text-pink-300" />
+            <Lock className="w-5 h-5 text-amber-200" />
           </div>
         }
         onClose={onClose}
         maxWidth="max-w-[680px]"
       >
-        <div className="p-6 rounded-2xl bg-gradient-to-b from-[#0b1f3d] via-[#0d1633] to-pink-950/40 border-2 border-pink-400/50 text-center space-y-5">
-          <div className="w-20 h-20 mx-auto rounded-2xl bg-slate-950/90 border-2 border-pink-400/70 flex items-center justify-center shadow-[0_0_26px_rgba(236,72,153,0.35)]">
-            <Lock className="w-9 h-9 text-pink-300" />
+        <div className="p-6 rounded-2xl bg-gradient-to-b from-[#0b1f3d] via-[#0d1633] to-pink-950/40 border-2 border-amber-300/55 text-center space-y-5 shadow-xl">
+          <div className="w-20 h-20 mx-auto rounded-2xl bg-slate-950/90 border-2 border-amber-300/75 flex items-center justify-center shadow-[0_0_28px_rgba(236,72,153,0.38)]">
+            <VipCrestEmblem className="w-12 h-12" />
           </div>
 
           <div className="space-y-2 max-w-lg mx-auto">
-            <h3 className="font-display font-extrabold text-xl text-white">
+            <h3 className="font-display font-extrabold text-xl text-amber-200">
               Tienda VIP Bloqueada
             </h3>
             <p className="text-xs text-slate-200 leading-relaxed">
               Adquiere cualquier membresía VIP (Bronce, Oro o Diamante · 7, 30 o 60 días) para
-              desbloquear automáticamente el acceso completo a la Tienda VIP y obtener tu insignia
-              VIP junto a tu nick.
+              desbloquear automáticamente el acceso completo a la Tienda VIP: atuendos, banners,
+              mochilas de almacenamiento, montura navideña y equipamiento exclusivo.
             </p>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-left">
             <div className="p-3 rounded-xl bg-slate-950/75 border border-cyan-500/35">
               <div className="text-xs font-extrabold text-cyan-300 flex items-center gap-1.5">
-                <Shirt className="w-3.5 h-3.5" /> Atuendos y Auras
+                <Shirt className="w-3.5 h-3.5" /> Atuendos y Banners
               </div>
               <p className="text-[11px] text-slate-300 mt-1">
-                Viste atuendos exclusivos y activa auras animadas en mapa y ficha.
+                Viste atuendos exclusivos con auras y previsualiza banners animados.
               </p>
             </div>
             <div className="p-3 rounded-xl bg-slate-950/75 border border-amber-400/35">
               <div className="text-xs font-extrabold text-amber-300 flex items-center gap-1.5">
-                <Shield className="w-3.5 h-3.5" /> Equipamiento Pokémon
+                <Backpack className="w-3.5 h-3.5" /> Mochilas y Caballo
               </div>
               <p className="text-[11px] text-slate-300 mt-1">
-                Objetos equipables por Gemas Rosadas para potenciar a tu equipo.
+                Amplía tu Caja (+50 / +100 slots) y monta el Caballo Navideño Real.
               </p>
             </div>
             <div className="p-3 rounded-xl bg-slate-950/75 border border-pink-400/35">
               <div className="text-xs font-extrabold text-pink-300 flex items-center gap-1.5">
-                <Sparkles className="w-3.5 h-3.5" /> Boosts VIP
+                <Sparkles className="w-3.5 h-3.5" /> Boosts y Equipo VIP
               </div>
               <p className="text-[11px] text-slate-300 mt-1">
-                Potenciadores de EXP, Captura y Shiny exclusivos de la tienda.
+                Potenciadores de EXP, Captura, Shiny y objetos competitivos.
               </p>
             </div>
           </div>
@@ -5045,60 +5302,109 @@ export const WardrobeModal: React.FC<{
       categoryLabel: 'BANNER ANIMADO VIP',
       itemName: bn.name,
       description: bn.tagline,
-      effects: ['Personaliza el banner de tu perfil y HUD superior con animación continua.'],
+      effects: ['Personaliza el banner de tu perfil, vista previa VIP y HUD superior con animación continua.'],
       previewNode: bgUrl ? (
         <img src={bgUrl} alt={bn.name} className="w-full h-full object-cover rounded-lg" />
       ) : undefined,
       currency: 'gems',
       unitCost: bn.gemCost,
       currentBalance: gems,
-      onConfirm: () => onUnlockHeroBanner?.(bn.id),
+      onConfirm: () => {
+        onUnlockHeroBanner?.(bn.id);
+        setPreviewBanner(bn.id);
+      },
     });
   };
+
+  const openBoxBagConfirm = (bag: (typeof BOX_BACKPACK_CATALOG)[number]) => {
+    setPendingPurchase({
+      title: 'CONFIRMAR COMPRA · MOCHILA VIP',
+      categoryLabel: 'EXPANSIÓN DE CAJA PC',
+      itemName: bag.name,
+      description: bag.tagline,
+      effects: [
+        `Aumenta permanentemente la capacidad máxima de tu Caja de Reserva en +${bag.extraSlots} Pokémon.`,
+        `Capacidad actual: ${maxBoxCapacity} → Nueva capacidad: ${maxBoxCapacity + bag.extraSlots}.`,
+      ],
+      previewNode: <BackpackVipIcon variant={bag.id} className="w-12 h-12" />,
+      currency: 'gems',
+      unitCost: bag.gemCost,
+      currentBalance: gems,
+      onConfirm: () => onBuyVipBoxBag?.(bag.id),
+    });
+  };
+
+  const horseMountDef = VIP_MOUNT_CATALOG[0];
+
+  const openHorseMountConfirm = () => {
+    setPendingPurchase({
+      title: 'CONFIRMAR COMPRA · MONTURA VIP',
+      categoryLabel: 'MONTURA NAVIDEÑA EXCLUSIVA',
+      itemName: horseMountDef.name,
+      description: horseMountDef.tagline,
+      effects: [
+        '+28% Velocidad de viaje y caza sin estorbar a tu Pokémon compañero.',
+        'Incluye silla festiva con acebo, riendas animadas y rastro de aura navideña.',
+      ],
+      previewNode: (
+        <HorseMountPreviewCanvas
+          assets={assets}
+          heroGender={heroGender}
+          heroOutfit={heroOutfit}
+          facing="right"
+          animate={false}
+          width={76}
+          height={66}
+          scale={0.62}
+        />
+      ),
+      currency: 'gems',
+      unitCost: CHRISTMAS_HORSE_GEM_COST,
+      currentBalance: gems,
+      onConfirm: () => onBuyVipMount?.('christmas_horse'),
+    });
+  };
+
+  const tabItems: { id: 'outfits' | 'bags_mounts' | 'held' | 'boosts'; label: string; icon: React.ReactNode }[] = [
+    { id: 'outfits', label: 'Atuendos, Auras y Banners', icon: <Shirt className="w-3.5 h-3.5" /> },
+    { id: 'bags_mounts', label: 'Mochilas y Monturas', icon: <Backpack className="w-3.5 h-3.5" /> },
+    { id: 'held', label: 'Equipamiento Pokémon', icon: <Shield className="w-3.5 h-3.5" /> },
+    { id: 'boosts', label: 'Potenciadores VIP', icon: <Sparkles className="w-3.5 h-3.5" /> },
+  ];
+
+  const horseUnlocked = unlockedMounts.includes('christmas_horse');
 
   return (
     <>
     <ModalShell
       title="TIENDA VIP"
-      subtitle={`Saldo disponible: ${gems.toLocaleString('es-ES')} Gemas Rosadas · Atuendos, Equipamiento Pokémon y Potenciadores exclusivos`}
-      icon={
-        <img
-          src={
-            assets.heroOutfitPortraits?.[heroOutfit]?.[heroGender] ??
-            assets.heroPortraitUrls[heroGender]
-          }
-          alt="Tienda VIP"
-          className="w-full h-full object-contain pixelated"
-        />
-      }
+      subtitle={`Saldo disponible: ${gems.toLocaleString('es-ES')} Gemas Rosadas · Atuendos, Banners, Mochilas, Montura Real y Equipo VIP`}
+      variant="vip"
+      icon={<VipCrestEmblem className="w-10 h-10" />}
       onClose={onClose}
-      maxWidth="max-w-[1060px]"
+      maxWidth="max-w-[1100px]"
     >
-      <div className="flex flex-wrap items-center justify-between gap-2.5 mb-4 pb-3 border-b border-pink-400/30">
+      {/* Premium VIP Cover Strip */}
+      <div className="mb-4 p-3 rounded-2xl bg-gradient-to-r from-[#240d38]/90 via-[#121d42]/95 to-[#290c2b]/90 border border-amber-300/45 shadow-[inset_0_1px_0_rgba(255,255,255,0.12)] flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-2">
-          {(
-            [
-              { id: 'outfits', label: 'Atuendos y Auras' },
-              { id: 'held', label: 'Equipamiento Pokémon' },
-              { id: 'boosts', label: 'Potenciadores (Boosts)' },
-            ] as const
-          ).map((t) => (
+          {tabItems.map((t) => (
             <button
               key={t.id}
               type="button"
               onClick={() => setVipShopTab(t.id)}
-              className={`px-3.5 py-1.5 rounded-lg border text-xs font-bold whitespace-nowrap cursor-pointer transition-all ${
+              className={`px-3.5 py-2 rounded-xl border text-xs font-extrabold whitespace-nowrap cursor-pointer transition-all flex items-center gap-1.5 ${
                 vipShopTab === t.id
-                  ? 'bg-gradient-to-r from-pink-500 to-fuchsia-500 text-white border-pink-300 shadow-[0_0_12px_rgba(236,72,153,0.35)]'
-                  : 'bg-slate-900 text-slate-300 border-slate-700 hover:border-pink-400'
+                  ? 'bg-gradient-to-r from-amber-300 via-pink-400 to-fuchsia-500 text-slate-950 border-amber-200 shadow-[0_0_16px_rgba(244,114,182,0.45)]'
+                  : 'bg-slate-950/80 text-slate-200 border-amber-300/25 hover:border-amber-300/70 hover:text-amber-200'
               }`}
             >
-              {t.label}
+              {t.icon}
+              <span>{t.label}</span>
             </button>
           ))}
         </div>
 
-        <div className="px-3 py-1.5 rounded-lg bg-pink-950/55 border border-pink-400/45 flex items-center gap-1.5 text-xs font-mono-num font-extrabold text-pink-200 shrink-0">
+        <div className="px-3.5 py-1.5 rounded-xl bg-slate-950/90 border border-pink-400/60 flex items-center gap-2 text-xs font-mono-num font-extrabold text-pink-200 shadow-[0_0_14px_rgba(236,72,153,0.25)] shrink-0">
           <PinkGemIcon className="w-4 h-4" />
           <span>{gems.toLocaleString('es-ES')} Gemas Rosadas</span>
         </div>
@@ -5106,8 +5412,8 @@ export const WardrobeModal: React.FC<{
 
       {vipShopTab === 'outfits' && (
         <div className="grid grid-cols-1 md:grid-cols-12 gap-4 items-start">
-          {/* Live 4-Direction Animated Sprite Preview */}
-          <div className="md:col-span-5 md:sticky md:top-0 self-start p-4 rounded-xl bg-[#07172e] border border-cyan-500/35 flex flex-col items-center justify-between gap-3">
+          {/* Live 4-Direction Animated Sprite + Live Banner Preview */}
+          <div className="md:col-span-5 md:sticky md:top-0 self-start p-4 rounded-2xl bg-gradient-to-b from-[#0b1d40] to-[#061124] border-2 border-amber-300/45 shadow-lg flex flex-col items-center justify-between gap-3">
             <div className="w-full flex items-center justify-between gap-2">
               <button
                 type="button"
@@ -5133,18 +5439,58 @@ export const WardrobeModal: React.FC<{
               </button>
             </div>
 
-            <div className="w-full h-52 rounded-xl bg-gradient-to-b from-[#0b2749] via-[#081d38] to-[#051224] border border-cyan-500/25 flex items-center justify-center relative overflow-hidden">
+            <div className="w-full h-56 rounded-xl bg-gradient-to-b from-[#0b2749] via-[#081d38] to-[#051224] border-2 border-amber-300/40 flex items-center justify-center relative overflow-hidden shadow-inner">
+              {previewBannerUrl ? (
+                <div
+                  className={`absolute inset-0 bg-cover bg-center ${previewBannerAnim}`}
+                  style={{ backgroundImage: `url(${previewBannerUrl})` }}
+                />
+              ) : (
+                <div className="absolute inset-0 bg-gradient-to-b from-[#0b2749] via-[#081d38] to-[#051224]" />
+              )}
+              {previewBanner === 'meteor_shower' && (
+                <div className="pointer-events-none absolute inset-0 overflow-hidden">
+                  <span className="animate-meteor-streak absolute top-4 left-1/4 w-14 h-[2px] rounded-full bg-gradient-to-r from-amber-200 via-orange-400 to-transparent" />
+                  <span
+                    className="animate-meteor-streak absolute top-10 left-2/3 w-16 h-[2px] rounded-full bg-gradient-to-r from-cyan-200 via-sky-400 to-transparent"
+                    style={{ animationDelay: '0.95s' }}
+                  />
+                </div>
+              )}
+              {previewBanner === 'christmas_eve' && (
+                <div className="pointer-events-none absolute inset-0 overflow-hidden">
+                  <span className="animate-pulse absolute top-4 left-1/4 w-2 h-2 rounded-full bg-amber-200 shadow-[0_0_10px_#fde047]" />
+                  <span
+                    className="animate-pulse absolute top-10 right-1/4 w-2 h-2 rounded-full bg-emerald-200 shadow-[0_0_10px_#34d399]"
+                    style={{ animationDelay: '0.7s' }}
+                  />
+                  <span
+                    className="animate-pulse absolute bottom-8 left-1/2 w-1.5 h-1.5 rounded-full bg-white shadow-[0_0_8px_#ffffff]"
+                    style={{ animationDelay: '1.2s' }}
+                  />
+                </div>
+              )}
               <div
-                className="absolute inset-0 opacity-25"
+                className="absolute inset-0"
                 style={{
-                  background: `radial-gradient(circle at 50% 60%, ${selectedDef.accentHex}, transparent 68%)`,
+                  background: `radial-gradient(circle at 50% 62%, ${selectedDef.accentHex}33, rgba(3, 10, 24, 0.56) 72%)`,
                 }}
               />
+              <div className="absolute top-2 left-2 right-2 z-10 flex items-center justify-between gap-1.5 pointer-events-none">
+                <span className="px-2 py-0.5 rounded bg-slate-950/80 border border-amber-300/45 text-[9.5px] font-extrabold text-amber-200 truncate">
+                  Banner: {previewBannerDef.name}
+                </span>
+                {previewOutfit === 'santa_noel' && (
+                  <span className="px-2 py-0.5 rounded bg-rose-950/85 border border-rose-300/60 text-[9px] font-extrabold text-rose-100 shrink-0">
+                    Aura Arcoíris Noel
+                  </span>
+                )}
+              </div>
               <canvas
                 ref={previewCanvasRef}
-                width={180}
-                height={196}
-                className="relative z-10 pixelated"
+                width={200}
+                height={208}
+                className="relative z-10 pixelated mt-2"
               />
             </div>
 
@@ -5165,7 +5511,7 @@ export const WardrobeModal: React.FC<{
               ))}
             </div>
 
-            <div className="w-full p-3 rounded-xl bg-slate-950/75 border border-white/10 text-xs space-y-1">
+            <div className="w-full p-3 rounded-xl bg-slate-950/80 border border-amber-300/25 text-xs space-y-1">
               <div className="flex items-center justify-between gap-2">
                 <span className="font-display font-bold text-amber-300 truncate">
                   {heroGender === 'female' ? selectedDef.femaleName : selectedDef.maleName}
@@ -5204,7 +5550,7 @@ export const WardrobeModal: React.FC<{
                 type="button"
                 disabled={!selectedCanAfford}
                 onClick={() => openOutfitUnlockConfirm(selectedDef)}
-                className="w-full py-2 rounded-lg font-extrabold text-xs flex items-center justify-center gap-1.5 bg-pink-500 hover:bg-pink-400 disabled:bg-slate-800 disabled:text-slate-500 text-slate-950 cursor-pointer disabled:cursor-not-allowed transition-colors"
+                className="w-full py-2 rounded-lg font-extrabold text-xs flex items-center justify-center gap-1.5 bg-gradient-to-r from-pink-500 to-fuchsia-500 hover:brightness-110 disabled:from-slate-800 disabled:to-slate-800 disabled:text-slate-500 text-white cursor-pointer disabled:cursor-not-allowed transition-all"
               >
                 <PinkGemIcon className="w-4 h-4" />
                 <span>Desbloquear ({selectedDef.gemCost} Gemas Rosadas)</span>
@@ -5212,18 +5558,20 @@ export const WardrobeModal: React.FC<{
             )}
           </div>
 
-          {/* Selectable Outfit Cards + Power-Up Auras */}
-          <div className="md:col-span-7 md:max-h-[60vh] md:overflow-y-auto md:pr-1.5 space-y-4">
-            <div className="p-3 rounded-xl bg-[#071830] border border-cyan-500/30 space-y-2.5">
-              <div className="flex items-center justify-between gap-2">
+          {/* Selectable Outfit Cards + Power-Up Auras + Banners */}
+          <div className="md:col-span-7 md:max-h-[62vh] md:overflow-y-auto md:pr-1.5 space-y-4">
+            <div className="p-3.5 rounded-2xl bg-[#081732] border-2 border-cyan-400/35 space-y-2.5 shadow">
+              <div className="flex items-center justify-between gap-2 pb-1.5 border-b border-cyan-400/20">
                 <div className="flex items-center gap-2">
-                  <Sparkles className="w-4 h-4 text-cyan-300" />
-                  <span className="font-display font-bold text-xs tracking-wide text-cyan-200 uppercase">
-                    Auras Power
+                  <span className="w-7 h-7 rounded-lg bg-cyan-500/20 border border-cyan-300/60 flex items-center justify-center">
+                    <Sparkles className="w-4 h-4 text-cyan-300" />
+                  </span>
+                  <span className="font-display font-extrabold text-xs tracking-wider text-cyan-200 uppercase">
+                    Auras Power VIP
                   </span>
                 </div>
-                <span className="text-[10px] text-slate-300">
-                  Dorada y Sombras Ondulantes exclusivas de Gemas Rosadas
+                <span className="text-[10px] text-amber-200/90 font-semibold">
+                  Dorada y Sombras Ondulantes exclusivas
                 </span>
               </div>
               <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
@@ -5316,16 +5664,18 @@ export const WardrobeModal: React.FC<{
             </div>
 
             {(onSelectHeroBanner || onUnlockHeroBanner) && (
-              <div className="p-3 rounded-xl bg-[#071830] border border-amber-400/35 space-y-2.5">
-                <div className="flex items-center justify-between gap-2">
+              <div className="p-3.5 rounded-2xl bg-[#081732] border-2 border-amber-400/45 space-y-2.5 shadow">
+                <div className="flex items-center justify-between gap-2 pb-1.5 border-b border-amber-400/25">
                   <div className="flex items-center gap-2">
-                    <Sparkles className="w-4 h-4 text-amber-300" />
-                    <span className="font-display font-bold text-xs tracking-wide text-amber-200 uppercase">
-                      Banners Ilustrativos HUD (Animados)
+                    <span className="w-7 h-7 rounded-lg bg-amber-400/20 border border-amber-300/70 flex items-center justify-center">
+                      <Crown className="w-4 h-4 text-amber-300" />
+                    </span>
+                    <span className="font-display font-extrabold text-xs tracking-wider text-amber-200 uppercase">
+                      Banners Ilustrativos HUD (Vista Previa en Vivo)
                     </span>
                   </div>
                   <span className="text-[10px] text-pink-200 font-bold">
-                    15–18 Gemas Rosadas · Solo VIP
+                    Toca para previsualizar o comprar
                   </span>
                 </div>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
@@ -5333,6 +5683,7 @@ export const WardrobeModal: React.FC<{
                     const isUnlocked =
                       bn.gemCost === 0 || unlockedBanners.includes(bn.id);
                     const isEquipped = isUnlocked && heroBanner === bn.id;
+                    const isPreviewed = previewBanner === bn.id;
                     const canAfford = gems >= bn.gemCost;
                     const bgUrl = bn.id !== 'default' ? assets.hudBannerUrls?.[bn.id] : undefined;
                     const inProfession = PROFESSION_MISSIONS.some(
@@ -5347,23 +5698,15 @@ export const WardrobeModal: React.FC<{
                             ? 'animate-hud-banner-drift'
                             : '';
                     return (
-                      <button
+                      <div
                         key={bn.id}
-                        type="button"
-                        disabled={!isUnlocked && !canAfford}
-                        onClick={() => {
-                          if (isUnlocked) {
-                            onSelectHeroBanner?.(bn.id);
-                          } else {
-                            openBannerUnlockConfirm(bn);
-                          }
-                        }}
-                        className={`relative overflow-hidden p-2.5 rounded-xl border text-left transition-all flex flex-col justify-between gap-1.5 min-h-[82px] ${
+                        onClick={() => setPreviewBanner(bn.id)}
+                        className={`relative overflow-hidden p-2.5 rounded-xl border text-left transition-all flex flex-col justify-between gap-1.5 min-h-[88px] cursor-pointer ${
                           isEquipped
-                            ? 'border-amber-400 ring-1 ring-amber-400 cursor-pointer'
-                            : isUnlocked || canAfford
-                              ? 'border-cyan-500/35 hover:border-pink-300 cursor-pointer'
-                              : 'border-slate-700/75 opacity-65 cursor-not-allowed'
+                            ? 'border-amber-400 ring-1 ring-amber-400'
+                            : isPreviewed
+                              ? 'border-cyan-300 ring-1 ring-cyan-300'
+                              : 'border-cyan-500/35 hover:border-pink-300'
                         }`}
                       >
                         {bgUrl ? (
@@ -5383,158 +5726,279 @@ export const WardrobeModal: React.FC<{
                             />
                           </div>
                         )}
-                        <div className="absolute inset-0 bg-slate-950/58" />
+                        {bn.id === 'christmas_eve' && (
+                          <div className="pointer-events-none absolute inset-0 overflow-hidden">
+                            <span className="animate-pulse absolute top-2 left-1/4 w-1.5 h-1.5 rounded-full bg-amber-200 shadow-[0_0_8px_#fde047]" />
+                            <span
+                              className="animate-pulse absolute bottom-3 right-1/4 w-1.5 h-1.5 rounded-full bg-emerald-200 shadow-[0_0_8px_#34d399]"
+                              style={{ animationDelay: '0.7s' }}
+                            />
+                          </div>
+                        )}
+                        <div className="absolute inset-0 bg-slate-950/60" />
                         <div className="relative z-10 flex items-center justify-between gap-2">
                           <span className="font-display font-bold text-xs text-white drop-shadow truncate">
                             {bn.name}
                           </span>
                           {isUnlocked ? (
-                            <span
-                              className={`px-1.5 py-0.5 rounded border text-[9px] font-bold shrink-0 ${
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                setPreviewBanner(bn.id);
+                                onSelectHeroBanner?.(bn.id);
+                              }}
+                              className={`px-2 py-0.5 rounded border text-[9px] font-extrabold shrink-0 cursor-pointer ${
                                 isEquipped
                                   ? 'bg-emerald-500/35 border-emerald-300 text-emerald-100'
                                   : bn.accentClass
                               }`}
                             >
                               {isEquipped ? '✓ ACTIVO' : 'EQUIPAR'}
-                            </span>
+                            </button>
                           ) : (
-                            <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded border bg-pink-950/85 border-pink-400/70 text-[9px] font-extrabold text-pink-200 shrink-0">
+                            <button
+                              type="button"
+                              disabled={!canAfford}
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                setPreviewBanner(bn.id);
+                                openBannerUnlockConfirm(bn);
+                              }}
+                              className="inline-flex items-center gap-1 px-2 py-0.5 rounded border bg-pink-950/90 hover:bg-pink-800/90 disabled:opacity-55 border-pink-400/80 text-[9px] font-extrabold text-pink-200 shrink-0 cursor-pointer disabled:cursor-not-allowed"
+                            >
                               <PinkGemIcon className="w-3 h-3" />
-                              <span>{bn.gemCost} · VIP</span>
-                            </span>
+                              <span>{bn.gemCost} · COMPRAR</span>
+                            </button>
                           )}
                         </div>
                         <p className="relative z-10 text-[10px] text-slate-200/95 leading-snug line-clamp-2 drop-shadow">
                           {bn.tagline}
                         </p>
-                        {bn.gemCost > 0 && (
-                          <span
-                            className={`relative z-10 text-[9px] font-extrabold drop-shadow ${
-                              inProfession ? 'text-emerald-300' : 'text-pink-300'
-                            }`}
-                          >
-                            {inProfession ? 'También en Estilista' : 'Exclusivo Gemas Rosadas'}
+                        <div className="relative z-10 flex items-center justify-between gap-1 text-[9px] font-extrabold drop-shadow">
+                          <span className="text-cyan-200">
+                            {isPreviewed ? '👁 En vista previa' : 'Clic para previsualizar'}
                           </span>
-                        )}
-                      </button>
+                          {bn.gemCost > 0 && (
+                            <span className={inProfession ? 'text-emerald-300' : 'text-pink-300'}>
+                              {inProfession ? 'También en Estilista' : 'Exclusivo Gemas'}
+                            </span>
+                          )}
+                        </div>
+                      </div>
                     );
                   })}
                 </div>
               </div>
             )}
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 content-start">
-              {OUTFIT_CATALOG.map((outfit) => {
-                const isUnlocked = outfit.gemCost === 0 || unlockedOutfits.includes(outfit.id);
-                const isEquipped = isUnlocked && heroOutfit === outfit.id;
-                const isPreviewed = previewOutfit === outfit.id;
-                const canAfford = gems >= outfit.gemCost;
-                const displayName = heroGender === 'female' ? outfit.femaleName : outfit.maleName;
-                const portraitUrl =
-                  assets.heroOutfitPortraits?.[outfit.id]?.[heroGender] ??
-                  assets.heroPortraitUrls[heroGender];
-                const layers = heroGender === 'female' ? outfit.layersFemale : outfit.layersMale;
+            <div className="p-3.5 rounded-2xl bg-[#081732] border-2 border-pink-400/35 space-y-2.5 shadow">
+              <div className="flex items-center justify-between gap-2 pb-1.5 border-b border-pink-400/20">
+                <div className="flex items-center gap-2">
+                  <span className="w-7 h-7 rounded-lg bg-pink-500/20 border border-pink-300/60 flex items-center justify-center">
+                    <Shirt className="w-4 h-4 text-pink-300" />
+                  </span>
+                  <span className="font-display font-extrabold text-xs tracking-wider text-pink-200 uppercase">
+                    Catálogo de Atuendos Exclusivos
+                  </span>
+                </div>
+                <span className="text-[10px] text-slate-300 font-semibold">
+                  Incluye Traje Navidad con Aura Arcoíris
+                </span>
+              </div>
 
-                return (
-                  <div
-                    key={outfit.id}
-                    onClick={() => setPreviewOutfit(outfit.id)}
-                    className={`p-3 rounded-xl border flex flex-col justify-between gap-2 cursor-pointer transition-all ${
-                      isEquipped
-                        ? 'bg-sky-900/55 border-amber-400 ring-1 ring-amber-400'
-                        : isPreviewed
-                          ? 'bg-[#0c274d] border-cyan-300'
-                          : 'bg-[#0a2140] border-cyan-500/35 hover:border-cyan-300'
-                    }`}
-                  >
-                    <div className="flex items-start gap-2.5">
-                      <div className="w-12 h-12 rounded-xl bg-slate-950/85 border border-white/15 flex items-center justify-center p-1 shrink-0">
-                        <img
-                          src={portraitUrl}
-                          alt={displayName}
-                          className="w-10 h-10 object-contain pixelated"
-                        />
-                      </div>
-                      <div className="flex-1 min-w-0">
-                        <div className="flex items-center justify-between gap-1">
-                          <span className="font-display font-bold text-xs text-white truncate">
-                            {displayName}
-                          </span>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 content-start">
+                {OUTFIT_CATALOG.map((outfit) => {
+                  const isUnlocked = outfit.gemCost === 0 || unlockedOutfits.includes(outfit.id);
+                  const isEquipped = isUnlocked && heroOutfit === outfit.id;
+                  const isPreviewed = previewOutfit === outfit.id;
+                  const canAfford = gems >= outfit.gemCost;
+                  const displayName = heroGender === 'female' ? outfit.femaleName : outfit.maleName;
+                  const portraitUrl =
+                    assets.heroOutfitPortraits?.[outfit.id]?.[heroGender] ??
+                    assets.heroPortraitUrls[heroGender];
+                  const layers = heroGender === 'female' ? outfit.layersFemale : outfit.layersMale;
+
+                  return (
+                    <div
+                      key={outfit.id}
+                      onClick={() => setPreviewOutfit(outfit.id)}
+                      className={`p-3 rounded-xl border flex flex-col justify-between gap-2 cursor-pointer transition-all ${
+                        isEquipped
+                          ? 'bg-sky-900/55 border-amber-400 ring-1 ring-amber-400'
+                          : isPreviewed
+                            ? 'bg-[#0c274d] border-cyan-300'
+                            : 'bg-[#0a2140] border-cyan-500/35 hover:border-cyan-300'
+                      }`}
+                    >
+                      <div className="flex items-start gap-2.5">
+                        <div className="w-12 h-12 rounded-xl bg-slate-950/85 border border-white/15 flex items-center justify-center p-1 shrink-0">
+                          <img
+                            src={portraitUrl}
+                            alt={displayName}
+                            className="w-10 h-10 object-contain pixelated"
+                          />
                         </div>
-                        {isUnlocked ? (
-                          <span
-                            className={`inline-block mt-1 px-2 py-0.5 rounded border text-[9px] font-bold ${outfit.badgeClass}`}
-                          >
-                            {isEquipped ? 'EQUIPADO' : 'DISPONIBLE'}
-                          </span>
-                        ) : (
-                          <div className="flex items-center gap-1.5 flex-wrap mt-1">
-                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded border text-[9px] font-bold bg-pink-950/80 border-pink-400/65 text-pink-200">
-                              <PinkGemIcon className="w-3 h-3" />
-                              <span>{outfit.gemCost} Gemas Rosadas</span>
-                            </span>
-                            <span
-                              className={`text-[9px] font-bold ${
-                                PROFESSION_MISSIONS.some(
-                                  (m) => m.category === 'outfit' && m.rewardId === outfit.id
-                                )
-                                  ? 'text-emerald-300'
-                                  : 'text-pink-300'
-                              }`}
-                            >
-                              {PROFESSION_MISSIONS.some(
-                                (m) => m.category === 'outfit' && m.rewardId === outfit.id
-                              )
-                                ? 'También en Estilista'
-                                : 'Exclusivo Gemas'}
+                        <div className="flex-1 min-w-0">
+                          <div className="flex items-center justify-between gap-1">
+                            <span className="font-display font-bold text-xs text-white truncate">
+                              {displayName}
                             </span>
                           </div>
-                        )}
+                          {isUnlocked ? (
+                            <span
+                              className={`inline-block mt-1 px-2 py-0.5 rounded border text-[9px] font-bold ${outfit.badgeClass}`}
+                            >
+                              {isEquipped ? 'EQUIPADO' : 'DISPONIBLE'}
+                            </span>
+                          ) : (
+                            <div className="flex items-center gap-1.5 flex-wrap mt-1">
+                              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded border text-[9px] font-bold bg-pink-950/80 border-pink-400/65 text-pink-200">
+                                <PinkGemIcon className="w-3 h-3" />
+                                <span>{outfit.gemCost} Gemas Rosadas</span>
+                              </span>
+                              <span
+                                className={`text-[9px] font-bold ${
+                                  PROFESSION_MISSIONS.some(
+                                    (m) => m.category === 'outfit' && m.rewardId === outfit.id
+                                  )
+                                    ? 'text-emerald-300'
+                                    : 'text-pink-300'
+                                }`}
+                              >
+                                {PROFESSION_MISSIONS.some(
+                                  (m) => m.category === 'outfit' && m.rewardId === outfit.id
+                                )
+                                  ? 'También en Estilista'
+                                  : 'Exclusivo Gemas'}
+                              </span>
+                            </div>
+                          )}
+                        </div>
+                      </div>
+
+                      <p className="text-[10.5px] text-slate-300 leading-snug line-clamp-2">
+                        {outfit.tagline}
+                      </p>
+
+                      <div className="space-y-0.5 text-[9.5px] text-slate-300 bg-slate-950/60 rounded-lg p-2 border border-white/5">
+                        {layers.map((l) => (
+                          <div key={l} className="truncate text-cyan-200/90">
+                            • {l}
+                          </div>
+                        ))}
+                      </div>
+
+                      {isUnlocked ? (
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setPreviewOutfit(outfit.id);
+                            onSelectOutfit(outfit.id);
+                          }}
+                          className={`w-full py-1.5 rounded-lg font-extrabold text-[11px] cursor-pointer transition-colors ${
+                            isEquipped
+                              ? 'bg-emerald-500/25 border border-emerald-400 text-emerald-200'
+                              : 'bg-amber-400 hover:bg-amber-300 text-slate-950'
+                          }`}
+                        >
+                          {isEquipped ? '✓ Atuendo Activo' : 'Equipar Atuendo'}
+                        </button>
+                      ) : (
+                        <button
+                          type="button"
+                          disabled={!canAfford}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setPreviewOutfit(outfit.id);
+                            openOutfitUnlockConfirm(outfit);
+                          }}
+                          className="w-full py-1.5 rounded-lg font-extrabold text-[11px] flex items-center justify-center gap-1.5 bg-pink-500 hover:bg-pink-400 disabled:bg-slate-800 disabled:text-slate-500 text-slate-950 cursor-pointer disabled:cursor-not-allowed transition-colors"
+                        >
+                          <PinkGemIcon className="w-3.5 h-3.5" />
+                          <span>Desbloquear ({outfit.gemCost} Gemas)</span>
+                        </button>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {vipShopTab === 'bags_mounts' && (
+        <div className="space-y-4">
+          {/* Mochilas de Almacenamiento VIP */}
+          <div className="p-4 rounded-2xl bg-[#081732] border-2 border-cyan-400/45 space-y-3 shadow">
+            <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-cyan-400/20">
+              <div className="flex items-center gap-2.5">
+                <span className="w-8 h-8 rounded-xl bg-cyan-500/20 border border-cyan-300/70 flex items-center justify-center">
+                  <Backpack className="w-4 h-4 text-cyan-300" />
+                </span>
+                <div>
+                  <h3 className="font-display font-extrabold text-sm text-cyan-200 uppercase tracking-wide">
+                    Mochilas de Almacenamiento (Caja PC)
+                  </h3>
+                  <p className="text-[11px] text-slate-300">
+                    Tu Caja PC base tiene límite de {BOX_BASE_CAPACITY} Pokémon. Compra ambas mochilas para ampliarla hasta {getMaxBoxCapacity(['box_bag_50', 'box_bag_100'])}.
+                  </p>
+                </div>
+              </div>
+              <div className="px-3 py-1.5 rounded-xl bg-slate-950/90 border border-cyan-400/50 text-xs font-mono-num font-extrabold text-cyan-200">
+                Caja Actual: {boxUsedCount} / {maxBoxCapacity}
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+              {BOX_BACKPACK_CATALOG.map((bag) => {
+                const owned = unlockedBoxBags.includes(bag.id);
+                const canAfford = gems >= bag.gemCost;
+                return (
+                  <div
+                    key={bag.id}
+                    className={`p-4 rounded-2xl border-2 flex flex-col justify-between gap-3 transition-all ${
+                      owned
+                        ? 'bg-emerald-950/30 border-emerald-400/65'
+                        : `bg-gradient-to-br from-[#0b2345] to-[#081833] ${bag.id === 'box_bag_100' ? 'border-amber-400/65' : 'border-cyan-400/65'}`
+                    }`}
+                  >
+                    <div className="flex items-center gap-3.5">
+                      <div className="w-20 h-20 rounded-2xl bg-slate-950/90 border-2 border-amber-300/45 flex items-center justify-center p-1.5 shrink-0 shadow-inner">
+                        <BackpackVipIcon variant={bag.id} className="w-16 h-16 drop-shadow" />
+                      </div>
+                      <div className="min-w-0 flex-1 space-y-1">
+                        <div className="flex items-center justify-between gap-2">
+                          <h4 className="font-display font-extrabold text-sm text-white truncate">
+                            {bag.name}
+                          </h4>
+                          <span className="px-2 py-0.5 rounded bg-amber-400/20 border border-amber-300/65 text-[10px] font-mono-num font-extrabold text-amber-200 shrink-0">
+                            +{bag.extraSlots} Slots
+                          </span>
+                        </div>
+                        <p className="text-[11px] text-slate-300 leading-snug">{bag.tagline}</p>
+                        <div className="flex items-center gap-1.5 text-[10.5px] font-bold text-cyan-200 pt-0.5">
+                          <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+                          <span>Permanente · Se suma a tu Caja de Reserva</span>
+                        </div>
                       </div>
                     </div>
 
-                    <p className="text-[10.5px] text-slate-300 leading-snug line-clamp-2">
-                      {outfit.tagline}
-                    </p>
-
-                    <div className="space-y-0.5 text-[9.5px] text-slate-300 bg-slate-950/60 rounded-lg p-2 border border-white/5">
-                      {layers.map((l) => (
-                        <div key={l} className="truncate text-cyan-200/90">
-                          • {l}
-                        </div>
-                      ))}
-                    </div>
-
-                    {isUnlocked ? (
-                      <button
-                        type="button"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          setPreviewOutfit(outfit.id);
-                          onSelectOutfit(outfit.id);
-                        }}
-                        className={`w-full py-1.5 rounded-lg font-extrabold text-[11px] cursor-pointer transition-colors ${
-                          isEquipped
-                            ? 'bg-emerald-500/25 border border-emerald-400 text-emerald-200'
-                            : 'bg-amber-400 hover:bg-amber-300 text-slate-950'
-                        }`}
-                      >
-                        {isEquipped ? '✓ Atuendo Activo' : 'Equipar Atuendo'}
-                      </button>
+                    {owned ? (
+                      <div className="w-full py-2 rounded-xl bg-emerald-500/20 border border-emerald-400 text-emerald-200 font-extrabold text-xs text-center">
+                        ✓ Mochila Adquirida (+{bag.extraSlots} Espacios Activos)
+                      </div>
                     ) : (
                       <button
                         type="button"
-                        disabled={!canAfford}
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          setPreviewOutfit(outfit.id);
-                          openOutfitUnlockConfirm(outfit);
-                        }}
-                        className="w-full py-1.5 rounded-lg font-extrabold text-[11px] flex items-center justify-center gap-1.5 bg-pink-500 hover:bg-pink-400 disabled:bg-slate-800 disabled:text-slate-500 text-slate-950 cursor-pointer disabled:cursor-not-allowed transition-colors"
+                        disabled={!canAfford || !onBuyVipBoxBag}
+                        onClick={() => openBoxBagConfirm(bag)}
+                        className="w-full py-2 rounded-xl bg-gradient-to-r from-pink-500 to-fuchsia-500 hover:brightness-110 disabled:from-slate-800 disabled:to-slate-800 disabled:text-slate-500 text-white font-extrabold text-xs flex items-center justify-center gap-1.5 cursor-pointer disabled:cursor-not-allowed shadow-[0_0_16px_rgba(236,72,153,0.3)]"
                       >
-                        <PinkGemIcon className="w-3.5 h-3.5" />
-                        <span>Desbloquear ({outfit.gemCost} Gemas)</span>
+                        <PinkGemIcon className="w-4 h-4" />
+                        <span>Comprar Mochila ({bag.gemCost} Gemas Rosadas)</span>
                       </button>
                     )}
                   </div>
@@ -5542,13 +6006,122 @@ export const WardrobeModal: React.FC<{
               })}
             </div>
           </div>
+
+          {/* Montura VIP: Caballo Navideño Real */}
+          <div className="p-4 rounded-2xl bg-gradient-to-br from-[#210d2a] via-[#101c3d] to-[#0a2138] border-2 border-amber-300/60 space-y-3 shadow-lg">
+            <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-amber-300/25">
+              <div className="flex items-center gap-2.5">
+                <span className="w-8 h-8 rounded-xl bg-amber-400/20 border border-amber-300/75 flex items-center justify-center">
+                  <Crown className="w-4 h-4 text-amber-300" />
+                </span>
+                <div>
+                  <h3 className="font-display font-extrabold text-sm text-amber-200 uppercase tracking-wide">
+                    Montura Exclusiva VIP · {horseMountDef.name}
+                  </h3>
+                  <p className="text-[11px] text-rose-100/90">
+                    Corcel festivo con silla carmesí y oro, acebo, riendas y rastro luminoso navideño.
+                  </p>
+                </div>
+              </div>
+              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-xl bg-pink-950/85 border border-pink-400/70 text-xs font-extrabold text-pink-200">
+                <PinkGemIcon className="w-3.5 h-3.5" />
+                <span>{CHRISTMAS_HORSE_GEM_COST} Gemas Rosadas</span>
+              </span>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-12 gap-4 items-center">
+              <div className="md:col-span-5 p-3 rounded-xl bg-slate-950/80 border border-amber-300/35 flex flex-col items-center gap-2">
+                <HorseMountPreviewCanvas
+                  assets={assets}
+                  heroGender={heroGender}
+                  heroOutfit={heroOutfit}
+                  facing={horseFacing}
+                  animate
+                  width={220}
+                  height={126}
+                  scale={1.1}
+                />
+                <div className="w-full grid grid-cols-4 gap-1">
+                  {dirButtons.map((d) => (
+                    <button
+                      key={d.id}
+                      type="button"
+                      onClick={() => setHorseFacing(d.id)}
+                      className={`py-1 rounded text-[10px] font-bold border cursor-pointer ${
+                        horseFacing === d.id
+                          ? 'bg-amber-400 text-slate-950 border-amber-200'
+                          : 'bg-slate-900 text-slate-300 border-slate-700'
+                      }`}
+                    >
+                      {d.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div className="md:col-span-7 space-y-3">
+                <p className="text-xs text-slate-200 leading-relaxed">
+                  {horseMountDef.tagline}
+                </p>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-[11px]">
+                  <div className="p-2.5 rounded-xl bg-slate-950/75 border border-cyan-400/30 text-cyan-200 font-semibold">
+                    ⚡ +28% Velocidad de viaje y caza activa
+                  </div>
+                  <div className="p-2.5 rounded-xl bg-slate-950/75 border border-amber-300/35 text-amber-200 font-semibold">
+                    ✨ Rastro navideño de aurora y destellos dorados
+                  </div>
+                  <div className="p-2.5 rounded-xl bg-slate-950/75 border border-rose-400/35 text-rose-200 font-semibold">
+                    🐎 Animación fluida en 4 direcciones con riendas
+                  </div>
+                  <div className="p-2.5 rounded-xl bg-slate-950/75 border border-emerald-400/35 text-emerald-200 font-semibold">
+                    🤝 Compatible con tu Pokémon compañero
+                  </div>
+                </div>
+
+                {horseUnlocked ? (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      onEquipMount?.(
+                        equippedMount === 'christmas_horse' ? 'none' : 'christmas_horse'
+                      )
+                    }
+                    className={`w-full py-2.5 rounded-xl font-extrabold text-xs cursor-pointer transition-colors ${
+                      equippedMount === 'christmas_horse'
+                        ? 'bg-emerald-500/25 border border-emerald-400 text-emerald-200'
+                        : 'bg-amber-400 hover:bg-amber-300 text-slate-950'
+                    }`}
+                  >
+                    {equippedMount === 'christmas_horse'
+                      ? '✓ Caballo Equipado (Clic para Desmontar)'
+                      : 'Equipar Caballo Navideño Real'}
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    disabled={gems < CHRISTMAS_HORSE_GEM_COST || !onBuyVipMount}
+                    onClick={openHorseMountConfirm}
+                    className="w-full py-2.5 rounded-xl bg-gradient-to-r from-amber-400 via-pink-500 to-fuchsia-500 hover:brightness-110 disabled:from-slate-800 disabled:to-slate-800 disabled:text-slate-500 text-slate-950 disabled:border disabled:border-slate-700 font-extrabold text-xs flex items-center justify-center gap-2 cursor-pointer disabled:cursor-not-allowed shadow-[0_0_20px_rgba(251,191,36,0.3)]"
+                  >
+                    <PinkGemIcon className="w-4 h-4" />
+                    <span>Desbloquear Caballo Navideño ({CHRISTMAS_HORSE_GEM_COST} Gemas Rosadas)</span>
+                  </button>
+                )}
+              </div>
+            </div>
+          </div>
         </div>
       )}
 
       {vipShopTab === 'held' && (
         <div className="space-y-3">
-          <div className="p-3 rounded-xl bg-[#0a2140] border border-amber-400/40 text-xs text-slate-200">
-            Compra <strong className="text-amber-300">Equipamiento de Combate</strong> con <strong className="text-pink-300">Gemas Rosadas</strong>. Una vez en tu Mochila podrás equiparlos en las 2 ranuras de cualquier Pokémon.
+          <div className="p-3.5 rounded-2xl bg-[#081732] border-2 border-amber-400/40 text-xs text-slate-200 flex items-center gap-2.5">
+            <span className="w-7 h-7 rounded-lg bg-amber-400/20 border border-amber-300/60 flex items-center justify-center shrink-0">
+              <Shield className="w-4 h-4 text-amber-300" />
+            </span>
+            <span>
+              Compra <strong className="text-amber-300">Equipamiento de Combate</strong> con <strong className="text-pink-300">Gemas Rosadas</strong>. Una vez en tu Mochila podrás equiparlos en las 2 ranuras de cualquier Pokémon.
+            </span>
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
             {HELD_ITEM_ORDER.map((id) => {
@@ -5558,7 +6131,7 @@ export const WardrobeModal: React.FC<{
               return (
                 <div
                   key={id}
-                  className="p-3.5 rounded-xl bg-[#0a2140] border border-amber-400/50 flex flex-col justify-between gap-3"
+                  className="p-3.5 rounded-xl bg-[#0a2140] border-2 border-amber-400/45 flex flex-col justify-between gap-3"
                 >
                   <div className="flex items-start gap-3">
                     <div className="w-12 h-12 rounded-xl bg-slate-950/85 border border-white/15 flex items-center justify-center p-1.5 shrink-0">
@@ -5627,8 +6200,13 @@ export const WardrobeModal: React.FC<{
 
       {vipShopTab === 'boosts' && (
         <div className="space-y-3">
-          <div className="p-3 rounded-xl bg-[#0a2140] border border-pink-400/45 text-xs text-slate-200">
-            Los <strong className="text-pink-300">Potenciadores (Boosts)</strong> solo se consiguen aquí en <strong className="text-white">Tienda VIP</strong>, en el <strong className="text-amber-300">VIP</strong> o en el <strong className="text-cyan-300">Pase de Temporada</strong>. Se guardan en tu Mochila para activarlos cuando quieras.
+          <div className="p-3.5 rounded-2xl bg-[#081732] border-2 border-pink-400/45 text-xs text-slate-200 flex items-center gap-2.5">
+            <span className="w-7 h-7 rounded-lg bg-pink-500/20 border border-pink-300/60 flex items-center justify-center shrink-0">
+              <Sparkles className="w-4 h-4 text-pink-300" />
+            </span>
+            <span>
+              Los <strong className="text-pink-300">Potenciadores (Boosts)</strong> solo se consiguen aquí en <strong className="text-white">Tienda VIP</strong>, en el <strong className="text-amber-300">VIP</strong> o en el <strong className="text-cyan-300">Pase de Temporada</strong>. Se guardan en tu Mochila para activarlos cuando quieras.
+            </span>
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
             {BOOST_ORDER.map((id) => {
@@ -5640,7 +6218,7 @@ export const WardrobeModal: React.FC<{
               return (
                 <div
                   key={id}
-                  className={`p-3.5 rounded-xl bg-[#0a2140] border flex flex-col justify-between gap-3 ${def.accentClass}`}
+                  className={`p-3.5 rounded-xl bg-[#0a2140] border-2 flex flex-col justify-between gap-3 ${def.accentClass}`}
                 >
                   <div className="flex items-start gap-3">
                     <div className="relative w-12 h-12 rounded-xl bg-slate-950/85 border border-white/15 flex items-center justify-center p-1.5 shrink-0">
@@ -6038,83 +6616,136 @@ export const VipModal: React.FC<{
 
 const SantaCandyIllustration: React.FC<{ kind: SantaCandyKind; className?: string }> = ({
   kind,
-  className = 'w-12 h-12',
+  className = 'w-14 h-14',
 }) => {
-  if (kind === 'candy_mint') {
-    return (
-      <svg viewBox="0 0 64 64" className={className} aria-hidden="true">
-        <defs>
-          <linearGradient id="mintStripe" x1="0" y1="0" x2="1" y2="1">
-            <stop offset="0%" stopColor="#ecfdf5" />
-            <stop offset="100%" stopColor="#6ee7b7" />
-          </linearGradient>
-        </defs>
-        <circle cx="32" cy="32" r="28" fill="#064e3b" opacity="0.45" />
-        <path
-          d="M23 50 V26 C23 15 39 13 42 23 C43 26 40 29 37 29"
-          fill="none"
-          stroke="#022c22"
-          strokeWidth="12"
-          strokeLinecap="round"
-        />
-        <path
-          d="M23 50 V26 C23 15 39 13 42 23 C43 26 40 29 37 29"
-          fill="none"
-          stroke="url(#mintStripe)"
-          strokeWidth="8.5"
-          strokeLinecap="round"
-        />
-        <path
-          d="M23 46 V39 M23 33 V27 M27 18 L32 16 M39 20 L42 25"
-          fill="none"
-          stroke="#10b981"
-          strokeWidth="8"
-          strokeLinecap="butt"
-        />
-        <circle cx="32" cy="31" r="6" fill="#ef4444" stroke="#7f1d1d" strokeWidth="1.5" />
-        <path d="M26 28 L32 31 L25 34 Z M38 28 L32 31 L39 34 Z" fill="#f87171" />
-        <circle cx="46" cy="14" r="2.2" fill="#fde047" />
-        <circle cx="15" cy="22" r="1.8" fill="#a7f3d0" />
-      </svg>
-    );
-  }
-  if (kind === 'candy_star') {
-    return (
-      <svg viewBox="0 0 64 64" className={className} aria-hidden="true">
-        <circle cx="32" cy="32" r="28" fill="#713f12" opacity="0.45" />
-        <path d="M12 24 L20 32 L12 40 L18 32 Z" fill="#f59e0b" stroke="#451a03" strokeWidth="1.6" />
-        <path d="M52 24 L44 32 L52 40 L46 32 Z" fill="#f59e0b" stroke="#451a03" strokeWidth="1.6" />
-        <polygon
-          points="32,12 37.5,24 50,25.5 40.8,34 43.2,46.5 32,40.4 20.8,46.5 23.2,34 14,25.5 26.5,24"
-          fill="#fde047"
-          stroke="#78350f"
-          strokeWidth="2.4"
-          strokeLinejoin="round"
-        />
-        <polygon
-          points="32,18 35.5,26 43.5,27 37.6,32.4 39.1,40.2 32,36.2 24.9,40.2 26.4,32.4 20.5,27 28.5,26"
-          fill="#fef08a"
-        />
-        <path d="M31 23 L27 32 H32 L30 39 L37 29 H32 Z" fill="#f97316" />
-      </svg>
-    );
-  }
+  const uid = kind;
+  const bgStops =
+    kind === 'candy_mint'
+      ? ['#134e4a', '#052e2b']
+      : kind === 'candy_star'
+        ? ['#422006', '#1e102f']
+        : ['#3b0764', '#082f49'];
+
   return (
-    <svg viewBox="0 0 64 64" className={className} aria-hidden="true">
-      <circle cx="32" cy="32" r="28" fill="#0c4a6e" opacity="0.45" />
-      <path d="M10 22 L19 32 L10 42 L15 32 Z" fill="#38bdf8" stroke="#082f49" strokeWidth="1.6" />
-      <path d="M54 22 L45 32 L54 42 L49 32 Z" fill="#38bdf8" stroke="#082f49" strokeWidth="1.6" />
-      <circle cx="32" cy="32" r="15.5" fill="#e11d48" stroke="#082f49" strokeWidth="2.4" />
-      <path d="M21 23 C26 17, 38 17, 43 23 C36 25, 28 25, 21 23 Z" fill="#fda4af" />
-      <path
-        d="M19 31 Q32 39 45 31"
-        fill="none"
-        stroke="#e0f2fe"
-        strokeWidth="3.8"
-        strokeLinecap="round"
-      />
-      <circle cx="27" cy="24" r="2.6" fill="#fff1f2" />
-      <circle cx="46" cy="14" r="2.2" fill="#bae6fd" />
+    <svg viewBox="0 0 72 72" className={className} aria-hidden="true">
+      <defs>
+        <pattern
+          id={`xmasStripe-${uid}`}
+          width="10"
+          height="10"
+          patternUnits="userSpaceOnUse"
+          patternTransform="rotate(45)"
+        >
+          <rect width="5" height="10" fill="#dc2626" />
+          <rect x="5" width="3" height="10" fill="#f8fafc" />
+          <rect x="8" width="2" height="10" fill="#15803d" />
+        </pattern>
+        <radialGradient id={`xmasBg-${uid}`} cx="50%" cy="48%" r="55%">
+          <stop offset="0%" stopColor={bgStops[0]} />
+          <stop offset="100%" stopColor={bgStops[1]} />
+        </radialGradient>
+      </defs>
+
+      {/* Marco Navideño exterior con bastón rayado y borde dorado */}
+      <rect x="2" y="2" width="68" height="68" rx="14" fill="#090d16" />
+      <rect x="4" y="4" width="64" height="64" rx="12" fill={`url(#xmasStripe-${uid})`} />
+      <rect x="8.5" y="8.5" width="55" height="55" rx="9" fill="#facc15" />
+      <rect x="10.5" y="10.5" width="51" height="51" rx="7.5" fill={`url(#xmasBg-${uid})`} />
+
+      {/* Copos de nieve sutiles dentro del marco */}
+      <circle cx="17" cy="18" r="1.3" fill="#ffffff" opacity="0.75" />
+      <circle cx="55" cy="19" r="1.5" fill="#e0f2fe" opacity="0.8" />
+      <circle cx="18" cy="54" r="1.4" fill="#fde047" opacity="0.75" />
+      <circle cx="54" cy="53" r="1.2" fill="#ffffff" opacity="0.75" />
+
+      {/* Contenido dulce navideño */}
+      {kind === 'candy_mint' && (
+        <g>
+          <path
+            d="M29 55 V29 C29 18 45 16 48 26 C49 29 46 32 43 32"
+            fill="none"
+            stroke="#090d16"
+            strokeWidth="12.5"
+            strokeLinecap="round"
+          />
+          <path
+            d="M29 55 V29 C29 18 45 16 48 26 C49 29 46 32 43 32"
+            fill="none"
+            stroke="#f8fafc"
+            strokeWidth="9"
+            strokeLinecap="round"
+          />
+          <path
+            d="M29 51 V44 M29 38 V32 M33 22 L38 20 M45 23 L48 28"
+            fill="none"
+            stroke="#ef4444"
+            strokeWidth="8.5"
+            strokeLinecap="butt"
+          />
+          <path
+            d="M29 44 V41 M29 32 V29 M38 20 L41 21"
+            fill="none"
+            stroke="#10b981"
+            strokeWidth="8.5"
+            strokeLinecap="butt"
+          />
+          {/* Lazo rojo navideño */}
+          <path d="M29 38 L20 33 L20 43 Z M29 38 L38 33 L38 43 Z" fill="#dc2626" stroke="#090d16" strokeWidth="1.4" />
+          <circle cx="29" cy="38" r="3" fill="#facc15" stroke="#090d16" strokeWidth="1.3" />
+        </g>
+      )}
+
+      {kind === 'candy_star' && (
+        <g>
+          <polygon
+            points="36,15 41.2,26.5 53.5,28 44.5,36.5 46.8,48.5 36,42.5 25.2,48.5 27.5,36.5 18.5,28 30.8,26.5"
+            fill="#facc15"
+            stroke="#090d16"
+            strokeWidth="2.4"
+            strokeLinejoin="round"
+          />
+          <polygon
+            points="36,20.5 39.5,28.5 48,29.5 41.8,35.2 43.3,43.5 36,39.4 28.7,43.5 30.2,35.2 24,29.5 32.5,28.5"
+            fill="#fef08a"
+            stroke="#ffffff"
+            strokeWidth="1.2"
+          />
+          {/* Moño rojo navideño */}
+          <rect x="30.5" y="46" width="11" height="5.5" rx="2.2" fill="#dc2626" stroke="#090d16" strokeWidth="1.4" />
+          <circle cx="36" cy="48.8" r="2.2" fill="#fef08a" stroke="#090d16" strokeWidth="1" />
+        </g>
+      )}
+
+      {kind === 'candy_ruby' && (
+        <g>
+          {/* Alas de envoltura polar */}
+          <path d="M22 38 L13 30 L15.5 38 L13 46 Z" fill="#38bdf8" stroke="#090d16" strokeWidth="1.6" />
+          <path d="M50 38 L59 30 L56.5 38 L59 46 Z" fill="#38bdf8" stroke="#090d16" strokeWidth="1.6" />
+          {/* Corona dorada de esfera navideña */}
+          <rect x="31" y="18" width="10" height="6" rx="2" fill="#fbbf24" stroke="#090d16" strokeWidth="1.5" />
+          <circle cx="36" cy="16.5" r="2.5" fill="none" stroke="#fde047" strokeWidth="1.6" />
+          {/* Esfera bombón rubí */}
+          <circle cx="36" cy="38.5" r="14" fill="#e11d48" stroke="#090d16" strokeWidth="2.2" />
+          <path d="M25 38.5 Q36 45 47 38.5" fill="none" stroke="#e0f2fe" strokeWidth="3.2" strokeLinecap="round" />
+          <circle cx="31" cy="31.5" r="2.4" fill="#fff1f2" opacity="0.9" />
+        </g>
+      )}
+
+      {/* Muérdago y bayas rojas en las esquinas del marco navideño */}
+      <g>
+        <ellipse cx="13" cy="8.5" rx="6.5" ry="3.1" transform="rotate(18 13 8.5)" fill="#16a34a" stroke="#052e16" strokeWidth="1.2" />
+        <ellipse cx="8.5" cy="13.5" rx="6.5" ry="3.1" transform="rotate(72 8.5 13.5)" fill="#16a34a" stroke="#052e16" strokeWidth="1.2" />
+        <circle cx="7.5" cy="7.5" r="2.3" fill="#ef4444" stroke="#450a0a" strokeWidth="1" />
+        <circle cx="11.5" cy="9.2" r="2.2" fill="#ef4444" stroke="#450a0a" strokeWidth="1" />
+        <circle cx="8.8" cy="11.8" r="2.2" fill="#ef4444" stroke="#450a0a" strokeWidth="1" />
+      </g>
+      <g>
+        <ellipse cx="59" cy="63.5" rx="6.5" ry="3.1" transform="rotate(18 59 63.5)" fill="#16a34a" stroke="#052e16" strokeWidth="1.2" />
+        <ellipse cx="63.5" cy="58.5" rx="6.5" ry="3.1" transform="rotate(72 63.5 58.5)" fill="#16a34a" stroke="#052e16" strokeWidth="1.2" />
+        <circle cx="64.5" cy="64.5" r="2.3" fill="#ef4444" stroke="#450a0a" strokeWidth="1" />
+        <circle cx="60.5" cy="62.8" r="2.2" fill="#ef4444" stroke="#450a0a" strokeWidth="1" />
+        <circle cx="63.2" cy="60.2" r="2.2" fill="#ef4444" stroke="#450a0a" strokeWidth="1" />
+      </g>
     </svg>
   );
 };
@@ -6163,10 +6794,16 @@ const CarMountPreviewCanvas: React.FC<{
         assets.heroOutfitSprites?.[heroOutfit]?.[heroGender] ??
         assets.heroSprites[heroGender];
       const heroFrame = bank[facing][1];
+      const cx = Math.round(cvs.width / 2);
+      const cy = Math.round(cvs.height * 0.78);
+
+      if (animate) {
+        drawMountFestiveTrailAura(ctx, cx, cy, facing, 'holiday_convertible', true, elapsed, scale);
+      }
 
       drawConvertibleCarMount(ctx, {
-        x: Math.round(cvs.width / 2),
-        y: Math.round(cvs.height * 0.78),
+        x: cx,
+        y: cy,
         facing,
         color,
         heroFrame,
@@ -6188,6 +6825,89 @@ const CarMountPreviewCanvas: React.FC<{
       if (rafId) window.cancelAnimationFrame(rafId);
     };
   }, [assets, heroGender, heroOutfit, color, facing, animate, scale]);
+
+  return (
+    <canvas
+      ref={canvasRef}
+      width={width}
+      height={height}
+      className={className}
+    />
+  );
+};
+
+const HorseMountPreviewCanvas: React.FC<{
+  assets: LoadedGameAssets;
+  heroGender: CharacterGender;
+  heroOutfit: TrainerOutfitId;
+  facing?: FacingDirection;
+  animate?: boolean;
+  width?: number;
+  height?: number;
+  scale?: number;
+  className?: string;
+}> = ({
+  assets,
+  heroGender,
+  heroOutfit,
+  facing = 'right',
+  animate = true,
+  width = 164,
+  height = 96,
+  scale = 1.08,
+  className = '',
+}) => {
+  const canvasRef = useRef<HTMLCanvasElement | null>(null);
+
+  useEffect(() => {
+    let rafId = 0;
+    let disposed = false;
+    const startMs = performance.now();
+
+    const draw = () => {
+      if (disposed) return;
+      const cvs = canvasRef.current;
+      if (!cvs) return;
+      const ctx = cvs.getContext('2d');
+      if (!ctx) return;
+
+      ctx.clearRect(0, 0, cvs.width, cvs.height);
+      ctx.imageSmoothingEnabled = false;
+      const elapsed = performance.now() - startMs;
+      const bank =
+        assets.heroOutfitSprites?.[heroOutfit]?.[heroGender] ??
+        assets.heroSprites[heroGender];
+      const heroFrame = bank[facing][1];
+      const cx = Math.round(cvs.width / 2);
+      const cy = Math.round(cvs.height * 0.86);
+
+      if (animate) {
+        drawMountFestiveTrailAura(ctx, cx, cy, facing, 'christmas_horse', true, elapsed, scale);
+      }
+
+      drawChristmasHorseMount(ctx, {
+        x: cx,
+        y: cy,
+        facing,
+        heroFrame,
+        heroSh: 78,
+        isMoving: animate,
+        walkCycle: elapsed * 0.0085,
+        nowMs: elapsed,
+        scale,
+      });
+
+      if (animate) {
+        rafId = window.requestAnimationFrame(draw);
+      }
+    };
+
+    draw();
+    return () => {
+      disposed = true;
+      if (rafId) window.cancelAnimationFrame(rafId);
+    };
+  }, [assets, heroGender, heroOutfit, facing, animate, scale]);
 
   return (
     <canvas
@@ -6492,21 +7212,24 @@ export const TrainerProfileModal: React.FC<{
           </div>
 
           {/* Mounts Selector Box ("Monturas") */}
-          <div className="w-full p-3 rounded-xl bg-slate-950/75 border border-rose-400/45 text-left space-y-2">
+          <div className="w-full p-3 rounded-xl bg-slate-950/75 border border-rose-400/45 text-left space-y-2.5">
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-1.5 text-[11px] font-extrabold text-amber-300 uppercase tracking-wide">
                 <Car className="w-3.5 h-3.5 text-rose-400" />
-                <span>Monturas</span>
+                <span>Monturas ({unlockedMounts.length}/2)</span>
               </div>
-              {unlockedMounts.includes('holiday_convertible') ? (
-                <span className="text-[10px] font-bold text-emerald-300">Desbloqueado</span>
+              {unlockedMounts.length > 0 ? (
+                <span className="text-[10px] font-bold text-emerald-300">
+                  {equippedMount === 'none' ? 'Desmontado' : 'Montura Activa'}
+                </span>
               ) : (
-                <span className="text-[10px] font-bold text-slate-400">Evento Santa</span>
+                <span className="text-[10px] font-bold text-slate-400">Santa / Tienda VIP</span>
               )}
             </div>
 
+            {/* 1. Exotic Convertible Car */}
             {unlockedMounts.includes('holiday_convertible') ? (
-              <>
+              <div className="space-y-1.5">
                 <div className="flex items-center gap-2.5 p-2 rounded-lg bg-[#081b35] border border-cyan-500/30">
                   <CarMountPreviewCanvas
                     assets={assets}
@@ -6517,14 +7240,14 @@ export const TrainerProfileModal: React.FC<{
                     animate={equippedMount === 'holiday_convertible'}
                     width={108}
                     height={58}
-                    scale={0.86}
+                    scale={0.84}
                     className="shrink-0 rounded bg-slate-950/70"
                   />
                   <div className="min-w-0 flex-1 space-y-1">
                     <div className="text-[11px] font-extrabold text-white truncate">
-                      Descapotable Deportivo
+                      Deportivo Exótico
                     </div>
-                    <div className="text-[10px] text-cyan-200">+28% Vel. de Viaje y Caza</div>
+                    <div className="text-[10px] text-cyan-200">+28% Vel. · Placa NOEL-25</div>
                     <button
                       type="button"
                       onClick={() =>
@@ -6543,7 +7266,7 @@ export const TrainerProfileModal: React.FC<{
                   </div>
                 </div>
 
-                <div className="flex items-center justify-between gap-1.5 pt-0.5">
+                <div className="flex items-center justify-between gap-1.5 px-1">
                   <span className="text-[10px] font-bold text-slate-300">Color:</span>
                   <div className="flex items-center gap-1.5">
                     {CAR_MOUNT_COLORS.map((c) => {
@@ -6554,7 +7277,7 @@ export const TrainerProfileModal: React.FC<{
                           type="button"
                           title={c.name}
                           onClick={() => onSelectMountColor?.(c.id)}
-                          className={`w-6 h-6 rounded-md border-2 ${c.swatchClass} cursor-pointer transition-transform ${
+                          className={`w-5 h-5 rounded-md border-2 ${c.swatchClass} cursor-pointer transition-transform ${
                             active
                               ? 'scale-110 ring-2 ring-amber-300'
                               : 'opacity-80 hover:opacity-100'
@@ -6565,7 +7288,7 @@ export const TrainerProfileModal: React.FC<{
                     })}
                   </div>
                 </div>
-              </>
+              </div>
             ) : (
               <div className="flex items-center gap-2.5 p-2 rounded-lg bg-[#081b35]/80 border border-slate-700/80">
                 <div className="opacity-65 shrink-0">
@@ -6576,14 +7299,14 @@ export const TrainerProfileModal: React.FC<{
                     color="red"
                     facing="right"
                     animate={false}
-                    width={96}
-                    height={52}
-                    scale={0.76}
+                    width={92}
+                    height={50}
+                    scale={0.72}
                   />
                 </div>
                 <div className="min-w-0 flex-1 space-y-1">
                   <div className="text-[10.5px] font-bold text-slate-200 leading-snug">
-                    Descapotable Navideño (Rojo, Azul, Blanco o Verde)
+                    Deportivo Descapotable
                   </div>
                   <div className="text-[9.5px] text-slate-400">
                     Completa las 3 fases de caramelos en Villa Brisa.
@@ -6600,6 +7323,77 @@ export const TrainerProfileModal: React.FC<{
                       Ir al Evento de Santa
                     </button>
                   )}
+                </div>
+              </div>
+            )}
+
+            {/* 2. Christmas Horse Mount */}
+            {unlockedMounts.includes('christmas_horse') ? (
+              <div className="flex items-center gap-2.5 p-2 rounded-lg bg-[#1d0e24]/85 border border-amber-300/45">
+                <HorseMountPreviewCanvas
+                  assets={assets}
+                  heroGender={heroGender}
+                  heroOutfit={heroOutfit}
+                  facing="right"
+                  animate={equippedMount === 'christmas_horse'}
+                  width={124}
+                  height={82}
+                  scale={0.78}
+                  className="shrink-0 rounded bg-slate-950/70"
+                />
+                <div className="min-w-0 flex-1 space-y-1">
+                  <div className="text-[11px] font-extrabold text-amber-200 truncate">
+                    Caballo Navideño Real
+                  </div>
+                  <div className="text-[10px] text-cyan-200">+28% Vel. · Aura Festiva</div>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      onEquipMount?.(
+                        equippedMount === 'christmas_horse' ? 'none' : 'christmas_horse'
+                      )
+                    }
+                    className={`w-full py-1 px-2 rounded-lg text-[10.5px] font-extrabold cursor-pointer transition-colors ${
+                      equippedMount === 'christmas_horse'
+                        ? 'bg-emerald-500/25 border border-emerald-400 text-emerald-200 hover:bg-emerald-500/35'
+                        : 'bg-amber-400 hover:bg-amber-300 text-slate-950'
+                    }`}
+                  >
+                    {equippedMount === 'christmas_horse' ? '✓ Equipado (Desmontar)' : 'Equipar Caballo'}
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <div className="flex items-center gap-2.5 p-2 rounded-lg bg-[#081b35]/80 border border-slate-700/80">
+                <div className="opacity-65 shrink-0">
+                  <HorseMountPreviewCanvas
+                    assets={assets}
+                    heroGender={heroGender}
+                    heroOutfit={heroOutfit}
+                    facing="right"
+                    animate={false}
+                    width={110}
+                    height={74}
+                    scale={0.7}
+                  />
+                </div>
+                <div className="min-w-0 flex-1 space-y-1">
+                  <div className="text-[10.5px] font-bold text-amber-200 leading-snug">
+                    Caballo Navideño Real
+                  </div>
+                  <div className="text-[9.5px] text-slate-400">
+                    Disponible en Tienda VIP ({CHRISTMAS_HORSE_GEM_COST} Gemas Rosadas).
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onClose();
+                      onOpenWardrobe();
+                    }}
+                    className="px-2.5 py-1 rounded-lg bg-pink-600/85 hover:bg-pink-500 text-white text-[10px] font-extrabold cursor-pointer"
+                  >
+                    Ver en Tienda VIP
+                  </button>
                 </div>
               </div>
             )}
@@ -6904,7 +7698,7 @@ export const SantaEventModal: React.FC<{
                     <span>Evento Activo · Diciembre</span>
                   </span>
                   <span className="font-mono-num text-[11px] font-extrabold text-amber-300">
-                    Fases: {completedPhasesCount}/3 · Caramelos: {totalCandiesFound}/7
+                    Fases: {completedPhasesCount}/3 · Dulces Navideños: {totalCandiesFound}/12
                   </span>
                 </div>
                 <h3 className="font-display font-extrabold text-lg sm:text-xl text-amber-200 leading-tight">
@@ -6914,9 +7708,10 @@ export const SantaEventModal: React.FC<{
                   Unos Pokémon traviesos de tipo <strong className="text-emerald-300">Planta</strong>,{' '}
                   <strong className="text-yellow-300">Eléctrico</strong> y{' '}
                   <strong className="text-cyan-300">Hielo</strong> asaltaron el trineo de Santa y se
-                  llevaron sus <strong className="text-rose-200">7 caramelos mágicos</strong>.
-                  Derrota Pokémon salvajes de esos tipos para recuperar los caramelos por drop y
+                  llevaron sus <strong className="text-rose-200">12 dulces navideños de evento</strong>{' '}
+                  (objetos únicos de Navidad, distintos a los caramelos de estadísticas). Derrota Pokémon salvajes de esos tipos para recuperarlos por drop y
                   reclama cada fase en orden para llevarte su{' '}
+                  <strong className="text-emerald-300">Banner Nochebuena Aurora</strong> y su{' '}
                   <strong className="text-amber-300">Descapotable Deportivo</strong>.
                 </p>
               </div>
@@ -7030,8 +7825,8 @@ export const SantaEventModal: React.FC<{
               >
                 <div className="space-y-2.5">
                   <div className="flex items-start gap-2.5">
-                    <div className="w-14 h-14 rounded-xl bg-slate-950/80 border border-white/15 flex items-center justify-center shrink-0 p-1">
-                      <SantaCandyIllustration kind={phase.candyId} className="w-12 h-12" />
+                    <div className="w-16 h-16 rounded-xl bg-gradient-to-br from-[#3a0b17] via-[#0d2d24] to-[#2e0914] border-2 border-red-400/75 shadow-[0_0_12px_rgba(248,113,113,0.25)] flex items-center justify-center shrink-0 p-1">
+                      <SantaCandyIllustration kind={phase.candyId} className="w-full h-full" />
                     </div>
                     <div className="min-w-0 flex-1">
                       <div className="flex items-center justify-between gap-1">
@@ -7058,12 +7853,15 @@ export const SantaEventModal: React.FC<{
                     </div>
                   </div>
 
-                  <div className="p-2.5 rounded-xl bg-slate-950/65 border border-white/10 space-y-1.5">
-                    <div className="flex items-center justify-between text-[11px]">
-                      <span className="font-bold text-slate-200 truncate">{candyDef.name}</span>
+                  <div className="p-2.5 rounded-xl bg-slate-950/65 border border-rose-400/25 space-y-1.5">
+                    <div className="flex items-center justify-between gap-2 text-[11px]">
+                      <span className="font-bold text-rose-100 truncate">{candyDef.name}</span>
                       <span className="font-mono-num font-extrabold text-amber-300 shrink-0">
                         {collected} / {phase.requiredCount}
                       </span>
+                    </div>
+                    <div className="text-[9.5px] font-semibold text-emerald-300">
+                      Item de Evento Navidad (Marco Festivo)
                     </div>
                     <div className="h-2 rounded-full bg-slate-900 border border-slate-700 overflow-hidden">
                       <div
@@ -7115,7 +7913,15 @@ export const SantaEventModal: React.FC<{
                     </div>
                     <div className="space-y-1 text-[10.5px]">
                       <div className="px-2 py-1 rounded-lg bg-slate-950/75 border border-violet-400/35 flex items-center gap-1.5">
-                        <Shield className="w-3.5 h-3.5 text-violet-300 shrink-0" />
+                        {assets.heldUrls?.[phase.rewards.heldItemId] ? (
+                          <img
+                            src={assets.heldUrls[phase.rewards.heldItemId]}
+                            alt={heldDef.name}
+                            className="w-4 h-4 object-contain shrink-0"
+                          />
+                        ) : (
+                          <Shield className="w-3.5 h-3.5 text-violet-300 shrink-0" />
+                        )}
                         <span className="font-bold text-violet-200 truncate">
                           Equipo: {heldDef.name} ({heldDef.shortEffect})
                         </span>
@@ -7130,6 +7936,27 @@ export const SantaEventModal: React.FC<{
                           Boost: {boostDef.name}
                         </span>
                       </div>
+                      {phase.rewards.unlocksBannerId && (() => {
+                        const bnDef = HUD_BANNER_CATALOG.find(
+                          (b) => b.id === phase.rewards.unlocksBannerId
+                        );
+                        const bnUrl = assets.hudBannerUrls?.[phase.rewards.unlocksBannerId];
+                        return (
+                          <div className="relative overflow-hidden px-2 py-1.5 rounded-lg border border-emerald-400/75 flex items-center gap-2 bg-slate-950">
+                            {bnUrl && (
+                              <div
+                                className="absolute inset-0 bg-cover bg-center opacity-55"
+                                style={{ backgroundImage: `url(${bnUrl})` }}
+                              />
+                            )}
+                            <div className="absolute inset-0 bg-slate-950/45" />
+                            <Sparkles className="relative z-10 w-3.5 h-3.5 text-emerald-300 shrink-0" />
+                            <span className="relative z-10 font-extrabold text-emerald-100 drop-shadow truncate">
+                              + Banner Navideño: {bnDef?.name ?? 'Nochebuena Aurora'}
+                            </span>
+                          </div>
+                        );
+                      })()}
                       {phase.rewards.unlocksCarMount && (
                         <div className="px-2 py-1 rounded-lg bg-gradient-to-r from-rose-950/90 to-amber-950/80 border border-amber-400/70 flex items-center gap-1.5">
                           <Car className="w-3.5 h-3.5 text-amber-300 shrink-0" />
@@ -7159,7 +7986,7 @@ export const SantaEventModal: React.FC<{
                     : !prevClaimed
                       ? `Completa primero la Fase ${phase.phase - 1}`
                       : collected < phase.requiredCount
-                        ? `Faltan ${phase.requiredCount - collected} caramelos`
+                        ? `Faltan ${phase.requiredCount - collected} dulces navideños`
                         : `Reclamar Fase ${phase.phase}`}
                 </button>
               </div>

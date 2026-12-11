@@ -54,6 +54,7 @@ import {
   BerryId,
   BoostItemId,
   BoostKind,
+  BoxBagId,
   CarColorId,
   CharacterGender,
   ChatLinkedPokemon,
@@ -127,11 +128,13 @@ import {
   BERRY_DURATION_MS,
   BERRY_ORDER,
   BOOST_CATALOG,
+  BOX_BACKPACK_CATALOG,
   CANDY_MAX_PER_STAT,
   CANDY_MAX_POINTS,
   CANDY_MAX_STATS,
   CANDY_STAT_META,
   CAR_MOUNT_COLORS,
+  CHRISTMAS_HORSE_GEM_COST,
   CLAN_CREATE_GOLD_COST,
   CLAN_CREATE_MIN_LEVEL,
   CLAN_MAX_MEMBERS,
@@ -146,6 +149,7 @@ import {
   getCreatureCandySummary,
   getDailyWorldWeather,
   getElementWeatherMultiplier,
+  getMaxBoxCapacity,
   getPassExpRequired,
   HELD_ITEMS_CATALOG,
   HUD_BANNER_CATALOG,
@@ -479,6 +483,7 @@ interface SavedGameState {
   unlockedOutfits?: TrainerOutfitId[];
   unlockedAuras?: TrainerAuraId[];
   unlockedBanners?: HeroBannerId[];
+  unlockedBoxBags?: BoxBagId[];
   heroX: number;
   heroY: number;
   playerLevel: number;
@@ -793,7 +798,8 @@ const VALID_OUTFITS: TrainerOutfitId[] = [
   'santa_noel',
 ];
 
-const VALID_MOUNTS: MountId[] = ['none', 'holiday_convertible'];
+const VALID_MOUNTS: MountId[] = ['none', 'holiday_convertible', 'christmas_horse'];
+const VALID_BOX_BAGS: BoxBagId[] = ['box_bag_50', 'box_bag_100'];
 const VALID_CAR_COLORS: CarColorId[] = ['red', 'blue', 'white', 'green'];
 
 const VALID_AURAS: TrainerAuraId[] = [
@@ -815,6 +821,7 @@ const VALID_BANNERS: HeroBannerId[] = [
   'meadow',
   'dark_storm',
   'meteor_shower',
+  'christmas_eve',
 ];
 
 const VALID_PROFESSIONS: ProfessionId[] = ['stylist', 'inventor', 'scientist'];
@@ -843,6 +850,7 @@ function createFreshSaveState(
     unlockedOutfits: ['classic'],
     unlockedAuras: ['none'],
     unlockedBanners: ['default'],
+    unlockedBoxBags: [],
     heroX: 720,
     heroY: 515,
     playerLevel: 1,
@@ -970,6 +978,15 @@ function parseSavedStateObject(
     unlockedOutfits: Array.from(unlockedSet),
     unlockedAuras: Array.from(unlockedAuraSet),
     unlockedBanners: Array.from(unlockedBannerSet),
+    unlockedBoxBags: Array.isArray(parsed.unlockedBoxBags)
+      ? Array.from(
+          new Set(
+            parsed.unlockedBoxBags.filter((b): b is BoxBagId =>
+              VALID_BOX_BAGS.includes(b as BoxBagId)
+            )
+          )
+        )
+      : [],
     activeProfession: VALID_PROFESSIONS.includes(parsed.activeProfession as ProfessionId)
       ? (parsed.activeProfession as ProfessionId)
       : null,
@@ -997,7 +1014,7 @@ function parseSavedStateObject(
       ? Array.from(
           new Set(
             parsed.unlockedMounts.filter(
-              (m): m is MountId => m === 'holiday_convertible'
+              (m): m is MountId => VALID_MOUNTS.includes(m as MountId) && m !== 'none'
             )
           )
         )
@@ -1849,6 +1866,15 @@ export default function App() {
   const [mountColor, setMountColor] = useState<CarColorId>(
     () => initialSave?.mountColor ?? 'red'
   );
+  const [unlockedBoxBags, setUnlockedBoxBags] = useState<BoxBagId[]>(
+    () => initialSave?.unlockedBoxBags ?? []
+  );
+  const maxBoxCapacity = useMemo(
+    () => getMaxBoxCapacity(unlockedBoxBags),
+    [unlockedBoxBags]
+  );
+  const maxBoxCapacityRef = useRef(maxBoxCapacity);
+  maxBoxCapacityRef.current = maxBoxCapacity;
   const [playerLevel, setPlayerLevel] = useState(
     initialSave?.playerLevel ?? 1
   );
@@ -2574,6 +2600,7 @@ export default function App() {
       unlockedOutfits,
       unlockedAuras,
       unlockedBanners,
+      unlockedBoxBags,
       heroX: Math.round(heroPosRef.current.x),
       heroY: Math.round(heroPosRef.current.y),
       playerLevel,
@@ -2640,6 +2667,7 @@ export default function App() {
     unlockedOutfits,
     unlockedAuras,
     unlockedBanners,
+    unlockedBoxBags,
     playerLevel,
     playerHp,
     playerExpPct,
@@ -2709,6 +2737,7 @@ export default function App() {
     setUnlockedOutfits(data.unlockedOutfits ?? ['classic']);
     setUnlockedAuras(data.unlockedAuras ?? ['none']);
     setUnlockedBanners(data.unlockedBanners ?? ['default']);
+    setUnlockedBoxBags(data.unlockedBoxBags ?? []);
     setActiveProfession(data.activeProfession ?? null);
     setProfessionCraftJob(data.professionCraftJob ?? null);
     setSantaEvent(normalizeSantaEventState(data.santaEvent));
@@ -4434,11 +4463,11 @@ export default function App() {
   const handleEquipMount = useCallback(
     (mountId: MountId) => {
       if (mountId !== 'none' && !unlockedMounts.includes(mountId)) {
-        pushChat(
-          'Monturas',
-          'Sistema',
-          'Completa las 3 fases del Evento de Santa para desbloquear el Auto Deportivo Descapotable.'
-        );
+        const msg =
+          mountId === 'christmas_horse'
+            ? 'Adquiere el Caballo Navideño Real en la Tienda VIP (25 Gemas Rosadas).'
+            : 'Completa las 3 fases del Evento de Santa para desbloquear el Auto Deportivo Descapotable.';
+        pushChat('Monturas', 'Sistema', msg);
         return;
       }
       setEquippedMount(mountId);
@@ -4449,11 +4478,76 @@ export default function App() {
           'Sistema',
           '¡Auto Deportivo Descapotable equipado! (+28% velocidad de movimiento sin interferir con tu Pokémon).'
         );
+      } else if (mountId === 'christmas_horse') {
+        soundEngine.playRewardSfx();
+        pushChat(
+          'Monturas',
+          'Sistema',
+          '¡Caballo Navideño Real equipado! (+28% velocidad de movimiento con rastro navideño).'
+        );
       } else {
         pushChat('Monturas', 'Sistema', 'Montura guardada en tu garaje.');
       }
     },
     [pushChat, unlockedMounts]
+  );
+
+  const handleBuyVipBoxBag = useCallback(
+    (bagId: BoxBagId) => {
+      const def = BOX_BACKPACK_CATALOG.find((b) => b.id === bagId);
+      if (!def) return;
+      if (unlockedBoxBags.includes(bagId)) {
+        pushChat('Tienda VIP', 'Sistema', `Ya tienes equipada la ${def.name}.`);
+        return;
+      }
+      if (gems < def.gemCost) {
+        pushChat(
+          'Tienda VIP',
+          'Sistema',
+          `Necesitas ${def.gemCost} Gemas Rosadas para comprar ${def.name}.`
+        );
+        return;
+      }
+      setGems((g) => g - def.gemCost);
+      setUnlockedBoxBags((prev) => (prev.includes(bagId) ? prev : [...prev, bagId]));
+      soundEngine.playRewardSfx();
+      pushChat(
+        'Tienda VIP',
+        'Botín',
+        `¡Compraste ${def.name} (+${def.extraSlots} espacios en Caja PC) por ${def.gemCost} Gemas Rosadas!`
+      );
+    },
+    [gems, pushChat, unlockedBoxBags]
+  );
+
+  const handleBuyVipMount = useCallback(
+    (mountId: MountId) => {
+      if (mountId !== 'christmas_horse') return;
+      if (unlockedMounts.includes('christmas_horse')) {
+        setEquippedMount('christmas_horse');
+        return;
+      }
+      if (gems < CHRISTMAS_HORSE_GEM_COST) {
+        pushChat(
+          'Tienda VIP',
+          'Sistema',
+          `Necesitas ${CHRISTMAS_HORSE_GEM_COST} Gemas Rosadas para desbloquear el Caballo Navideño Real.`
+        );
+        return;
+      }
+      setGems((g) => g - CHRISTMAS_HORSE_GEM_COST);
+      setUnlockedMounts((prev) =>
+        prev.includes('christmas_horse') ? prev : [...prev, 'christmas_horse']
+      );
+      setEquippedMount('christmas_horse');
+      soundEngine.playRewardSfx();
+      pushChat(
+        'Tienda VIP',
+        'Botín',
+        `¡Desbloqueaste y montaste el Caballo Navideño Real por ${CHRISTMAS_HORSE_GEM_COST} Gemas Rosadas!`
+      );
+    },
+    [gems, pushChat, unlockedMounts]
   );
 
   const handleSelectMountColor = useCallback(
@@ -4527,6 +4621,14 @@ export default function App() {
         },
       }));
 
+      if (def.rewards.unlocksBannerId) {
+        const bannerId = def.rewards.unlocksBannerId;
+        setUnlockedBanners((prev) =>
+          prev.includes(bannerId) ? prev : [...prev, bannerId]
+        );
+        setHeroBanner(bannerId);
+      }
+
       if (def.rewards.unlocksCarMount) {
         setUnlockedMounts((prev) =>
           prev.includes('holiday_convertible')
@@ -4539,10 +4641,14 @@ export default function App() {
       soundEngine.playRewardSfx();
       const heldName = HELD_ITEMS_CATALOG[def.rewards.heldItemId]?.name ?? def.rewards.heldItemId;
       const boostName = BOOST_CATALOG[def.rewards.boostId]?.name ?? def.rewards.boostId;
+      const unlockedBannerName = def.rewards.unlocksBannerId
+        ? HUD_BANNER_CATALOG.find((b) => b.id === def.rewards.unlocksBannerId)?.name ??
+          def.rewards.unlocksBannerId
+        : null;
       pushChat(
         'Santa Claus',
         'Botín',
-        `¡Fase ${phaseNum} de Santa completada! +${def.rewards.gold.toLocaleString('es-ES')} Oro, +${def.rewards.gems} Gemas Rosadas, +1 ${heldName}, +1 ${boostName}${def.rewards.unlocksCarMount ? ' y ¡Gran Premio Desbloqueado: Auto Deportivo Descapotable Navideño!' : '.'}`
+        `¡Fase ${phaseNum} de Santa completada! +${def.rewards.gold.toLocaleString('es-ES')} Oro, +${def.rewards.gems} Gemas Rosadas, +1 ${heldName}, +1 ${boostName}${unlockedBannerName ? `, + Banner Navideño "${unlockedBannerName}"` : ''}${def.rewards.unlocksCarMount ? ' y ¡Gran Premio Desbloqueado: Auto Deportivo Descapotable Navideño!' : '.'}`
       );
     },
     [pushChat]
@@ -5714,6 +5820,15 @@ export default function App() {
           );
           return;
         }
+        const curBoxCount = creatures.filter((c) => !c.inTeam).length;
+        if (curBoxCount >= maxBoxCapacity) {
+          pushChat(
+            'Equipo',
+            'Sistema',
+            `Tu Caja de Reserva está llena (${curBoxCount}/${maxBoxCapacity}). Libera un Pokémon o amplía con Mochilas en Tienda VIP.`
+          );
+          return;
+        }
         const remaining = curTeam.filter((c) => c.uid !== uid);
         if (activeCreature?.uid === uid && remaining.length > 0) {
           const nextPick = remaining.find((c) => c.hp > 0) ?? remaining[0];
@@ -5746,7 +5861,45 @@ export default function App() {
         );
       }
     },
-    [creatures, activeCreature?.uid, pushChat]
+    [creatures, activeCreature?.uid, maxBoxCapacity, pushChat]
+  );
+
+  const handleReleaseCreature = useCallback(
+    (uid: string) => {
+      if (creatures.length <= 1) {
+        pushChat(
+          'Equipo',
+          'Sistema',
+          'Debes conservar al menos 1 Pokémon en tu cuenta.'
+        );
+        return;
+      }
+      const target = creatures.find((c) => c.uid === uid);
+      if (!target) return;
+      let remaining = creatures.filter((c) => c.uid !== uid);
+      if (remaining.length === 0) return;
+
+      if (!remaining.some((c) => c.inTeam)) {
+        const promotePick = remaining.find((c) => c.hp > 0) ?? remaining[0];
+        remaining = remaining.map((c) =>
+          c.uid === promotePick.uid ? { ...c, inTeam: true } : c
+        );
+      }
+
+      if (activeCreature?.uid === uid || activeCreatureUid === uid) {
+        const nextTeam = remaining.filter((c) => c.inTeam);
+        const nextPick = nextTeam.find((c) => c.hp > 0) ?? nextTeam[0] ?? remaining[0];
+        if (nextPick) setActiveCreatureUid(nextPick.uid);
+      }
+
+      setCreatures(remaining);
+      pushChat(
+        'Equipo',
+        'Sistema',
+        `${target.nickname} fue liberado para hacer espacio en tu cuenta.`
+      );
+    },
+    [creatures, activeCreature?.uid, activeCreatureUid, pushChat]
   );
 
   const handleSetActiveCreature = useCallback(
@@ -6835,6 +6988,26 @@ export default function App() {
             heroPosRef.current.y - 45,
             '¡Sin Poké Balls!',
             '#f87171'
+          );
+        }
+        return;
+      }
+
+      const curTeamCount = creaturesRef.current.filter((c) => c.inTeam).length;
+      const curBoxCount = creaturesRef.current.filter((c) => !c.inTeam).length;
+      if (curTeamCount >= 6 && curBoxCount >= maxBoxCapacityRef.current) {
+        if (!silentAuto) {
+          addFloatText(
+            heroPosRef.current.x,
+            heroPosRef.current.y - 45,
+            `¡Caja llena (${curBoxCount}/${maxBoxCapacityRef.current})!`,
+            '#f87171',
+            true
+          );
+          pushChat(
+            'Equipo',
+            'Sistema',
+            `Tu Caja de Reserva está llena (${curBoxCount}/${maxBoxCapacityRef.current}). Libera Pokémon o amplía con Mochilas en Tienda VIP.`
           );
         }
         return;
@@ -8095,10 +8268,10 @@ export default function App() {
           : null;
         if (santaCandyDrop) {
           const sDef = SANTA_CANDY_DEFS[santaCandyDrop];
-          dropNotices.push(`+1 ${sDef.name}`);
+          dropNotices.push(`+1 ${sDef.name} (Navidad)`);
           setSantaEvent((prev) => {
             const phaseReq =
-              SANTA_EVENT_PHASES.find((p) => p.candyId === santaCandyDrop)?.requiredCount ?? 2;
+              SANTA_EVENT_PHASES.find((p) => p.candyId === santaCandyDrop)?.requiredCount ?? 3;
             const curCnt = prev.candies[santaCandyDrop] ?? 0;
             if (curCnt >= phaseReq) return prev;
             return {
@@ -8717,6 +8890,16 @@ export default function App() {
       if (target.saleMode === 'auction') {
         setMarketStatusNote({ ok: false, text: 'Es una subasta: debes enviar una puja.' });
         return;
+      }
+
+      if (target.category === 'pokemon') {
+        const curBoxCount = creaturesRef.current.filter((c) => !c.inTeam).length;
+        if (curBoxCount >= maxBoxCapacityRef.current) {
+          const msg = `Tu Caja de Reserva está llena (${curBoxCount}/${maxBoxCapacityRef.current}). Libera Pokémon o amplía con Mochilas en Tienda VIP.`;
+          pushChat('Market', 'Sistema', msg);
+          setMarketStatusNote({ ok: false, text: msg });
+          return;
+        }
       }
 
       if (target.currency === 'gold' && goldRef.current < target.price) {
@@ -10539,8 +10722,8 @@ export default function App() {
         stoneDropMult,
         shinyBonusPct,
         captureBonusPct,
-        creaturesCount: creaturesRef.current.length,
-        maxStorageCapacity: Math.max(300, creaturesRef.current.length + 30),
+        creaturesCount: creaturesRef.current.filter((c) => !c.inTeam).length,
+        maxStorageCapacity: maxBoxCapacityRef.current,
         santaEvent: santaEventRef.current,
       });
 
@@ -10701,9 +10884,14 @@ export default function App() {
             hp: nextHp,
           };
         });
+        const freeBoxSlots = Math.max(
+          0,
+          maxBoxCapacityRef.current - updated.filter((c) => !c.inTeam).length
+        );
+        const safeCaptured = simResult.capturedCreatures.slice(0, freeBoxSlots);
         const merged =
-          simResult.capturedCreatures.length > 0
-            ? [...updated, ...simResult.capturedCreatures]
+          safeCaptured.length > 0
+            ? [...updated, ...safeCaptured]
             : updated;
         setMailbox((prevMail) => mergeEvolutionMails(prevMail, merged));
         return merged;
@@ -13205,26 +13393,44 @@ export default function App() {
                     </span>
                   </div>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 max-h-40 overflow-y-auto pr-1">
-                    {backgroundHuntSummary.drops.map((d) => (
-                      <div
-                        key={d.id}
-                        className="px-2.5 py-1.5 rounded-xl bg-slate-950/75 border border-sky-500/25 flex items-center justify-between gap-2 text-[11px]"
-                      >
-                        <div className="flex items-center gap-2 min-w-0">
-                          <img
-                            src={resolveHuntDropIconUrl(d, assets)}
-                            alt={d.label}
-                            className="w-5 h-5 object-contain shrink-0 drop-shadow"
-                          />
-                          <span className="font-semibold text-slate-100 truncate">
-                            {d.label}
+                    {backgroundHuntSummary.drops.map((d) => {
+                      const isSantaCandy = d.kind === 'santa_candy';
+                      return (
+                        <div
+                          key={d.id}
+                          className={`px-2.5 py-1.5 rounded-xl flex items-center justify-between gap-2 text-[11px] ${
+                            isSantaCandy
+                              ? 'bg-gradient-to-r from-[#3a0b17]/90 via-[#0d2d24]/90 to-[#141830]/90 border border-red-400/75 shadow-[0_0_10px_rgba(248,113,113,0.25)]'
+                              : 'bg-slate-950/75 border border-sky-500/25'
+                          }`}
+                        >
+                          <div className="flex items-center gap-2 min-w-0">
+                            <img
+                              src={resolveHuntDropIconUrl(d, assets)}
+                              alt={d.label}
+                              className={`${isSantaCandy ? 'w-6 h-6' : 'w-5 h-5'} object-contain shrink-0 drop-shadow`}
+                            />
+                            <div className="min-w-0">
+                              <span
+                                className={`font-semibold truncate block ${
+                                  isSantaCandy ? 'text-rose-100' : 'text-slate-100'
+                                }`}
+                              >
+                                {d.label}
+                              </span>
+                              {isSantaCandy && (
+                                <span className="text-[9.5px] font-bold text-emerald-300 block leading-tight">
+                                  Evento de Navidad · Santa
+                                </span>
+                              )}
+                            </div>
+                          </div>
+                          <span className="font-mono-num font-extrabold text-sky-300 shrink-0">
+                            ×{d.count}
                           </span>
                         </div>
-                        <span className="font-mono-num font-extrabold text-sky-300 shrink-0">
-                          ×{d.count}
-                        </span>
-                      </div>
-                    ))}
+                      );
+                    })}
                   </div>
                 </div>
               )}
@@ -13379,6 +13585,7 @@ export default function App() {
           creatures={creatures}
           activeUid={activeCreature?.uid ?? null}
           inventory={inventory}
+          maxBoxCapacity={maxBoxCapacity}
           lang={language}
           onSetActive={handleSetActiveCreature}
           onToggleTeam={handleToggleTeam}
@@ -13388,15 +13595,8 @@ export default function App() {
           }}
           onReviveCreature={handleReviveCreature}
           onUseStatusHeal={handleUseStatusHeal}
-          onRelease={(uid) =>
-            setCreatures((prev) => {
-              const target = prev.find((c) => c.uid === uid);
-              if (target?.inTeam && prev.filter((c) => c.inTeam).length <= 1) {
-                return prev;
-              }
-              return prev.filter((c) => c.uid !== uid);
-            })
-          }
+          onRelease={handleReleaseCreature}
+          onOpenVipShop={() => setActiveModal('wardrobe')}
           onClose={() => setActiveModal(null)}
         />
       )}
@@ -13762,6 +13962,11 @@ export default function App() {
           unlockedOutfits={unlockedOutfits}
           unlockedAuras={unlockedAuras}
           unlockedBanners={unlockedBanners}
+          unlockedBoxBags={unlockedBoxBags}
+          unlockedMounts={unlockedMounts}
+          equippedMount={equippedMount}
+          boxUsedCount={creatures.filter((c) => !c.inTeam).length}
+          maxBoxCapacity={maxBoxCapacity}
           inventory={inventory}
           activeBoosts={activeBoosts}
           onChangeHeroGender={setHeroGender}
@@ -13771,6 +13976,9 @@ export default function App() {
           onSelectAura={handleSelectAura}
           onUnlockHeroBanner={handleUnlockHeroBanner}
           onSelectHeroBanner={handleSelectHeroBanner}
+          onBuyVipBoxBag={handleBuyVipBoxBag}
+          onBuyVipMount={handleBuyVipMount}
+          onEquipMount={handleEquipMount}
           onBuyHeldItemVip={handleBuyVipHeldItem}
           onBuyBoostVip={handleBuyVipBoost}
           onOpenVip={() => setActiveModal('vip')}

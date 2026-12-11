@@ -18,10 +18,26 @@ import {
   WildMonsterEntity,
   WorldBossRaiderEntity,
 } from '../data/gameTypes';
-import { GROUND_POOL_STAMPS } from '../data/worldCollision';
+import {
+  GROUND_POOL_STAMPS,
+  buildOrganicBlobPoints,
+  buildRiverPolygonPoints,
+  getRiverCenterAt,
+  isPointInRiverChannel,
+  isPointOnRoadSegment,
+} from '../data/worldCollision';
 import { POKEMON_BY_SLUG, RARITY_CONFIG } from '../data/worldData';
-import { drawBallThrowVfx, drawCombatVfx, drawTrainerPowerAura } from '../engine/combatVfx';
-import { drawConvertibleCarMount } from '../engine/mountRenderer';
+import {
+  drawBallThrowVfx,
+  drawCombatVfx,
+  drawMountFestiveTrailAura,
+  drawSantaRainbowTrailAura,
+  drawTrainerPowerAura,
+} from '../engine/combatVfx';
+import {
+  drawChristmasHorseMount,
+  drawConvertibleCarMount,
+} from '../engine/mountRenderer';
 import { renderArticulatedPokemonParts } from '../engine/pokemonArticulation';
 import {
   BRIDGE_SLICES,
@@ -95,6 +111,61 @@ function seededHash(x: number, y: number): number {
   return n - Math.floor(n);
 }
 
+function traceSmoothClosedPoly(
+  ctx: CanvasRenderingContext2D,
+  pts: { x: number; y: number }[]
+): void {
+  if (pts.length < 3) return;
+  const n = pts.length;
+  const firstMidX = (pts[n - 1].x + pts[0].x) * 0.5;
+  const firstMidY = (pts[n - 1].y + pts[0].y) * 0.5;
+  ctx.beginPath();
+  ctx.moveTo(firstMidX, firstMidY);
+  for (let i = 0; i < n; i++) {
+    const p = pts[i];
+    const next = pts[(i + 1) % n];
+    const midX = (p.x + next.x) * 0.5;
+    const midY = (p.y + next.y) * 0.5;
+    ctx.quadraticCurveTo(p.x, p.y, midX, midY);
+  }
+  ctx.closePath();
+}
+
+function buildSmoothTrailPoints(
+  points: { x: number; y: number }[],
+  subdivisions = 10
+): { x: number; y: number }[] {
+  if (points.length < 2) return points;
+  if (points.length === 2) return points;
+  const out: { x: number; y: number }[] = [];
+  for (let i = 0; i < points.length - 1; i++) {
+    const p0 = points[Math.max(0, i - 1)];
+    const p1 = points[i];
+    const p2 = points[i + 1];
+    const p3 = points[Math.min(points.length - 1, i + 2)];
+    const steps = i === points.length - 2 ? subdivisions + 1 : subdivisions;
+    for (let s = 0; s < steps; s++) {
+      const t = s / subdivisions;
+      const t2 = t * t;
+      const t3 = t2 * t;
+      const x =
+        0.5 *
+        (2 * p1.x +
+          (-p0.x + p2.x) * t +
+          (2 * p0.x - 5 * p1.x + 4 * p2.x - p3.x) * t2 +
+          (-p0.x + 3 * p1.x - 3 * p2.x + p3.x) * t3);
+      const y =
+        0.5 *
+        (2 * p1.y +
+          (-p0.y + p2.y) * t +
+          (2 * p0.y - 5 * p1.y + 4 * p2.y - p3.y) * t2 +
+          (-p0.y + 3 * p1.y - 3 * p2.y + p3.y) * t3);
+      out.push({ x, y });
+    }
+  }
+  return out;
+}
+
 function matchesAutoCaptureFilter(
   m: WildMonsterEntity,
   filter?: AutoCaptureFilterConfig
@@ -159,15 +230,7 @@ function isOnBridgeOrRoad(z: HuntZoneDef, a: LoadedGameAssets, x: number, y: num
   }
 
   for (const rd of z.roads) {
-    if (rd.kind === 'hstrip') {
-      const xEnd = rd.x2 ?? rd.x + 400;
-      if (x >= rd.x - 16 && x <= xEnd + 16 && Math.abs(y - rd.y) <= 28) return true;
-    } else if (rd.kind === 'vstrip') {
-      const yEnd = rd.y2 ?? rd.y + 400;
-      if (y >= rd.y - 16 && y <= yEnd + 16 && Math.abs(x - rd.x) <= 24) return true;
-    } else {
-      if (Math.abs(x - rd.x) <= 44 && Math.abs(y - rd.y) <= 44) return true;
-    }
+    if (isPointOnRoadSegment(rd, x, y)) return true;
   }
 
   return false;
@@ -206,7 +269,7 @@ function isBlockedWaterPos(z: HuntZoneDef, a: LoadedGameAssets, x: number, y: nu
   if (isBlockedBuildingPos(z, x, y)) return true;
   let inRiver = false;
   for (const rv of z.rivers) {
-    if (x >= rv.x - 6 && x <= rv.x + rv.w + 6 && y >= rv.y - 6 && y <= rv.y + rv.h + 6) {
+    if (isPointInRiverChannel(rv, x, y, 6)) {
       inRiver = true;
       break;
     }
@@ -526,6 +589,12 @@ export const WorldCanvas: React.FC<WorldCanvasProps> = ({
     onHuntFrameGap,
   };
   const remoteInterpRef = useRef<Map<string, { x: number; y: number; walkCycle: number }>>(new Map());
+  const wildInterpRef = useRef<
+    Map<
+      string,
+      { x: number; y: number; lastRawX: number; lastRawY: number; movingUntil: number; faceRight: boolean }
+    >
+  >(new Map());
 
   const terrainCacheRef = useRef<{ zoneId: string; canvas: HTMLCanvasElement } | null>(null);
 
@@ -751,49 +820,58 @@ export const WorldCanvas: React.FC<WorldCanvasProps> = ({
       }
       ctx.globalAlpha = 1;
 
-      // 3. Walkable Shallow Water / Layered Ice / Dense Thicket zones with beveled shores
+      // 3. Organic Walkable Shallow Water / Layered Ice / Dense Thicket zones with wavy natural shorelines
       for (const sh of z.walkableShallows ?? []) {
         ctx.save();
+        const seed = (sh.x * 0.013 + sh.y * 0.019) % (Math.PI * 2);
+        const cx = sh.x + sh.w * 0.5;
+        const cy = sh.y + sh.h * 0.5;
+        const traceShallow = (pad: number) => {
+          if (sh.shape === 'rect') {
+            ctx.beginPath();
+            ctx.roundRect(sh.x - pad, sh.y - pad, sh.w + pad * 2, sh.h + pad * 2, 34);
+          } else {
+            traceSmoothClosedPoly(
+              ctx,
+              buildOrganicBlobPoints(cx, cy, sh.w * 0.5 + pad, sh.h * 0.5 + pad, seed, 28)
+            );
+          }
+        };
+
         if (sh.kind === 'water') {
-          ctx.fillStyle = 'rgba(20, 62, 72, 0.42)';
-          ctx.beginPath();
-          ctx.roundRect(sh.x - 6, sh.y - 6, sh.w + 12, sh.h + 12, 40);
+          ctx.fillStyle = 'rgba(20, 62, 72, 0.36)';
+          traceShallow(9);
           ctx.fill();
 
-          ctx.fillStyle = 'rgba(34, 152, 178, 0.46)';
-          ctx.beginPath();
-          ctx.roundRect(sh.x, sh.y, sh.w, sh.h, 36);
+          ctx.fillStyle = 'rgba(34, 152, 178, 0.44)';
+          traceShallow(0);
           ctx.fill();
 
-          ctx.strokeStyle = 'rgba(186, 230, 253, 0.65)';
-          ctx.lineWidth = 4;
+          ctx.strokeStyle = 'rgba(186, 230, 253, 0.56)';
+          ctx.lineWidth = 3.5;
           ctx.stroke();
         } else if (sh.kind === 'ice') {
-          ctx.fillStyle = 'rgba(14, 116, 144, 0.28)';
-          ctx.beginPath();
-          ctx.roundRect(sh.x - 6, sh.y - 4, sh.w + 12, sh.h + 12, 32);
+          ctx.fillStyle = 'rgba(14, 116, 144, 0.25)';
+          traceShallow(8);
           ctx.fill();
 
-          ctx.fillStyle = 'rgba(207, 244, 254, 0.56)';
-          ctx.beginPath();
-          ctx.roundRect(sh.x, sh.y, sh.w, sh.h, 28);
+          ctx.fillStyle = 'rgba(207, 244, 254, 0.54)';
+          traceShallow(0);
           ctx.fill();
 
-          ctx.strokeStyle = 'rgba(240, 249, 255, 0.88)';
-          ctx.lineWidth = 4;
+          ctx.strokeStyle = 'rgba(240, 249, 255, 0.85)';
+          ctx.lineWidth = 3.5;
           ctx.stroke();
         } else if (sh.kind === 'thicket') {
           ctx.fillStyle = 'rgba(16, 54, 24, 0.34)';
-          ctx.beginPath();
-          ctx.roundRect(sh.x - 5, sh.y - 5, sh.w + 10, sh.h + 10, 36);
+          traceShallow(8);
           ctx.fill();
 
-          ctx.fillStyle = 'rgba(26, 98, 46, 0.30)';
-          ctx.beginPath();
-          ctx.roundRect(sh.x, sh.y, sh.w, sh.h, 32);
+          ctx.fillStyle = 'rgba(26, 98, 46, 0.28)';
+          traceShallow(0);
           ctx.fill();
 
-          ctx.strokeStyle = 'rgba(74, 222, 128, 0.26)';
+          ctx.strokeStyle = 'rgba(74, 222, 128, 0.24)';
           ctx.lineWidth = 3;
           ctx.stroke();
         }
@@ -823,10 +901,104 @@ export const WorldCanvas: React.FC<WorldCanvasProps> = ({
         ctx.drawImage(img, st.x - dw / 2, st.y - dh / 2, dw, dh);
       }
 
-      // 6. Coherent Center-Aligned Roads (strips first, then intersections/plazas)
+      // 6. Winding Interconnected Trails + Soft Natural Clearings (no rigid grid boxes)
       const roadScale = 2.4;
+      const trailRoads = z.roads.filter((r) => r.kind === 'trail' && r.points && r.points.length >= 2);
       const stripRoads = z.roads.filter((r) => r.kind === 'hstrip' || r.kind === 'vstrip');
-      const nodeRoads = z.roads.filter((r) => r.kind !== 'hstrip' && r.kind !== 'vstrip');
+      const nodeRoads = z.roads.filter(
+        (r) => r.kind !== 'hstrip' && r.kind !== 'vstrip' && r.kind !== 'trail'
+      );
+
+      const getRoadPattern = (sheet: HTMLImageElement): CanvasPattern | null => {
+        const ps = ROAD_SLICES.plaza;
+        const patCanvas = document.createElement('canvas');
+        const pw = Math.max(24, Math.round(ps.w * 1.45));
+        const ph = Math.max(24, Math.round(ps.h * 1.45));
+        patCanvas.width = pw;
+        patCanvas.height = ph;
+        const pCtx = patCanvas.getContext('2d');
+        if (!pCtx) return null;
+        pCtx.imageSmoothingEnabled = false;
+        pCtx.drawImage(sheet, ps.x + 2, ps.y + 2, ps.w - 4, ps.h - 4, 0, 0, pw, ph);
+        return ctx.createPattern(patCanvas, 'repeat');
+      };
+
+      const trailRimColor =
+        z.biome === 'volcanic'
+          ? 'rgba(42, 24, 19, 0.62)'
+          : z.biome === 'ice' || z.biome === 'arctic' || z.id === 'villa_brisa'
+            ? 'rgba(148, 184, 208, 0.45)'
+            : z.biome === 'psychic'
+              ? 'rgba(76, 29, 149, 0.42)'
+              : z.biome === 'ghost'
+                ? 'rgba(15, 23, 42, 0.55)'
+                : 'rgba(68, 52, 34, 0.36)';
+
+      for (const rd of trailRoads) {
+        const sheet = a.roads[`${rd.style}_${rd.variant}`] ?? a.roads.road1_grass;
+        const smoothPts = buildSmoothTrailPoints(rd.points!, 10);
+        if (smoothPts.length < 2) continue;
+        const trailW = rd.width ?? 58;
+        const pattern = getRoadPattern(sheet);
+
+        const traceTrail = () => {
+          ctx.beginPath();
+          ctx.moveTo(smoothPts[0].x, smoothPts[0].y);
+          for (let i = 1; i < smoothPts.length; i++) {
+            ctx.lineTo(smoothPts[i].x, smoothPts[i].y);
+          }
+        };
+
+        ctx.save();
+        ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
+
+        // Soft outer verge / natural dirt shoulder
+        traceTrail();
+        ctx.strokeStyle = trailRimColor;
+        ctx.lineWidth = trailW + 16;
+        ctx.stroke();
+
+        // Villa Brisa snow-bank dusting along the village lane edges
+        if (z.id === 'villa_brisa') {
+          traceTrail();
+          ctx.strokeStyle = 'rgba(241, 245, 249, 0.72)';
+          ctx.lineWidth = trailW + 8;
+          ctx.stroke();
+        }
+
+        // Core textured footpath
+        traceTrail();
+        ctx.strokeStyle = pattern ?? '#b8a07a';
+        ctx.lineWidth = trailW;
+        ctx.stroke();
+
+        // Subtle worn center track & scattered trailside pebbles
+        traceTrail();
+        ctx.strokeStyle =
+          z.id === 'villa_brisa'
+            ? 'rgba(224, 242, 254, 0.24)'
+            : z.biome === 'volcanic'
+              ? 'rgba(28, 18, 16, 0.24)'
+              : 'rgba(255, 248, 225, 0.14)';
+        ctx.lineWidth = Math.max(12, trailW * 0.34);
+        ctx.stroke();
+
+        for (let i = 1; i < smoothPts.length - 1; i += 3) {
+          const p = smoothPts[i];
+          const prev = smoothPts[i - 1];
+          const ang = Math.atan2(p.y - prev.y, p.x - prev.x) + Math.PI * 0.5;
+          const side = i % 2 === 0 ? 1 : -1;
+          const offset = (trailW * 0.45 + seededHash(p.x, p.y) * 9) * side;
+          const px = p.x + Math.cos(ang) * offset;
+          const py = p.y + Math.sin(ang) * offset;
+          ctx.fillStyle = z.biome === 'ice' || z.id === 'villa_brisa' ? 'rgba(226, 232, 240, 0.55)' : 'rgba(120, 102, 78, 0.48)';
+          ctx.beginPath();
+          ctx.ellipse(px, py, 3.2, 2.1, ang, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.restore();
+      }
 
       for (const rd of stripRoads) {
         const sheet = a.roads[`${rd.style}_${rd.variant}`] ?? a.roads.road1_grass;
@@ -905,33 +1077,24 @@ export const WorldCanvas: React.FC<WorldCanvasProps> = ({
               : ROAD_SLICES.plaza;
         const dw = s.w * roadScale;
         const dh = s.h * roadScale;
+        ctx.save();
+        if (!z.isSafeHub) {
+          // Organic rounded clearing on wild trails (no sharp box corners)
+          ctx.beginPath();
+          ctx.ellipse(rd.x, rd.y, dw * 0.56, dh * 0.52, 0, 0, Math.PI * 2);
+          ctx.fillStyle = trailRimColor;
+          ctx.fill();
+          ctx.beginPath();
+          ctx.ellipse(rd.x, rd.y, dw * 0.48, dh * 0.45, 0, 0, Math.PI * 2);
+          ctx.clip();
+        }
         ctx.drawImage(sheet, s.x, s.y, s.w, s.h, rd.x - dw / 2, rd.y - dh / 2, dw, dh);
+        ctx.restore();
       }
 
-      // Crisp winter frost-rim dusting along Villa Brisa roads and plazas
+      // Crisp winter frost-rim dusting along Villa Brisa plazas
       if (z.id === 'villa_brisa') {
         ctx.save();
-        for (const rd of stripRoads) {
-          if (rd.kind === 'hstrip') {
-            const xEnd = rd.x2 ?? rd.x + 400;
-            const len = Math.max(60, xEnd - rd.x);
-            const dh = ROAD_SLICES.hMid.h * roadScale;
-            ctx.fillStyle = 'rgba(224, 242, 254, 0.28)';
-            ctx.fillRect(rd.x, rd.y - dh / 2, len, dh);
-            ctx.fillStyle = 'rgba(248, 250, 252, 0.62)';
-            ctx.fillRect(rd.x + 6, rd.y - dh / 2 - 2, len - 12, 4);
-            ctx.fillRect(rd.x + 6, rd.y + dh / 2 - 2, len - 12, 4);
-          } else if (rd.kind === 'vstrip') {
-            const yEnd = rd.y2 ?? rd.y + 400;
-            const len = Math.max(60, yEnd - rd.y);
-            const dw = ROAD_SLICES.vMid.w * roadScale;
-            ctx.fillStyle = 'rgba(224, 242, 254, 0.28)';
-            ctx.fillRect(rd.x - dw / 2, rd.y, dw, len);
-            ctx.fillStyle = 'rgba(248, 250, 252, 0.62)';
-            ctx.fillRect(rd.x - dw / 2 - 2, rd.y + 6, 4, len - 12);
-            ctx.fillRect(rd.x + dw / 2 - 2, rd.y + 6, 4, len - 12);
-          }
-        }
         for (const rd of nodeRoads) {
           const s =
             rd.kind === 'square'
@@ -941,71 +1104,104 @@ export const WorldCanvas: React.FC<WorldCanvasProps> = ({
                 : ROAD_SLICES.plaza;
           const dw = s.w * roadScale;
           const dh = s.h * roadScale;
-          ctx.fillStyle = 'rgba(224, 242, 254, 0.26)';
+          ctx.fillStyle = 'rgba(224, 242, 254, 0.24)';
           ctx.beginPath();
-          ctx.roundRect(rd.x - dw / 2 + 2, rd.y - dh / 2 + 2, dw - 4, dh - 4, 14);
+          ctx.roundRect(rd.x - dw / 2 + 2, rd.y - dh / 2 + 2, dw - 4, dh - 4, 18);
           ctx.fill();
-          ctx.strokeStyle = 'rgba(248, 250, 252, 0.58)';
+          ctx.strokeStyle = 'rgba(248, 250, 252, 0.56)';
           ctx.lineWidth = 3;
           ctx.stroke();
         }
         ctx.restore();
       }
 
-      // 7. Layered River / Lava / Ice Channel banks with crisp shore rims & rich fluid base
+      // 7. Curved Organic River / Lava / Ice Channels (no flat rectangular river bars)
       for (const rv of z.rivers) {
         const rKind = rv.kind ?? 'water';
+        const outerPoly = buildRiverPolygonPoints(rv, 13, 46);
+        const shorePoly = buildRiverPolygonPoints(rv, 6.5, 46);
+        const fluidPoly = buildRiverPolygonPoints(rv, 0, 46);
+
+        ctx.save();
         if (rKind === 'lava') {
           ctx.fillStyle = '#140806';
-          ctx.fillRect(rv.x - 14, rv.y - 14, rv.w + 28, rv.h + 28);
+          traceSmoothClosedPoly(ctx, outerPoly);
+          ctx.fill();
+
           ctx.fillStyle = '#5c190c';
-          ctx.fillRect(rv.x - 7, rv.y - 7, rv.w + 14, rv.h + 14);
+          traceSmoothClosedPoly(ctx, shorePoly);
+          ctx.fill();
+
           const lavaGrad = ctx.createLinearGradient(rv.x, rv.y, rv.x + rv.w, rv.y + rv.h);
           lavaGrad.addColorStop(0, '#9a290b');
           lavaGrad.addColorStop(0.5, '#d9480f');
           lavaGrad.addColorStop(1, '#b42309');
           ctx.fillStyle = lavaGrad;
-          ctx.fillRect(rv.x, rv.y, rv.w, rv.h);
-          // Basalt crust islands & glowing ember rim
+          traceSmoothClosedPoly(ctx, fluidPoly);
+          ctx.fill();
+
+          ctx.save();
+          traceSmoothClosedPoly(ctx, fluidPoly);
+          ctx.clip();
           ctx.fillStyle = 'rgba(28, 12, 10, 0.45)';
-          for (let ly = rv.y + 18; ly < rv.y + rv.h - 24; ly += 48) {
-            for (let lx = rv.x + 20; lx < rv.x + rv.w - 30; lx += 68) {
-              ctx.beginPath();
-              ctx.ellipse(lx + ((ly % 32) - 16), ly, 16, 7, 0.2, 0, Math.PI * 2);
-              ctx.fill();
-            }
+          for (let ly = rv.y + 24; ly < rv.y + rv.h - 24; ly += 52) {
+            const cx = getRiverCenterAt(rv, ly);
+            ctx.beginPath();
+            ctx.ellipse(cx + (((ly % 48) - 24) * 0.8), ly, 18, 8, 0.25, 0, Math.PI * 2);
+            ctx.fill();
           }
-          ctx.fillStyle = 'rgba(253, 186, 116, 0.45)';
-          ctx.fillRect(rv.x, rv.y, rv.w, 5);
-          ctx.fillRect(rv.x, rv.y + rv.h - 4, rv.w, 4);
+          ctx.restore();
+
+          ctx.strokeStyle = 'rgba(253, 186, 116, 0.52)';
+          ctx.lineWidth = 3.5;
+          traceSmoothClosedPoly(ctx, fluidPoly);
+          ctx.stroke();
         } else if (rKind === 'ice') {
           ctx.fillStyle = '#7dd3fc';
-          ctx.fillRect(rv.x - 10, rv.y - 10, rv.w + 20, rv.h + 20);
+          traceSmoothClosedPoly(ctx, outerPoly);
+          ctx.fill();
+
           ctx.fillStyle = '#e0f2fe';
-          ctx.fillRect(rv.x - 5, rv.y - 5, rv.w + 10, rv.h + 10);
+          traceSmoothClosedPoly(ctx, shorePoly);
+          ctx.fill();
+
           ctx.fillStyle = z.waterColor;
-          ctx.fillRect(rv.x, rv.y, rv.w, rv.h);
+          traceSmoothClosedPoly(ctx, fluidPoly);
+          ctx.fill();
+
+          ctx.strokeStyle = 'rgba(240, 249, 255, 0.72)';
+          ctx.lineWidth = 3;
+          traceSmoothClosedPoly(ctx, fluidPoly);
+          ctx.stroke();
         } else {
           ctx.fillStyle = z.id === 'villa_brisa' ? '#94b8d0' : '#244123';
-          ctx.fillRect(rv.x - 13, rv.y - 13, rv.w + 26, rv.h + 26);
+          traceSmoothClosedPoly(ctx, outerPoly);
+          ctx.fill();
+
           ctx.fillStyle = z.id === 'villa_brisa' ? '#f1f5f9' : '#b79e72';
-          ctx.fillRect(rv.x - 6, rv.y - 6, rv.w + 12, rv.h + 12);
-          const waterGrad = ctx.createLinearGradient(rv.x, rv.y, rv.x, rv.y + rv.h);
+          traceSmoothClosedPoly(ctx, shorePoly);
+          ctx.fill();
+
+          const waterGrad = ctx.createLinearGradient(rv.x, rv.y, rv.x + rv.w * 0.5, rv.y + rv.h);
           waterGrad.addColorStop(0, z.id === 'villa_brisa' ? '#0e7490' : '#0284c7');
           waterGrad.addColorStop(0.5, z.waterColor);
           waterGrad.addColorStop(1, z.id === 'villa_brisa' ? '#155e75' : '#0369a1');
           ctx.fillStyle = waterGrad;
-          ctx.fillRect(rv.x, rv.y, rv.w, rv.h);
-          // Shallow caustic foam / frost rim along banks
-          ctx.fillStyle = z.id === 'villa_brisa' ? 'rgba(224, 242, 254, 0.65)' : 'rgba(186, 230, 253, 0.42)';
-          ctx.fillRect(rv.x, rv.y, rv.w, 5);
-          ctx.fillRect(rv.x, rv.y + rv.h - 4, rv.w, 4);
+          traceSmoothClosedPoly(ctx, fluidPoly);
+          ctx.fill();
+
+          ctx.strokeStyle =
+            z.id === 'villa_brisa' ? 'rgba(224, 242, 254, 0.68)' : 'rgba(186, 230, 253, 0.44)';
+          ctx.lineWidth = 3.5;
+          traceSmoothClosedPoly(ctx, fluidPoly);
+          ctx.stroke();
         }
+        ctx.restore();
       }
 
-      // 8. Isolated Hunting Map Enclosure (4-sided sealed natural barrier so maps never connect)
+      // 8. Soft Natural Biome Enclosure (feathered border depths, zero harsh neon rectangular stripes)
       if (!z.isSafeHub) {
-        const margin = 108;
+        const margin = 96;
         const outerColor =
           z.biome === 'volcanic'
             ? '#120807'
@@ -1013,42 +1209,37 @@ export const WorldCanvas: React.FC<WorldCanvasProps> = ({
               ? '#0b354f'
               : z.biome === 'water'
                 ? '#0f4760'
-                : '#162b18';
-        const rimColor =
-          z.biome === 'volcanic'
-            ? '#c2410c'
-            : z.biome === 'ice' || z.biome === 'arctic'
-              ? '#7dd3fc'
-              : z.biome === 'water'
-                ? '#7dd3fc'
-                : '#3f6212';
-        const innerShore =
-          z.biome === 'volcanic'
-            ? '#3b160e'
-            : z.biome === 'ice' || z.biome === 'arctic'
-              ? '#e0f2fe'
-              : z.biome === 'water'
-                ? '#d6c49a'
-                : '#4d6b2a';
-
-        // Outer abyss / ocean / volcanic crust / deep forest ring on all 4 edges
+                : z.biome === 'ghost'
+                  ? '#090d1e'
+                  : z.biome === 'psychic'
+                    ? '#1e1036'
+                    : z.biome === 'autumn'
+                      ? '#24140d'
+                      : '#142416';
         ctx.fillStyle = outerColor;
         ctx.fillRect(0, 0, z.worldWidth, margin);
         ctx.fillRect(0, z.worldHeight - margin, z.worldWidth, margin);
         ctx.fillRect(0, 0, margin, z.worldHeight);
         ctx.fillRect(z.worldWidth - margin, 0, margin, z.worldHeight);
 
-        // Glowing / beveled moat or cliff rim separating the playable island from the void
-        ctx.strokeStyle = rimColor;
-        ctx.lineWidth = 14;
-        ctx.strokeRect(margin - 4, margin - 4, z.worldWidth - (margin - 4) * 2, z.worldHeight - (margin - 4) * 2);
-
-        ctx.strokeStyle = innerShore;
-        ctx.lineWidth = 8;
-        ctx.strokeRect(margin + 6, margin + 6, z.worldWidth - (margin + 6) * 2, z.worldHeight - (margin + 6) * 2);
+        const softRim =
+          z.biome === 'volcanic'
+            ? 'rgba(194, 65, 12, 0.35)'
+            : z.biome === 'ice' || z.biome === 'arctic'
+              ? 'rgba(186, 230, 253, 0.42)'
+              : z.biome === 'water'
+                ? 'rgba(214, 196, 154, 0.42)'
+                : z.biome === 'psychic'
+                  ? 'rgba(168, 85, 247, 0.30)'
+                  : 'rgba(63, 98, 18, 0.35)';
+        ctx.strokeStyle = softRim;
+        ctx.lineWidth = 10;
+        ctx.beginPath();
+        ctx.roundRect(margin - 2, margin - 2, z.worldWidth - (margin - 2) * 2, z.worldHeight - (margin - 2) * 2, 48);
+        ctx.stroke();
       }
 
-      // 9. Continuous Perimeter Rock/Cliff Framing around all 4 edges (skipping safe hub east/west lawns)
+      // 9. Natural Varied Perimeter Rock/Cliff Framing around edges (with organic stagger)
       const borderKind =
         z.borderStyle === 'volcanic' || z.biome === 'volcanic'
           ? 'volcanic_rim'
@@ -1059,35 +1250,61 @@ export const WorldCanvas: React.FC<WorldCanvasProps> = ({
               : 'cliff_moss';
       const borderImg = a.stamps[borderKind];
       if (borderImg) {
-        const bSc = z.isSafeHub ? 0.34 : 0.48;
-        const bw = borderImg.width * bSc;
-        const bh = borderImg.height * bSc;
-        const step = z.isSafeHub ? 260 : 145;
-        const inset = z.isSafeHub ? 6 : 42;
+        const baseSc = z.isSafeHub ? 0.34 : 0.46;
+        const step = z.isSafeHub ? 260 : 152;
+        const inset = z.isSafeHub ? 6 : 36;
         for (let bx = 70; bx < z.worldWidth - 70; bx += step) {
           if (z.isSafeHub && Math.abs(bx - z.spawnX) <= 180) continue;
-          ctx.drawImage(borderImg, bx - bw / 2, inset, bw, bh);
-          ctx.drawImage(borderImg, bx - bw / 2, z.worldHeight - bh - inset, bw, bh);
+          const hTop = seededHash(bx * 0.11, 1.3);
+          const hBot = seededHash(bx * 0.17, 7.9);
+          const scT = baseSc * (0.9 + hTop * 0.22);
+          const scB = baseSc * (0.9 + hBot * 0.22);
+          const bwT = borderImg.width * scT;
+          const bhT = borderImg.height * scT;
+          const bwB = borderImg.width * scB;
+          const bhB = borderImg.height * scB;
+          ctx.drawImage(borderImg, bx - bwT / 2 + (hTop - 0.5) * 18, inset + hTop * 10, bwT, bhT);
+          ctx.drawImage(
+            borderImg,
+            bx - bwB / 2 + (hBot - 0.5) * 18,
+            z.worldHeight - bhB - inset - hBot * 10,
+            bwB,
+            bhB
+          );
         }
         if (!z.isSafeHub) {
           for (let by = 130; by < z.worldHeight - 130; by += step) {
-            ctx.drawImage(borderImg, inset, by - bh / 2, bw, bh);
-            ctx.drawImage(borderImg, z.worldWidth - bw - inset, by - bh / 2, bw, bh);
+            const hL = seededHash(2.1, by * 0.13);
+            const hR = seededHash(8.7, by * 0.19);
+            const scL = baseSc * (0.9 + hL * 0.22);
+            const scR = baseSc * (0.9 + hR * 0.22);
+            const bwL = borderImg.width * scL;
+            const bhL = borderImg.height * scL;
+            const bwR = borderImg.width * scR;
+            const bhR = borderImg.height * scR;
+            ctx.drawImage(borderImg, inset + hL * 10, by - bhL / 2 + (hL - 0.5) * 18, bwL, bhL);
+            ctx.drawImage(
+              borderImg,
+              z.worldWidth - bwR - inset - hR * 10,
+              by - bhR / 2 + (hR - 0.5) * 18,
+              bwR,
+              bhR
+            );
           }
         }
       }
 
       // Soft outer shadow vignette so map limits blend organically
-      const edgeW = 46;
+      const edgeW = 48;
       const topG = ctx.createLinearGradient(0, 0, 0, edgeW);
-      topG.addColorStop(0, 'rgba(3, 10, 22, 0.6)');
+      topG.addColorStop(0, 'rgba(3, 10, 22, 0.58)');
       topG.addColorStop(1, 'rgba(3, 10, 22, 0)');
       ctx.fillStyle = topG;
       ctx.fillRect(0, 0, z.worldWidth, edgeW);
 
       const botG = ctx.createLinearGradient(0, z.worldHeight - edgeW, 0, z.worldHeight);
       botG.addColorStop(0, 'rgba(3, 10, 22, 0)');
-      botG.addColorStop(1, 'rgba(3, 10, 22, 0.6)');
+      botG.addColorStop(1, 'rgba(3, 10, 22, 0.58)');
       ctx.fillStyle = botG;
       ctx.fillRect(0, z.worldHeight - edgeW, z.worldWidth, edgeW);
 
@@ -1218,9 +1435,11 @@ export const WorldCanvas: React.FC<WorldCanvasProps> = ({
             Math.min(95, Math.max(0, currentVel - 16) * 0.48)
         )
       );
-      const isHeroCarMounted = propsRef.current.equippedMount === 'holiday_convertible';
+      const isHeroMounted =
+        propsRef.current.equippedMount === 'holiday_convertible' ||
+        propsRef.current.equippedMount === 'christmas_horse';
       const baseWalkSpeed = Math.max(168, Math.round(compMoveSpeed * 1.16));
-      const speed = isHeroCarMounted && !seatedBenchRef.current
+      const speed = isHeroMounted && !seatedBenchRef.current
         ? Math.round(baseWalkSpeed * 1.28)
         : baseWalkSpeed;
       let dx = 0;
@@ -1240,11 +1459,13 @@ export const WorldCanvas: React.FC<WorldCanvasProps> = ({
 
       const steerViaBridge = (hx: number, hy: number, destX: number, destY: number) => {
         for (const rv of z.rivers) {
+          if (rv.shape === 'pond') continue;
           if (rv.h > rv.w) {
-            const riverMidX = rv.x + rv.w / 2;
+            const riverHeroX = getRiverCenterAt(rv, hy);
+            const riverDestX = getRiverCenterAt(rv, destY);
             const crossesX =
-              (hx < riverMidX - 24 && destX > riverMidX + 24) ||
-              (hx > riverMidX + 24 && destX < riverMidX - 24);
+              (hx < riverHeroX - 24 && destX > riverDestX + 24) ||
+              (hx > riverHeroX + 24 && destX < riverDestX - 24);
             if (crossesX && z.bridges.length > 0) {
               let bestBr = z.bridges[0];
               let bestScore = Infinity;
@@ -1260,10 +1481,11 @@ export const WorldCanvas: React.FC<WorldCanvasProps> = ({
               }
             }
           } else {
-            const riverMidY = rv.y + rv.h / 2;
+            const riverHeroY = getRiverCenterAt(rv, hx);
+            const riverDestY = getRiverCenterAt(rv, destX);
             const crossesY =
-              (hy < riverMidY - 24 && destY > riverMidY + 24) ||
-              (hy > riverMidY + 24 && destY < riverMidY - 24);
+              (hy < riverHeroY - 24 && destY > riverDestY + 24) ||
+              (hy > riverHeroY + 24 && destY < riverDestY - 24);
             if (crossesY && z.bridges.length > 0) {
               let bestBr = z.bridges[0];
               let bestScore = Infinity;
@@ -1613,8 +1835,8 @@ export const WorldCanvas: React.FC<WorldCanvasProps> = ({
         ? monsters.find((m) => m.uid === targetId && m.hp > 0 && m.respawnAt === 0)
         : null;
 
-      // Companion stays clear of trainer & sports car mount (~92px when driving, ~68px walking)
-      const followDist = isHeroCarMounted ? 92 : 68;
+      // Companion stays clear of trainer & mount (~92px when mounted, ~68px walking)
+      const followDist = isHeroMounted ? 92 : 68;
       let desiredCompX = heroPosRef.current.x - followDist;
       let desiredCompY = heroPosRef.current.y + 8;
       const recentUserWalk =
@@ -1654,12 +1876,12 @@ export const WorldCanvas: React.FC<WorldCanvasProps> = ({
             desiredCompY = heroPosRef.current.y + 10;
             break;
           case 'down':
-            desiredCompX = heroPosRef.current.x - (isHeroCarMounted ? 42 : 30);
-            desiredCompY = heroPosRef.current.y - (isHeroCarMounted ? 70 : 62);
+            desiredCompX = heroPosRef.current.x - (isHeroMounted ? 42 : 30);
+            desiredCompY = heroPosRef.current.y - (isHeroMounted ? 70 : 62);
             break;
           case 'up':
-            desiredCompX = heroPosRef.current.x + (isHeroCarMounted ? 42 : 30);
-            desiredCompY = heroPosRef.current.y + (isHeroCarMounted ? 70 : 62);
+            desiredCompX = heroPosRef.current.x + (isHeroMounted ? 42 : 30);
+            desiredCompY = heroPosRef.current.y + (isHeroMounted ? 70 : 62);
             break;
         }
       }
@@ -1745,68 +1967,82 @@ export const WorldCanvas: React.FC<WorldCanvasProps> = ({
         ctx.drawImage(terrainCacheRef.current.canvas, 0, 0);
       }
 
-      // Walkable shallow ripples (frustum culled)
+      // Walkable shallow ripples (frustum culled & clipped to organic shore shapes)
       const shallowPhase = (now * 0.022) % 72;
       for (const sh of z.walkableShallows ?? []) {
         if (sh.x + sh.w < visLeft || sh.x > visRight || sh.y + sh.h < visTop || sh.y > visBottom) {
           continue;
         }
-        if (sh.kind === 'water') {
+        if (sh.kind === 'water' || sh.kind === 'ice') {
           ctx.save();
-          ctx.beginPath();
-          ctx.roundRect(sh.x, sh.y, sh.w, sh.h, 36);
-          ctx.clip();
-          ctx.fillStyle = 'rgba(224, 242, 254, 0.22)';
-          for (let sy = sh.y + 24; sy < sh.y + sh.h - 16; sy += 44) {
-            for (let sx = sh.x - 72 + shallowPhase; sx < sh.x + sh.w; sx += 72) {
-              ctx.fillRect(Math.round(sx), sy, 22, 2);
-            }
+          if (sh.shape === 'rect') {
+            ctx.beginPath();
+            ctx.roundRect(sh.x, sh.y, sh.w, sh.h, 34);
+          } else {
+            const seed = (sh.x * 0.013 + sh.y * 0.019) % (Math.PI * 2);
+            traceSmoothClosedPoly(
+              ctx,
+              buildOrganicBlobPoints(sh.x + sh.w * 0.5, sh.y + sh.h * 0.5, sh.w * 0.5, sh.h * 0.5, seed, 24)
+            );
           }
-          ctx.restore();
-        } else if (sh.kind === 'ice') {
-          ctx.save();
-          ctx.fillStyle = 'rgba(255, 255, 255, 0.28)';
-          for (let sy = sh.y + 28; sy < sh.y + sh.h - 24; sy += 64) {
-            for (let sx = sh.x + 28; sx < sh.x + sh.w - 28; sx += 96) {
-              ctx.fillRect(sx, sy, 18, 2);
-              ctx.fillRect(sx + 6, sy - 6, 2, 14);
+          ctx.clip();
+          if (sh.kind === 'water') {
+            ctx.fillStyle = 'rgba(224, 242, 254, 0.22)';
+            for (let sy = sh.y + 24; sy < sh.y + sh.h - 16; sy += 44) {
+              for (let sx = sh.x - 72 + shallowPhase; sx < sh.x + sh.w; sx += 72) {
+                ctx.fillRect(Math.round(sx), sy, 22, 2);
+              }
+            }
+          } else {
+            ctx.fillStyle = 'rgba(255, 255, 255, 0.28)';
+            for (let sy = sh.y + 28; sy < sh.y + sh.h - 24; sy += 64) {
+              for (let sx = sh.x + 28; sx < sh.x + sh.w - 28; sx += 96) {
+                ctx.fillRect(sx, sy, 18, 2);
+                ctx.fillRect(sx + 6, sy - 6, 2, 14);
+              }
             }
           }
           ctx.restore();
         }
       }
 
-      // Animated water / lava / ice rivers & caustics (frustum culled)
+      // Animated curved water / lava / ice rivers & caustics (frustum culled)
       const ripplePhase = (now * 0.032) % 76;
       for (const rv of z.rivers) {
-        if (rv.x + rv.w < visLeft || rv.x > visRight || rv.y + rv.h < visTop || rv.y > visBottom) {
+        const ampPad = Math.abs(rv.curveAmp ?? 0) * 1.4;
+        if (
+          rv.x + rv.w + ampPad < visLeft ||
+          rv.x - ampPad > visRight ||
+          rv.y + rv.h + ampPad < visTop ||
+          rv.y - ampPad > visBottom
+        ) {
           continue;
         }
         const rKind = rv.kind ?? 'water';
+        const fluidPoly = buildRiverPolygonPoints(rv, 0, 40);
         ctx.save();
-        ctx.beginPath();
-        ctx.rect(rv.x, rv.y, rv.w, rv.h);
+        traceSmoothClosedPoly(ctx, fluidPoly);
         ctx.clip();
         if (rKind === 'lava') {
           const glow = 0.24 + Math.sin(now * 0.004) * 0.08;
           ctx.fillStyle = `rgba(249, 115, 22, ${glow})`;
-          ctx.fillRect(rv.x, rv.y, rv.w, rv.h);
+          ctx.fillRect(rv.x - ampPad, rv.y - ampPad, rv.w + ampPad * 2, rv.h + ampPad * 2);
           const flowShift = (now * 0.022) % 64;
-          // Flowing glowing magma veins
           ctx.strokeStyle = 'rgba(253, 224, 71, 0.55)';
           ctx.lineWidth = 2.4;
           for (let wy = rv.y + 18; wy < rv.y + rv.h; wy += 36) {
             ctx.beginPath();
-            for (let wx = rv.x - 64 + flowShift; wx < rv.x + rv.w + 32; wx += 32) {
+            for (let wx = rv.x - ampPad - 64 + flowShift; wx < rv.x + rv.w + ampPad + 32; wx += 32) {
               const py = wy + Math.sin(wx * 0.045 + now * 0.003) * 5;
-              if (wx === rv.x - 64 + flowShift) ctx.moveTo(wx, py);
+              if (wx === rv.x - ampPad - 64 + flowShift) ctx.moveTo(wx, py);
               else ctx.lineTo(wx, py);
             }
             ctx.stroke();
           }
-          // Magma bubbles & rising embers
           for (let wy = rv.y + 22; wy < rv.y + rv.h; wy += 44) {
-            for (let wx = rv.x + 20; wx < rv.x + rv.w - 20; wx += 52) {
+            const cx = getRiverCenterAt(rv, wy);
+            for (let off = -68; off <= 68; off += 46) {
+              const wx = cx + off;
               const pulse = Math.sin(now * 0.006 + wx + wy);
               if (pulse > 0.1) {
                 ctx.fillStyle = pulse > 0.65 ? '#fef08a' : '#fb923c';
@@ -1819,14 +2055,14 @@ export const WorldCanvas: React.FC<WorldCanvasProps> = ({
         } else if (rKind === 'ice') {
           ctx.fillStyle = 'rgba(224, 242, 254, 0.28)';
           for (let wy = rv.y + 18; wy < rv.y + rv.h; wy += 36) {
-            for (let wx = rv.x + 14; wx < rv.x + rv.w - 14; wx += 44) {
-              ctx.fillRect(wx, wy, 20, 2);
+            const cx = getRiverCenterAt(rv, wy);
+            for (let off = -64; off <= 64; off += 42) {
+              ctx.fillRect(cx + off, wy, 20, 2);
             }
           }
         } else {
-          // Layered flowing water caustics + whitewave foam crests
           for (let wy = rv.y + 10; wy < rv.y + rv.h; wy += 26) {
-            for (let wx = rv.x - 76 + ripplePhase; wx < rv.x + rv.w + 20; wx += 76) {
+            for (let wx = rv.x - ampPad - 76 + ripplePhase; wx < rv.x + rv.w + ampPad + 20; wx += 76) {
               const waveY = wy + Math.sin(wx * 0.05 + now * 0.004) * 2.2;
               ctx.fillStyle = 'rgba(125, 211, 252, 0.24)';
               ctx.fillRect(Math.round(wx), Math.round(waveY), 30, 3);
@@ -2104,7 +2340,7 @@ export const WorldCanvas: React.FC<WorldCanvasProps> = ({
         });
       }
 
-      // Cached Map Perimeter Trees (frustum culled)
+      // Cached Organic Staggered Perimeter Treeline (frustum culled, zero repetitive post-rows)
       if (!z.isSafeHub && z.biome !== 'volcanic') {
         if (!perimeterCacheRef.current || perimeterCacheRef.current.zoneId !== z.id) {
           const perimKey =
@@ -2117,17 +2353,37 @@ export const WorldCanvas: React.FC<WorldCanvasProps> = ({
                   : 'Tree1';
           const pImg = a.trees[perimKey];
           if (pImg) {
-            const sc = 1.28;
+            const sc = 1.32;
             const dw = pImg.width * sc;
             const dh = pImg.height * sc;
             const items: { x: number; y: number; rx: number }[] = [];
-            for (let px = 140; px < z.worldWidth - 120; px += 200) {
-              items.push({ x: px, y: 128, rx: dw * 0.28 });
-              items.push({ x: px, y: z.worldHeight - 52, rx: dw * 0.28 });
+            for (let px = 115; px < z.worldWidth - 105; px += 155) {
+              const hT = seededHash(px * 0.09, 2.3);
+              const hB = seededHash(px * 0.13, 8.7);
+              items.push({
+                x: px + (hT - 0.5) * 44,
+                y: 118 + hT * 42,
+                rx: dw * 0.28,
+              });
+              items.push({
+                x: px + (hB - 0.5) * 44,
+                y: z.worldHeight - 42 - hB * 36,
+                rx: dw * 0.28,
+              });
             }
-            for (let py = 240; py < z.worldHeight - 160; py += 210) {
-              items.push({ x: 95, y: py, rx: dw * 0.26 });
-              items.push({ x: z.worldWidth - 95, y: py, rx: dw * 0.26 });
+            for (let py = 210; py < z.worldHeight - 150; py += 165) {
+              const hL = seededHash(3.7, py * 0.11);
+              const hR = seededHash(9.1, py * 0.17);
+              items.push({
+                x: 82 + hL * 62,
+                y: py + (hL - 0.5) * 42,
+                rx: dw * 0.26,
+              });
+              items.push({
+                x: z.worldWidth - 82 - hR * 62,
+                y: py + (hR - 0.5) * 42,
+                rx: dw * 0.26,
+              });
             }
             perimeterCacheRef.current = { zoneId: z.id, img: pImg, dw, dh, items };
           }
@@ -2763,7 +3019,11 @@ export const WorldCanvas: React.FC<WorldCanvasProps> = ({
               ctx.restore();
             }
 
-            if (p.label && !(p.kind === 'bench' && seatedBenchRef.current?.propId === p.id)) {
+            if (
+              p.label &&
+              p.kind !== 'christmas_sleigh' &&
+              !(p.kind === 'bench' && seatedBenchRef.current?.propId === p.id)
+            ) {
               const distHero = Math.hypot(heroPosRef.current.x - p.x, heroPosRef.current.y - p.y);
               if (
                 distHero < 230 ||
@@ -2786,15 +3046,13 @@ export const WorldCanvas: React.FC<WorldCanvasProps> = ({
                         ? p.y - 148
                         : p.kind === 'santa_claus'
                           ? npcDrawY - 122
-                          : p.kind === 'christmas_sleigh'
-                            ? p.y - 122
-                            : p.kind === 'bench'
-                              ? p.y - 62
-                              : p.kind === 'healer_npc' ||
-                                  p.kind === 'shop_npc' ||
-                                  p.kind === 'professions_npc'
-                                ? npcDrawY - 98
-                                : p.y - 86;
+                          : p.kind === 'bench'
+                            ? p.y - 62
+                            : p.kind === 'healer_npc' ||
+                                p.kind === 'shop_npc' ||
+                                p.kind === 'professions_npc'
+                              ? npcDrawY - 98
+                              : p.y - 86;
                 ctx.font = '700 11px "Plus Jakarta Sans", sans-serif';
                 const text =
                   p.kind === 'healer_npc'
@@ -2881,10 +3139,46 @@ export const WorldCanvas: React.FC<WorldCanvasProps> = ({
         });
       }
 
-      // Wild Pokémon (Frustum culled)
+      // Wild Pokémon (Frustum culled + smooth frame interpolation removing 5Hz stepping jitter)
+      const activeWildIds = new Set(monsters.map((m) => m.uid));
+      for (const staleUid of wildInterpRef.current.keys()) {
+        if (!activeWildIds.has(staleUid)) {
+          wildInterpRef.current.delete(staleUid);
+        }
+      }
+
       const hideCapturePrompt = isAutoHunt || isAutoCap;
       for (const m of monsters) {
-        if (m.x < visLeft || m.x > visRight || m.y < visTop || m.y > visBottom) continue;
+        let wInterp = wildInterpRef.current.get(m.uid);
+        if (!wInterp || Math.hypot(m.x - wInterp.x, m.y - wInterp.y) > 260) {
+          wInterp = {
+            x: m.x,
+            y: m.y,
+            lastRawX: m.x,
+            lastRawY: m.y,
+            movingUntil: 0,
+            faceRight: m.vx >= 0,
+          };
+          wildInterpRef.current.set(m.uid, wInterp);
+        } else {
+          if (Math.hypot(m.x - wInterp.lastRawX, m.y - wInterp.lastRawY) > 0.75) {
+            wInterp.movingUntil = now + 260;
+            if (Math.abs(m.x - wInterp.lastRawX) > 0.6) {
+              wInterp.faceRight = m.x > wInterp.lastRawX;
+            }
+            wInterp.lastRawX = m.x;
+            wInterp.lastRawY = m.y;
+          }
+          const lerpRate = Math.min(1, dt * 11);
+          wInterp.x += (m.x - wInterp.x) * lerpRate;
+          wInterp.y += (m.y - wInterp.y) * lerpRate;
+        }
+
+        const wx = wInterp.x;
+        const wy = wInterp.y;
+        const isActuallyTranslating = now < wInterp.movingUntil || Math.hypot(m.x - wx, m.y - wy) > 0.7;
+
+        if (wx < visLeft || wx > visRight || wy < visTop || wy > visBottom) continue;
         const isDefeatedCapturable =
           !hideCapturePrompt &&
           m.hp === 0 &&
@@ -2898,9 +3192,10 @@ export const WorldCanvas: React.FC<WorldCanvasProps> = ({
         const spriteFrame = spriteInfo?.frame ?? null;
         const isSelected = m.uid === targetId;
         const rarityInfo = RARITY_CONFIG[m.rarity];
+        const wFaceRight = wInterp.faceRight;
 
         drawables.push({
-          y: m.y,
+          y: wy,
           draw: () => {
             const stageScale = sp.isLegendary
               ? 2.0
@@ -2913,14 +3208,9 @@ export const WorldCanvas: React.FC<WorldCanvasProps> = ({
                     : 1.12;
             const rawW = spriteFrame ? spriteFrame.width : 50;
             const rawH = spriteFrame ? spriteFrame.height : 50;
-            const sw = rawW * stageScale;
-            const sh = rawH * stageScale;
             const bounds = spriteInfo?.bounds ?? { minX: 0, minY: 0, maxX: rawW, maxY: rawH, w: rawW, h: rawH };
             const visW = Math.max(24, bounds.w * stageScale);
             const visH = Math.max(24, bounds.h * stageScale);
-            const drawOffX = -((bounds.minX + bounds.maxX) * 0.5) * stageScale;
-            const bottomTrim = (rawH - bounds.maxY) * stageScale;
-            const drawOffY = -sh + bottomTrim + 1;
             const ringRx = Math.max(20, Math.min(sp.isLegendary ? 78 : 46, visW * 0.56));
             const ringRy = Math.max(8.5, Math.min(sp.isLegendary ? 30 : 18, ringRx * 0.38));
             const shadowRx = Math.max(15, Math.min(sp.isLegendary ? 62 : 36, visW * 0.44));
@@ -2930,36 +3220,36 @@ export const WorldCanvas: React.FC<WorldCanvasProps> = ({
               const capPulse = 1 + Math.sin(now * 0.01) * 0.07;
               ctx.fillStyle = 'rgba(34, 211, 238, 0.14)';
               ctx.beginPath();
-              ctx.ellipse(m.x, m.y - 1, ringRx * capPulse, ringRy * capPulse, 0, 0, Math.PI * 2);
+              ctx.ellipse(wx, wy - 1, ringRx * capPulse, ringRy * capPulse, 0, 0, Math.PI * 2);
               ctx.fill();
               ctx.strokeStyle = '#22d3ee';
               ctx.lineWidth = 2.4;
               ctx.beginPath();
-              ctx.ellipse(m.x, m.y - 1, ringRx * capPulse, ringRy * capPulse, 0, 0, Math.PI * 2);
+              ctx.ellipse(wx, wy - 1, ringRx * capPulse, ringRy * capPulse, 0, 0, Math.PI * 2);
               ctx.stroke();
             } else if (isSelected) {
               ctx.strokeStyle = '#f97316';
               ctx.lineWidth = 2.2;
               ctx.beginPath();
-              ctx.ellipse(m.x, m.y - 1, ringRx * 0.96, ringRy * 0.96, 0, 0, Math.PI * 2);
+              ctx.ellipse(wx, wy - 1, ringRx * 0.96, ringRy * 0.96, 0, 0, Math.PI * 2);
               ctx.stroke();
             }
 
             if (m.isShiny && !isDefeatedCapturable) {
-              const auraAlpha = 0.24 + Math.sin(now * 0.008 + m.x) * 0.1;
+              const auraAlpha = 0.24 + Math.sin(now * 0.008 + wx) * 0.1;
               ctx.fillStyle = `rgba(250, 204, 21, ${auraAlpha})`;
               ctx.beginPath();
-              ctx.ellipse(m.x, m.y - 1, ringRx, ringRy, 0, 0, Math.PI * 2);
+              ctx.ellipse(wx, wy - 1, ringRx, ringRy, 0, 0, Math.PI * 2);
               ctx.fill();
             }
 
-            const isWildMoving = !isDefeatedCapturable && Math.hypot(m.vx, m.vy) > 4;
-            const wildWalkPhase = now * 0.013 + m.homeX * 0.05;
-            const wildShadowScale = isWildMoving ? 1 - Math.abs(Math.sin(wildWalkPhase)) * 0.09 : 1;
+            const isWildMoving = !isDefeatedCapturable && isActuallyTranslating;
+            const wildWalkPhase = now * 0.01 + m.homeX * 0.05;
+            const wildShadowScale = isWildMoving ? 1 - Math.abs(Math.sin(wildWalkPhase)) * 0.08 : 1;
 
             ctx.fillStyle = 'rgba(0,0,0,0.28)';
             ctx.beginPath();
-            ctx.ellipse(m.x, m.y - 1, shadowRx * wildShadowScale, shadowRy * wildShadowScale, 0, 0, Math.PI * 2);
+            ctx.ellipse(wx, wy - 1, shadowRx * wildShadowScale, shadowRy * wildShadowScale, 0, 0, Math.PI * 2);
             ctx.fill();
 
             if (spriteFrame) {
@@ -2976,14 +3266,14 @@ export const WorldCanvas: React.FC<WorldCanvasProps> = ({
                 now < m.hitFlashUntil + 2500 ||
                 now < m.attackBobUntil + 1200;
               const facingRight = inCombatWithComp
-                ? companionPosRef.current.x > m.x
-                : m.vx > 1;
+                ? companionPosRef.current.x > wx
+                : wFaceRight;
               let lungeX = 0;
               let lungeY = 0;
               let attackProgress = 0;
               if (!isDefeatedCapturable && now < m.attackBobUntil) {
-                const ldx = companionPosRef.current.x - m.x;
-                const ldy = companionPosRef.current.y - m.y;
+                const ldx = companionPosRef.current.x - wx;
+                const ldy = companionPosRef.current.y - wy;
                 const lDist = Math.max(1, Math.hypot(ldx, ldy));
                 attackProgress = Math.max(0, Math.min(1, 1 - (m.attackBobUntil - now) / 220));
                 const pulse = Math.sin(attackProgress * Math.PI);
@@ -3002,14 +3292,14 @@ export const WorldCanvas: React.FC<WorldCanvasProps> = ({
                 elements: sp.elements,
                 frame: spriteFrame,
                 bounds,
-                x: Math.round(m.x + lungeX),
-                y: Math.round(m.y + lungeY),
+                x: Math.round(wx + lungeX),
+                y: Math.round(wy + lungeY),
                 scale: stageScale,
                 faceRight: facingRight,
                 nowMs: now,
                 seedOffset: m.homeX * 0.04 + m.homeY * 0.02,
                 isMoving: isWildMoving,
-                moveSpeedRatio: isWildMoving ? 0.65 : 0,
+                moveSpeedRatio: isWildMoving ? 0.58 : 0,
                 attackProgress,
                 critProgress,
                 defeatedDim: isDefeatedCapturable,
@@ -3020,8 +3310,8 @@ export const WorldCanvas: React.FC<WorldCanvasProps> = ({
             if (m.isShiny && !isDefeatedCapturable) {
               for (let sIdx = 0; sIdx < 3; sIdx++) {
                 const ang = now * 0.004 + (sIdx * Math.PI * 2) / 3;
-                const sx = m.x + Math.cos(ang) * (ringRx * 0.85);
-                const sy = m.y - visH * 0.52 + Math.sin(ang * 1.4) * (visH * 0.28);
+                const sx = wx + Math.cos(ang) * (ringRx * 0.85);
+                const sy = wy - visH * 0.52 + Math.sin(ang * 1.4) * (visH * 0.28);
                 ctx.fillStyle = '#fde047';
                 ctx.fillRect(sx - 2, sy - 2, 4, 4);
               }
@@ -3030,7 +3320,7 @@ export const WorldCanvas: React.FC<WorldCanvasProps> = ({
             // Nameplate + Rarity color + HP bar or Capturable 1-Ball Badge
             const isLegBoss = sp.isLegendary;
             const barW = isLegBoss ? 92 : 62;
-            const plateY = m.y - visH - (isLegBoss ? 18 : 12);
+            const plateY = wy - visH - (isLegBoss ? 18 : 12);
             ctx.font = isLegBoss
               ? '900 13px "Plus Jakarta Sans", sans-serif'
               : '600 11px "Plus Jakarta Sans", sans-serif';
@@ -3047,7 +3337,7 @@ export const WorldCanvas: React.FC<WorldCanvasProps> = ({
                 ? 'rgba(30, 18, 4, 0.94)'
                 : 'rgba(5, 14, 28, 0.88)';
             ctx.beginPath();
-            ctx.roundRect(m.x - tagW / 2, plateY - (isLegBoss ? 17 : 14), tagW, isLegBoss ? 29 : 25, 5);
+            ctx.roundRect(wx - tagW / 2, plateY - (isLegBoss ? 17 : 14), tagW, isLegBoss ? 29 : 25, 5);
             ctx.fill();
             if (isLegBoss && !isDefeatedCapturable) {
               ctx.strokeStyle = '#fbbf24';
@@ -3060,21 +3350,21 @@ export const WorldCanvas: React.FC<WorldCanvasProps> = ({
               : isLegBoss
                 ? '#fde047'
                 : rarityInfo.hex;
-            ctx.fillText(tag, m.x, plateY - (isLegBoss ? 3 : 2));
+            ctx.fillText(tag, wx, plateY - (isLegBoss ? 3 : 2));
 
             if (isDefeatedCapturable) {
               const remRatio = Math.max(0, ((m.captureUntil ?? nowEpoch) - nowEpoch) / 6500);
               ctx.fillStyle = '#0f172a';
-              ctx.fillRect(m.x - barW / 2, plateY + 3, barW, 5);
+              ctx.fillRect(wx - barW / 2, plateY + 3, barW, 5);
               ctx.fillStyle = '#22d3ee';
-              ctx.fillRect(m.x - barW / 2, plateY + 3, barW * remRatio, 5);
+              ctx.fillRect(wx - barW / 2, plateY + 3, barW * remRatio, 5);
             } else {
               const hpPct = Math.max(0, m.hp / m.maxHp);
               ctx.fillStyle = '#0f172a';
-              ctx.fillRect(m.x - barW / 2, plateY + 3, barW, 5);
+              ctx.fillRect(wx - barW / 2, plateY + 3, barW, 5);
               ctx.fillStyle =
                 hpPct > 0.5 ? '#22c55e' : hpPct > 0.25 ? '#eab308' : '#ef4444';
-              ctx.fillRect(m.x - barW / 2, plateY + 3, barW * hpPct, 5);
+              ctx.fillRect(wx - barW / 2, plateY + 3, barW * hpPct, 5);
 
               const wildStatusActive =
                 (m.statusEffect === 'burn' || m.statusEffect === 'poison') &&
@@ -3088,17 +3378,17 @@ export const WorldCanvas: React.FC<WorldCanvasProps> = ({
                 const badgeW = remS ? 46 : 34;
                 ctx.fillStyle = isBurn ? '#ea580c' : '#9333ea';
                 ctx.beginPath();
-                ctx.roundRect(m.x + tagW / 2 + 4, plateY - 11, badgeW, 15, 4);
+                ctx.roundRect(wx + tagW / 2 + 4, plateY - 11, badgeW, 15, 4);
                 ctx.fill();
                 ctx.fillStyle = '#ffffff';
                 ctx.font = '800 8.5px "Plus Jakarta Sans", sans-serif';
                 ctx.textAlign = 'center';
-                ctx.fillText(badgeText, m.x + tagW / 2 + 4 + badgeW / 2, plateY - 1);
+                ctx.fillText(badgeText, wx + tagW / 2 + 4 + badgeW / 2, plateY - 1);
 
                 for (let pIdx = 0; pIdx < 2; pIdx++) {
                   const phase = ((now * 0.004 + pIdx * 0.5) % 1);
-                  const px = m.x + (pIdx === 0 ? -10 : 10) + Math.sin(now * 0.01 + pIdx) * 4;
-                  const py = m.y - 10 - phase * visH * 0.7;
+                  const px = wx + (pIdx === 0 ? -10 : 10) + Math.sin(now * 0.01 + pIdx) * 4;
+                  const py = wy - 10 - phase * visH * 0.7;
                   ctx.fillStyle = isBurn ? 'rgba(251, 146, 60, 0.85)' : 'rgba(192, 132, 252, 0.85)';
                   ctx.beginPath();
                   ctx.arc(px, py, 2.5, 0, Math.PI * 2);
@@ -3108,7 +3398,7 @@ export const WorldCanvas: React.FC<WorldCanvasProps> = ({
               if ((m.debuffUntil ?? 0) > nowEpoch) {
                 const debRemS = Math.max(1, Math.ceil(((m.debuffUntil ?? nowEpoch) - nowEpoch) / 1000));
                 const debX =
-                  m.x + tagW / 2 + (wildStatusActive ? 54 : 4);
+                  wx + tagW / 2 + (wildStatusActive ? 54 : 4);
                 ctx.fillStyle = '#0284c7';
                 ctx.beginPath();
                 ctx.roundRect(debX, plateY - 11, 42, 15, 4);
@@ -3151,7 +3441,7 @@ export const WorldCanvas: React.FC<WorldCanvasProps> = ({
             const lungeDir = companionPosRef.current.facingLeft ? -1 : 1;
             const lungeOffset =
               companionPosRef.current.lungeUntil && now < companionPosRef.current.lungeUntil
-                ? Math.sin(((companionPosRef.current.lungeUntil - now) / 220) * Math.PI) * 18 * lungeDir
+                ? Math.sin(((companionPosRef.current.lungeUntil - now) / 220) * Math.PI) * 7.5 * lungeDir
                 : 0;
 
             const isRainbow = comp.hasRainbowGlow;
@@ -3198,7 +3488,7 @@ export const WorldCanvas: React.FC<WorldCanvasProps> = ({
               ctx.restore();
             }
 
-            const isCompMoving = compDist > 4;
+            const isCompMoving = compDist > 5.5;
             const compWalkPhase = now * (0.009 + (compMoveSpeed / 295) * 0.008);
             const compShadowScale = isCompMoving ? 1 - Math.abs(Math.sin(compWalkPhase)) * 0.09 : 1;
             const compAttackProgress =
@@ -3399,14 +3689,16 @@ export const WorldCanvas: React.FC<WorldCanvasProps> = ({
           const activeOutfit = propsRef.current.heroOutfit ?? 'classic';
           const outfitBank = a.heroOutfitSprites?.[activeOutfit]?.[currentGender];
           const isSeatedOnBench = Boolean(seatedBenchRef.current && !isMoving);
-          const isDrivingCar =
-            !isSeatedOnBench && propsRef.current.equippedMount === 'holiday_convertible';
+          const curMount = !isSeatedOnBench ? propsRef.current.equippedMount ?? 'none' : 'none';
+          const isDrivingCar = curMount === 'holiday_convertible';
+          const isRidingHorse = curMount === 'christmas_horse';
+          const isMounted = isDrivingCar || isRidingHorse;
           const carColor = propsRef.current.mountColor ?? 'red';
           const dirFrames = (outfitBank ?? a.heroSprites[currentGender])[
             isSeatedOnBench ? 'down' : heroFacingRef.current
           ];
           const seq = [0, 1, 2, 1];
-          const frameIdx = isDrivingCar
+          const frameIdx = isMounted
             ? 1
             : isMoving
               ? seq[Math.floor(walkCycleRef.current) % 4]
@@ -3417,15 +3709,39 @@ export const WorldCanvas: React.FC<WorldCanvasProps> = ({
           const sw = (heroFrame.width / heroFrame.height) * sh;
           const stepLift = isMoving && frameIdx !== 1 ? 1.5 : 0;
 
-          if (!isSeatedOnBench && !isDrivingCar) {
+          if (!isSeatedOnBench && !isMounted) {
             ctx.fillStyle = 'rgba(0,0,0,0.32)';
             ctx.beginPath();
             ctx.ellipse(hx, hy - 1, 18.5, 7, 0, 0, Math.PI * 2);
             ctx.fill();
           }
 
+          if (curMount !== 'none') {
+            drawMountFestiveTrailAura(
+              ctx,
+              hx,
+              hy,
+              heroFacingRef.current,
+              curMount,
+              isMoving,
+              now
+            );
+          }
+
           const activeAura = propsRef.current.heroAura ?? 'none';
           drawTrainerPowerAura(ctx, hx, hy, sh, activeAura, now, 'back');
+          if (activeOutfit === 'santa_noel') {
+            drawSantaRainbowTrailAura(
+              ctx,
+              hx,
+              hy,
+              sh,
+              heroFacingRef.current,
+              isMoving,
+              now,
+              'back'
+            );
+          }
           if (isSeatedOnBench) {
             drawSeatedTrainerPose(
               ctx,
@@ -3449,8 +3765,31 @@ export const WorldCanvas: React.FC<WorldCanvasProps> = ({
               walkCycle: walkCycleRef.current,
               nowMs: now,
             });
+          } else if (isRidingHorse) {
+            drawChristmasHorseMount(ctx, {
+              x: hx,
+              y: hy,
+              facing: heroFacingRef.current,
+              heroFrame,
+              heroSh: sh,
+              isMoving,
+              walkCycle: walkCycleRef.current,
+              nowMs: now,
+            });
           } else {
             ctx.drawImage(heroFrame, hx - sw / 2, hy - sh - stepLift, sw, sh);
+          }
+          if (activeOutfit === 'santa_noel') {
+            drawSantaRainbowTrailAura(
+              ctx,
+              hx,
+              hy,
+              sh,
+              heroFacingRef.current,
+              isMoving,
+              now,
+              'front'
+            );
           }
           drawTrainerPowerAura(ctx, hx, hy, sh, activeAura, now, 'front');
 
@@ -3459,7 +3798,7 @@ export const WorldCanvas: React.FC<WorldCanvasProps> = ({
           const nameW = ctx.measureText(label).width;
           const vipPrefixW = curVipTier ? 38 : 0;
           const tw = nameW + vipPrefixW + 18;
-          const ly = hy - sh - 22;
+          const ly = hy - sh - (isRidingHorse ? 26 : 22);
           ctx.fillStyle = 'rgba(7, 22, 44, 0.92)';
           ctx.strokeStyle = currentGender === 'female' ? '#f472b6' : '#22d3ee';
           ctx.lineWidth = 1.2;
@@ -3631,18 +3970,19 @@ export const WorldCanvas: React.FC<WorldCanvasProps> = ({
         const rMoving = rp.isMoving || Math.hypot(rp.x - rx, rp.y - ry) > 2.5;
 
         if (rp.companionSlug) {
-          const rCarMounted = rp.mountId === 'holiday_convertible';
-          let rcx = rx - (rCarMounted ? 80 : 54);
+          const rMounted =
+            rp.mountId === 'holiday_convertible' || rp.mountId === 'christmas_horse';
+          let rcx = rx - (rMounted ? 80 : 54);
           let rcy = ry + 10;
           if (rp.facing === 'left') {
-            rcx = rx + (rCarMounted ? 80 : 54);
+            rcx = rx + (rMounted ? 80 : 54);
             rcy = ry + 10;
           } else if (rp.facing === 'up') {
-            rcx = rx + (rCarMounted ? 36 : 12);
-            rcy = ry + (rCarMounted ? 62 : 48);
+            rcx = rx + (rMounted ? 36 : 12);
+            rcy = ry + (rMounted ? 62 : 48);
           } else if (rp.facing === 'down') {
-            rcx = rx - (rCarMounted ? 36 : 14);
-            rcy = ry - (rCarMounted ? 58 : 44);
+            rcx = rx - (rMounted ? 36 : 14);
+            rcy = ry - (rMounted ? 58 : 44);
           }
           const compSlug = rp.companionSlug;
           const compShiny = rp.companionShiny;
@@ -3691,14 +4031,16 @@ export const WorldCanvas: React.FC<WorldCanvasProps> = ({
                   Math.abs(rx - b.x) <= 28 &&
                   Math.abs(ry - b.y) <= 10
               );
-            const isRemoteCarMounted =
-              !isRemoteSeatedOnBench && rp.mountId === 'holiday_convertible';
+            const rCurMount = !isRemoteSeatedOnBench ? rp.mountId ?? 'none' : 'none';
+            const isRemoteCarMounted = rCurMount === 'holiday_convertible';
+            const isRemoteHorseMounted = rCurMount === 'christmas_horse';
+            const isRemoteMounted = isRemoteCarMounted || isRemoteHorseMounted;
             const outfitBank = a.heroOutfitSprites?.[rp.outfit]?.[rp.gender];
             const dirFrames = (outfitBank ?? a.heroSprites[rp.gender])[
               isRemoteSeatedOnBench ? 'down' : rp.facing
             ];
             const seq = [0, 1, 2, 1];
-            const frameIdx = isRemoteCarMounted
+            const frameIdx = isRemoteMounted
               ? 1
               : rMoving
                 ? seq[Math.floor(rWalk) % 4]
@@ -3708,14 +4050,21 @@ export const WorldCanvas: React.FC<WorldCanvasProps> = ({
             const sw = (frame.width / frame.height) * sh;
             const stepLift = rMoving && frameIdx !== 1 ? 1.5 : 0;
 
-            if (!isRemoteSeatedOnBench && !isRemoteCarMounted) {
+            if (!isRemoteSeatedOnBench && !isRemoteMounted) {
               ctx.fillStyle = 'rgba(0,0,0,0.32)';
               ctx.beginPath();
               ctx.ellipse(rx, ry - 1, 18.5, 7, 0, 0, Math.PI * 2);
               ctx.fill();
             }
 
+            if (rCurMount !== 'none') {
+              drawMountFestiveTrailAura(ctx, rx, ry, rp.facing, rCurMount, rMoving, now);
+            }
+
             drawTrainerPowerAura(ctx, rx, ry, sh, rp.aura ?? 'none', now, 'back');
+            if (rp.outfit === 'santa_noel') {
+              drawSantaRainbowTrailAura(ctx, rx, ry, sh, rp.facing, rMoving, now, 'back');
+            }
             if (isRemoteSeatedOnBench) {
               drawSeatedTrainerPose(
                 ctx,
@@ -3739,8 +4088,22 @@ export const WorldCanvas: React.FC<WorldCanvasProps> = ({
                 walkCycle: rWalk,
                 nowMs: now,
               });
+            } else if (isRemoteHorseMounted) {
+              drawChristmasHorseMount(ctx, {
+                x: rx,
+                y: ry,
+                facing: rp.facing,
+                heroFrame: frame,
+                heroSh: sh,
+                isMoving: rMoving,
+                walkCycle: rWalk,
+                nowMs: now,
+              });
             } else {
               ctx.drawImage(frame, rx - sw / 2, ry - sh - stepLift, sw, sh);
+            }
+            if (rp.outfit === 'santa_noel') {
+              drawSantaRainbowTrailAura(ctx, rx, ry, sh, rp.facing, rMoving, now, 'front');
             }
             drawTrainerPowerAura(ctx, rx, ry, sh, rp.aura ?? 'none', now, 'front');
 
@@ -3749,7 +4112,7 @@ export const WorldCanvas: React.FC<WorldCanvasProps> = ({
             const nameW = ctx.measureText(label).width;
             const vipPrefixW = rp.vipTier ? 38 : 0;
             const tw = nameW + vipPrefixW + 18;
-            const ly = ry - sh - 22;
+            const ly = ry - sh - (isRemoteHorseMounted ? 26 : 22);
             ctx.fillStyle = 'rgba(7, 22, 44, 0.92)';
             ctx.strokeStyle = rp.gender === 'female' ? '#f472b6' : '#34d399';
             ctx.lineWidth = 1.2;

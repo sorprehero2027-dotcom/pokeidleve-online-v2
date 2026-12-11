@@ -4,6 +4,7 @@ import {
   BerryId,
   BoostItemId,
   BoostKind,
+  BoxBagId,
   CarColorId,
   ClanDef,
   ClanEmblemId,
@@ -15,6 +16,7 @@ import {
   GuildDonorEntry,
   HeldItemId,
   HeroBannerId,
+  MountId,
   PotionKind,
   ProfessionId,
   ProfessionMaterialDef,
@@ -1238,6 +1240,15 @@ export const HUD_BANNER_CATALOG: HudBannerDef[] = [
     vipOnly: true,
     accentClass: 'border-amber-300 text-amber-100 bg-indigo-950/85',
     glowHex: '#f59e0b',
+  },
+  {
+    id: 'christmas_eve',
+    name: 'Nochebuena Aurora',
+    tagline: 'Cielo invernal con aurora boreal, nieve dorada y el trineo mágico de Santa sobre los pinos.',
+    gemCost: 20,
+    vipOnly: true,
+    accentClass: 'border-emerald-400 text-emerald-100 bg-rose-950/80',
+    glowHex: '#34d399',
   },
 ];
 
@@ -2765,33 +2776,33 @@ export interface SantaCandyDef {
 export const SANTA_CANDY_DEFS: Record<SantaCandyKind, SantaCandyDef> = {
   candy_mint: {
     id: 'candy_mint',
-    name: 'Bastón de Menta Esmeralda',
+    name: 'Bastón Navideño de Menta',
     stolenByType: 'PLANTA',
     accentHex: '#34d399',
-    dropRateLabel: 'Drop ~14% (farmeable)',
-    dropChance: 0.14,
+    dropRateLabel: 'Drop ~8% (farmeable)',
+    dropChance: 0.08,
     zoneHint: 'Praderas y Bosques (Kanto, Johto o Hoenn)',
-    lore: 'Los Pokémon de tipo Planta escondieron estos bastones entre las copas de los árboles nevados.',
+    lore: 'Objeto Navideño de Evento (no es un caramelo de stats). Los Pokémon de tipo Planta escondieron estos bastones navideños entre los pinos nevados.',
   },
   candy_star: {
     id: 'candy_star',
-    name: 'Caramelo Estrella Voltio',
+    name: 'Dulce Estrella Navideño',
     stolenByType: 'ELÉCTRICO',
     accentHex: '#facc15',
-    dropRateLabel: 'Drop ~11% (farmeable)',
-    dropChance: 0.11,
+    dropRateLabel: 'Drop ~6% (desafío medio)',
+    dropChance: 0.06,
     zoneHint: 'Centrales Eléctricas y Llanuras de Voltaje',
-    lore: 'Atrapas chispas doradas: los Pokémon Eléctricos se los llevaron para recargar sus baterías.',
+    lore: 'Objeto Navideño de Evento (no es un caramelo de stats). Estrella festiva glaseada que los Pokémon Eléctricos robaron del árbol de Navidad.',
   },
   candy_ruby: {
     id: 'candy_ruby',
-    name: 'Dulce Rubí Polar',
+    name: 'Bombón Navideño Polar',
     stolenByType: 'HIELO',
     accentHex: '#38bdf8',
-    dropRateLabel: 'Drop ~7% (zona alta difícil)',
-    dropChance: 0.07,
+    dropRateLabel: 'Drop ~3.5% (zona alta difícil)',
+    dropChance: 0.035,
     zoneHint: 'Gruta Helada (Nv.60+), Glaciar Ártico (Nv.92+) y Abismo Glacial',
-    lore: 'El botín más custodiado por Pokémon de Hielo en las cumbres heladas de alto nivel.',
+    lore: 'Objeto Navideño de Evento (no es un caramelo de stats). Esfera navideña rellena de menta polar custodiada por Pokémon de Hielo en cumbres altas.',
   },
 };
 
@@ -2801,6 +2812,7 @@ export interface SantaPhaseRewardDef {
   balls: Partial<Record<BallKind, number>>;
   heldItemId: HeldItemId;
   boostId: BoostItemId;
+  unlocksBannerId?: HeroBannerId;
   unlocksCarMount?: boolean;
 }
 
@@ -2819,9 +2831,9 @@ export const SANTA_EVENT_PHASES: SantaEventPhaseDef[] = [
   {
     phase: 1,
     title: 'Fase 1 · Travesura en la Arboleda',
-    subtitle: 'Recupera 2 bastones de menta derrotando Pokémon salvajes de tipo Planta.',
+    subtitle: 'Recupera 3 bastones navideños de menta derrotando Pokémon salvajes de tipo Planta.',
     candyId: 'candy_mint',
-    requiredCount: 2,
+    requiredCount: 3,
     targetElement: 'PLANTA',
     difficultyLabel: 'Acceso Temprano / Medio',
     rewards: {
@@ -2835,25 +2847,26 @@ export const SANTA_EVENT_PHASES: SantaEventPhaseDef[] = [
   {
     phase: 2,
     title: 'Fase 2 · Chispa Fugitiva',
-    subtitle: 'Recupera 2 caramelos estrella derrotando Pokémon salvajes de tipo Eléctrico.',
+    subtitle: 'Recupera 4 dulces estrella navideños derrotando Pokémon salvajes de tipo Eléctrico.',
     candyId: 'candy_star',
-    requiredCount: 2,
+    requiredCount: 4,
     targetElement: 'ELÉCTRICO',
-    difficultyLabel: 'Nivel Intermedio',
+    difficultyLabel: 'Nivel Intermedio · Desafío',
     rewards: {
       gold: 35000,
       gems: 8,
       balls: { ultra: 20, premier: 12 },
       heldItemId: 'item_choice_band',
       boostId: 'boost_capture_40_1h',
+      unlocksBannerId: 'christmas_eve',
     },
   },
   {
     phase: 3,
     title: 'Fase 3 · Asalto en el Glaciar',
-    subtitle: 'Recupera 3 dulces rubí polar de Pokémon de tipo Hielo en zonas heladas de alto nivel.',
+    subtitle: 'Recupera 5 bombones navideños polares de Pokémon de tipo Hielo en zonas heladas de alto nivel.',
     candyId: 'candy_ruby',
-    requiredCount: 3,
+    requiredCount: 5,
     targetElement: 'HIELO',
     difficultyLabel: 'Zona Alta · Desafío Polar',
     rewards: {
@@ -2893,9 +2906,9 @@ export function normalizeSantaEventState(
     : [];
   return {
     candies: {
-      candy_mint: Math.max(0, Math.min(2, Math.floor(c?.candy_mint ?? 0))),
-      candy_star: Math.max(0, Math.min(2, Math.floor(c?.candy_star ?? 0))),
-      candy_ruby: Math.max(0, Math.min(3, Math.floor(c?.candy_ruby ?? 0))),
+      candy_mint: Math.max(0, Math.min(3, Math.floor(c?.candy_mint ?? 0))),
+      candy_star: Math.max(0, Math.min(4, Math.floor(c?.candy_star ?? 0))),
+      candy_ruby: Math.max(0, Math.min(5, Math.floor(c?.candy_ruby ?? 0))),
     },
     claimedPhases: claimed,
     completedAt: typeof raw?.completedAt === 'number' ? raw.completedAt : undefined,
@@ -2921,5 +2934,79 @@ export function rollSantaCandyDrop(
   }
   return null;
 }
+
+export const BOX_BASE_CAPACITY = 100;
+
+export interface BoxBackpackDef {
+  id: BoxBagId;
+  name: string;
+  shortLabel: string;
+  extraSlots: number;
+  gemCost: number;
+  tagline: string;
+  badgeClass: string;
+}
+
+export const BOX_BACKPACK_CATALOG: BoxBackpackDef[] = [
+  {
+    id: 'box_bag_50',
+    name: 'Mochila de Expedición (+50 Slots)',
+    shortLabel: '+50 Espacios',
+    extraSlots: 50,
+    gemCost: 10,
+    tagline:
+      'Mochila VIP reforzada que amplía en +50 espacios la capacidad de tu Caja de Reserva.',
+    badgeClass: 'bg-cyan-950 border-cyan-400 text-cyan-200',
+  },
+  {
+    id: 'box_bag_100',
+    name: 'Mochila Real Maestra (+100 Slots)',
+    shortLabel: '+100 Espacios',
+    extraSlots: 100,
+    gemCost: 20,
+    tagline:
+      'Mochila VIP de doble compartimento con broche áureo que suma +100 espacios extra en tu Caja.',
+    badgeClass: 'bg-amber-950 border-amber-400 text-amber-200',
+  },
+];
+
+export function getMaxBoxCapacity(unlockedBoxBags?: BoxBagId[]): number {
+  if (!Array.isArray(unlockedBoxBags) || unlockedBoxBags.length === 0) {
+    return BOX_BASE_CAPACITY;
+  }
+  const seen = new Set<BoxBagId>();
+  let extra = 0;
+  for (const bag of BOX_BACKPACK_CATALOG) {
+    if (unlockedBoxBags.includes(bag.id) && !seen.has(bag.id)) {
+      seen.add(bag.id);
+      extra += bag.extraSlots;
+    }
+  }
+  return BOX_BASE_CAPACITY + extra;
+}
+
+export interface VipMountDef {
+  id: Exclude<MountId, 'none'>;
+  name: string;
+  gemCost: number;
+  speedBonusPct: number;
+  tagline: string;
+  sourceLabel: string;
+}
+
+export const CHRISTMAS_HORSE_GEM_COST = 25;
+
+export const VIP_MOUNT_CATALOG: VipMountDef[] = [
+  {
+    id: 'christmas_horse',
+    name: 'Caballo Navideño Real',
+    gemCost: CHRISTMAS_HORSE_GEM_COST,
+    speedBonusPct: 28,
+    tagline:
+      'Corcel invernal con silla festiva bordada en carmesí y oro, riendas artesanales y estela luminosa de Navidad.',
+    sourceLabel: 'Exclusivo Tienda VIP',
+  },
+];
+
 
 
